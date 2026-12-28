@@ -1,5 +1,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { changerPhrase, creer, deverrouiller, fermerPiece, ligneFin, lignePiece, ligneSerrure, lireContenu, lireFiche, lireSauvegarde, type Fiche, type Piece, type Serrure } from './coffre-chiffre';
+import { famille, type Besoins } from './famille';
+import { maj } from './maj';
 import { cles, ecrire, effacer, lire } from './db';
 
 interface PluginCoffre {
@@ -15,12 +17,15 @@ const natif = registerPlugin<PluginCoffre>('Coffre');
 const surCell = Capacitor.isNativePlatform();
 
 const MAX = 25 * 1048576, COTE = 3000, REPOS = 3 * 60_000, ABSENCE = 60_000, CHOIX = 5 * 60_000;
+/** Fiche chiffrée des besoins de la famille : une pièce comme les autres, mais jamais dans la liste. */
+const BESOINS = 'besoins-famille';
 export type Document = Fiche & { id: string };
 let cle: CryptoKey | null = null, repos: ReturnType<typeof setTimeout> | undefined, partiA = 0, choixJusque = 0;
 
 export const coffre = {
   existe: false,
   documents: [] as Document[],
+  besoins: { personnes: [], fiches: {} } as Besoins,
   surFermeture: () => {},
   get ouvert() { return cle !== null; },
 
@@ -29,22 +34,38 @@ export const coffre = {
   async ouvrir(phrase: string) {
     const k = await deverrouiller(phrase, (await lire<Serrure>('coffre', '_serrure'))!);
     const l: Document[] = [];
-    for (const id of await cles('coffre')) if (id !== '_serrure') l.push({ ...(await lireFiche(k, (await lire<Piece>('coffre', id as string))!)), id: id as string });
-    cle = k; this.documents = l.sort((a, b) => a.nom.localeCompare(b.nom, 'fr')); this.activite();
+    for (const id of await cles('coffre')) if (id !== '_serrure' && id !== BESOINS) l.push({ ...(await lireFiche(k, (await lire<Piece>('coffre', id as string))!)), id: id as string });
+    cle = k; await this.lireBesoins(); this.documents = l.sort((a, b) => a.nom.localeCompare(b.nom, 'fr')); this.activite();
   },
-  fermer() { if (!cle) return; cle = null; this.documents = []; clearTimeout(repos); this.surFermeture(); },
+  fermer() { if (!cle) return; cle = null; this.documents = []; this.besoins = { personnes: [], fiches: {} }; clearTimeout(repos); this.surFermeture(); },
   async changer(ancienne: string, nouvelle: string) { await ecrire('coffre', await changerPhrase(ancienne, nouvelle, (await lire<Serrure>('coffre', '_serrure'))!)); },
 
   /** Le coffre se referme après 3 minutes sans toucher l'écran. */
   activite() { if (!cle) return; clearTimeout(repos); repos = setTimeout(() => this.fermer(), REPOS); },
   /** L'appareil photo et le choix d'un fichier passent par une autre app : on laisse plus de temps. */
-  vaChoisir() { choixJusque = Date.now() + CHOIX; clearTimeout(repos); repos = setTimeout(() => this.fermer(), CHOIX); },
+  vaChoisir() { choixJusque = maj.occupeJusque = Date.now() + CHOIX; clearTimeout(repos); repos = setTimeout(() => this.fermer(), CHOIX); },
   cache(oui: boolean) {
     if (oui) { partiA = Date.now(); return; }
     if (partiA && Date.now() - partiA > ABSENCE && Date.now() > choixJusque) this.fermer();
     partiA = 0;
   },
 
+  async lireBesoins() {
+    const p = await lire<Piece>('coffre', BESOINS);
+    this.besoins = p ? JSON.parse(new TextDecoder().decode(await lireContenu(cle!, p))) : { personnes: [], fiches: {} };
+    // Téléphone neuf : la copie redonne aussi la liste de la famille.
+    if (!famille.personnes.length && this.besoins.personnes.length) famille.remplacer(this.besoins.personnes);
+    if (p) await this.garderBesoins();
+  },
+  /** Enregistre les besoins chiffrés, et n'en laisse sortir qu'un résumé sans nom pour l'inventaire. */
+  async garderBesoins() {
+    if (!cle) throw new Error('Le coffre s’est refermé. Ouvre-le et recommence.');
+    const la = new Set(famille.personnes.map((p) => p.id));
+    this.besoins = { personnes: famille.personnes, fiches: Object.fromEntries(Object.entries(this.besoins.fiches).filter(([id]) => la.has(id))) };
+    const d = new TextEncoder().encode(JSON.stringify(this.besoins));
+    await ecrire('coffre', await fermerPiece(cle, BESOINS, { nom: 'Besoins de la famille', type: 'application/json', taille: d.length, temps: Date.now() }, d));
+    famille.retenir(this.besoins);
+  },
   async garder(nom: string, type: string, d: Uint8Array) {
     if (!cle) throw new Error('Le coffre s’est refermé. Ouvre-le et recommence.');
     const f: Fiche = { nom, type, taille: d.length, temps: Date.now() }, id = crypto.randomUUID();
@@ -82,14 +103,18 @@ export const coffre = {
   /** Tout est déchiffré avant d'écrire quoi que ce soit : une sauvegarde abîmée ne change rien. */
   async restaurer(f: File, phrase: string): Promise<number> {
     const r = lireSauvegarde(await f.text()), k = await deverrouiller(phrase, r.serrure);
-    const pieces: Piece[] = [];
+    let pieces: Piece[] = [];
     try { for (const p of r.pieces) { const fi = await lireFiche(k, p), c = await lireContenu(k, p); pieces.push(this.existe ? await fermerPiece(cle!, p.id, fi, c) : p); } }
     catch { throw new Error('Un document de cette sauvegarde est abîmé. Rien n’a été changé.'); }
+    // Des besoins déjà notés ici sont plus récents que ceux d'une copie.
+    if (this.existe && Object.keys(this.besoins.fiches).length) pieces = pieces.filter((p) => p.id !== BESOINS);
     for (const p of pieces) await ecrire('coffre', p);
     if (!this.existe) { await ecrire('coffre', r.serrure); this.existe = true; await this.ouvrir(phrase); }
     else this.documents = [...this.documents.filter((d) => !pieces.some((p) => p.id === d.id)), ...await Promise.all(pieces.map(async (p) => ({ ...(await lireFiche(cle!, p)), id: p.id })))].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+    if (pieces.some((p) => p.id === BESOINS)) await this.lireBesoins();
+    this.documents = this.documents.filter((d) => d.id !== BESOINS);
     choixJusque = 0; this.activite();
-    return pieces.length;
+    return pieces.filter((p) => p.id !== BESOINS).length;
   },
   secret(actif: boolean) { if (surCell) void natif.secret({ actif }).catch(() => {}); },
   async nettoyer() { if (surCell) await natif.nettoyer().catch(() => {}); },

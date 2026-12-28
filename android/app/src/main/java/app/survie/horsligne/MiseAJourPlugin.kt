@@ -1,16 +1,19 @@
 package app.survie.horsligne
 
-import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageInstaller
+import android.net.ConnectivityManager
 import android.net.Uri
-import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
@@ -19,18 +22,16 @@ import com.getcapacitor.annotation.CapacitorPlugin
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
-import java.security.MessageDigest
 import java.util.concurrent.Executors
 import org.json.JSONObject
 
-/**
- * Mise à jour de l'app depuis la branche « apk » de son dépôt GitHub : version.json et le fichier qu'il nomme.
- * Android refuse de lui-même un fichier signé avec une autre clé que celle de l'app installée.
- */
+/** Mise à jour de l'app depuis la branche « apk » de son dépôt GitHub : version.json et le fichier qu'il nomme. */
 @CapacitorPlugin(name = "MiseAJour")
 class MiseAJourPlugin : Plugin() {
     private val fil = Executors.newSingleThreadExecutor()
+    private val attente = Handler(Looper.getMainLooper())
     private var enCours: PluginCall? = null
+    @Volatile private var prete: Int? = null
     private val base get() = "https://raw.githubusercontent.com/${BuildConfig.DEPOT}/apk"
 
     private val retour = object : BroadcastReceiver() {
@@ -46,21 +47,46 @@ class MiseAJourPlugin : Plugin() {
     }
 
     override fun load() {
-        ContextCompat.registerReceiver(context, retour, IntentFilter(ACTION), ContextCompat.RECEIVER_NOT_EXPORTED)
+        ContextCompat.registerReceiver(context, retour, IntentFilter(Installeur.ACTION), ContextCompat.RECEIVER_NOT_EXPORTED)
+        fil.execute { Installeur.nettoyer(context) }
     }
-    override fun handleOnDestroy() { context.unregisterReceiver(retour); fil.shutdown() }
+    override fun handleOnResume() { attente.removeCallbacksAndMessages(null) }
+    override fun handleOnDestroy() { attente.removeCallbacksAndMessages(null); context.unregisterReceiver(retour); fil.shutdown() }
 
-    private fun finir(erreur: String?) { enCours?.let { if (erreur == null) it.resolve() else it.reject(erreur) }; enCours = null }
+    private fun finir(erreur: String?) { prete = null; enCours?.let { if (erreur == null) it.resolve() else it.reject(erreur) }; enCours = null }
 
     @PluginMethod
     fun verifier(call: PluginCall) {
-        if (BuildConfig.DEPOT.isEmpty()) { call.resolve(JSObject().put("offerte", false).put("actuelle", BuildConfig.VERSION_NAME)); return }
+        val r = JSObject().put("actuelle", BuildConfig.VERSION_NAME).put("offerte", false)
+        if (BuildConfig.DEPOT.isEmpty()) { call.resolve(r); return }
         fil.execute {
             try {
-                val v = JSONObject(ouvrir("$base/version.json").use { it.inputStream.bufferedReader().readText() })
-                call.resolve(JSObject().put("actuelle", BuildConfig.VERSION_NAME).put("offerte", v.getInt("code") > BuildConfig.VERSION_CODE).put("nom", v.getString("nom")).put("notes", v.optString("notes")).put("mo", v.optInt("mo")))
+                val v = version()
+                if (v.getInt("code") > BuildConfig.VERSION_CODE) {
+                    val gratuit = !context.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered
+                    r.put("offerte", true).put("nom", v.getString("nom")).put("notes", v.optString("notes")).put("mo", v.optInt("mo")).put("auto", gratuit && Installeur.silencieux(context))
+                }
+                call.resolve(r)
             } catch (e: Exception) { call.reject(message(e)) }
         }
+    }
+
+    /** Télécharge sans installer. */
+    @PluginMethod
+    fun preparer(call: PluginCall) {
+        fil.execute { try { if (prete == null) prete = telecharger(); call.resolve() } catch (e: Exception) { call.reject(message(e)) } }
+    }
+
+    /** La page vient d'être cachée : si l'app est vraiment quittée, la version déjà téléchargée la remplace. */
+    @PluginMethod
+    fun auRepos(call: PluginCall) {
+        attente.postDelayed({
+            val id = prete
+            if (id != null && !ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && Installeur.silencieux(context)) {
+                try { Installeur.lancer(context, id) } catch (_: Exception) { prete = null }
+            }
+        }, 3000)
+        call.resolve()
     }
 
     @PluginMethod
@@ -71,45 +97,23 @@ class MiseAJourPlugin : Plugin() {
             return
         }
         fil.execute {
-            val i = context.packageManager.packageInstaller
-            var id = -1
             try {
-                val v = JSONObject(ouvrir("$base/version.json").use { it.inputStream.bufferedReader().readText() })
-                check(v.getInt("code") > BuildConfig.VERSION_CODE) { "Tu as déjà la dernière version." }
-                val p = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-                    setAppPackageName(context.packageName)
-                    // Dès que l'app s'est installée elle-même une fois, Android 12 et plus peut sauter la confirmation.
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
-                }
-                id = i.createSession(p)
-                i.openSession(id).use { s ->
-                    val m = MessageDigest.getInstance("SHA-256")
-                    val fichier = v.getString("fichier")
-                    check(fichier.matches(Regex("[\\w.-]+\\.apk"))) { "Mise à jour mal publiée." }
-                    ouvrir("$base/$fichier").use { h ->
-                        val total = h.contentLengthLong
-                        var recus = 0L; var pct = -1
-                        s.openWrite("survie.apk", 0, total).use { o ->
-                            val b = ByteArray(1 shl 16)
-                            while (true) {
-                                val n = h.inputStream.read(b); if (n < 0) break
-                                o.write(b, 0, n); m.update(b, 0, n); recus += n
-                                val x = if (total > 0) (recus * 100 / total).toInt() else 0
-                                if (x != pct) { pct = x; notifyListeners("avance", JSObject().put("pct", x)) }
-                            }
-                            s.fsync(o)
-                        }
-                    }
-                    check(m.digest().joinToString("") { "%02x".format(it) } == v.getString("sha256")) { "Le fichier reçu est abîmé. Réessaie." }
-                    enCours = call
-                    val drapeaux = PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
-                    s.commit(PendingIntent.getBroadcast(context, id, Intent(ACTION).setPackage(context.packageName), drapeaux).intentSender)
-                }
-            } catch (e: Exception) {
-                if (id >= 0) try { i.abandonSession(id) } catch (_: Exception) { }
-                enCours = null
-                call.reject(message(e))
-            }
+                val id = prete ?: telecharger().also { prete = it }
+                enCours = call
+                Installeur.lancer(context, id)
+            } catch (e: Exception) { prete = null; enCours = null; call.reject(message(e)) }
+        }
+    }
+
+    private fun version() = JSONObject(ouvrir("$base/version.json").use { it.inputStream.bufferedReader().readText() })
+
+    private fun telecharger(): Int {
+        val v = version()
+        check(v.getInt("code") > BuildConfig.VERSION_CODE) { "Tu as déjà la dernière version." }
+        val fichier = v.getString("fichier")
+        check(fichier.matches(Regex("[\\w.-]+\\.apk"))) { "Mise à jour mal publiée." }
+        return ouvrir("$base/$fichier").use { h ->
+            Installeur.preparer(context, h.inputStream, v.optLong("octets"), v.getString("sha256")) { notifyListeners("avance", JSObject().put("pct", it)) }
         }
     }
 
@@ -124,6 +128,4 @@ class MiseAJourPlugin : Plugin() {
         if (responseCode != 200) { disconnect(); throw IOException("HTTP $responseCode") }
     }
     private inline fun <T> HttpURLConnection.use(f: (HttpURLConnection) -> T): T = try { f(this) } finally { disconnect() }
-
-    private companion object { const val ACTION = "app.survie.horsligne.MISE_A_JOUR" }
 }

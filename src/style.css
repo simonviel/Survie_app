@@ -227,3 +227,6 @@ details[open] > summary::before { transform: rotate(45deg); }
 .texte-piece { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 1.2rem; }
 details > summary { padding: .9rem 0; font-weight: 600; cursor: pointer; } details form { margin: .5rem 0 1rem; }
 input[type='file'] { max-width: 100%; min-width: 0; font: inherit; color: inherit; }
+
+/* Famille */
+form .case, .case { display: flex; align-items: center; gap: .75rem; min-height: 3rem; font-weight: 400; } .case input { width: 1.5rem; height: 1.5rem; flex: none; accent-color: var(--accent); }

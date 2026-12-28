@@ -5,7 +5,7 @@ App Android personnelle pour les pannes prolongées et les évacuations. Tout ma
 - Guides de premiers soins, d'eau, de chaleur, d'énergie et de réparation, dont certains illustrés.
 - Carte et GPS hors ligne, avec les trous entre les zones téléchargées.
 - Coffre chiffré (AES-256-GCM, phrase secrète) pour les papiers importants, avec copie de secours chiffrée.
-- Inventaire : ce qu'il y a, combien de jours ça dure, ce qui manque.
+- Inventaire selon la famille (âges, besoins particuliers) : ce qu’il y a, combien de jours ça dure, ce qui manque.
 - Messages par radio MeshCore (Bluetooth) et de proche en proche avec bitchat.
 - Livres Kiwix, fréquences radio et prévisions gardées.
 
@@ -21,7 +21,7 @@ npm test
 SURVIE_CLE=cle.jks SURVIE_CLE_MDP=… ./construire-apk.sh -Pdepot=simonviel/Survie_app
 ```
 
-L'app cherche ses mises à jour dans la branche `apk` : `version.json` et l'APK qu'il nomme. La clé de signature ne doit jamais entrer dans ce dépôt.
+L'app cherche ses mises à jour dans la branche `apk` : `version.json` et l'APK qu'il nomme. `./publier.sh "Ce qui change"` la remplace. La clé de signature ne doit jamais entrer dans ce dépôt.
 
 ## Licence
 

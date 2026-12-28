@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import { maj } from './maj';
 
 /** Livres Kiwix : catalogue proposé et pont vers le lecteur Android (Livres.kt). */
 export interface Offre { id: string; dossier: string; titre: string; desc: string; mo: number }
@@ -42,7 +43,7 @@ export const livres = {
   },
   async telecharger(o: Offre) { await natif.telecharger({ id: o.id, dossier: o.dossier, titre: o.titre }); await this.rafraichir(); },
   async retirer(id: string) { await natif.retirer({ id }); await this.rafraichir(); },
-  async ajouter() { const r = await natif.ajouter(); await this.rafraichir(); return !!r.id; },
+  async ajouter() { maj.occupeJusque = Date.now() + 5 * 60_000; const r = await natif.ajouter(); await this.rafraichir(); return !!r.id; },
   ouvrir: (id: string, chemin?: string) => natif.ouvrir({ id, ...(chemin ? { chemin } : {}) }),
   async chercher(q: string) { return this.liste.some((l) => l.etat === 'pret') ? (await natif.chercher({ q })).resultats : []; },
 };

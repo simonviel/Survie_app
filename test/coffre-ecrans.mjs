@@ -30,8 +30,21 @@ try {
   await va('Permis'); verifier('photo affichée, réduite', (await p.$eval('#piece img', (i) => i.naturalWidth)) === 3000); await photo('c3-photo'); await p.goBack(); await att(300);
   await va('Bail'); verifier('PDF affiché', await p.$eval('#piece canvas', (c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 60) n++; return n > 500; })); await photo('c4-pdf'); await p.goBack(); await att(300);
   await va('Numéros'); verifier('note échappée', (await texte()).includes('FAUX-123 <b>')); await p.goBack(); await att(300);
+  // Famille : âges en clair, besoins dans le coffre, résumé sans nom dans l'inventaire.
+  const page = async (h) => { await p.evaluate((x) => { location.hash = x; }, h); await att(300); };
+  const personne = async (nom, age) => { await page('#/famille'); await p.click('[data-a="personne"]'); await remplir('personne', { nom, age }); };
+  await personne('Zoé', '38'); await personne('Tom', '5'); await personne('Léa', '0'); await photo('f1-famille');
+  verifier('âges de la famille', /Tom\s*Enfant, 5 ans/.test(await texte()) && /Bébé, moins de 1 an/.test(await texte()));
+  await p.evaluate(() => [...document.querySelectorAll('.liste a')].find((x) => x.innerText.includes('Tom')).click()); await att(400);
+  await p.$eval('#besoins [value=diabete-insuline]', (e) => { e.checked = true; }); await p.$eval('#besoins [value=vegetarien]', (e) => { e.checked = true; }); await photo('f2-besoins');
+  await remplir('besoins', { medicaments: 'Fauxmédic', notes: 'NOTE-PRIVÉE' });
+  await page('#/inventaire'); const inv = await texte(); await photo('f3-inventaire');
+  verifier('inventaire selon la famille', /Insuline[^\n]*\s*Il t’en faut 14 jours/.test(inv) && /Repas végétariens\s*Il t’en faut 6 repas/.test(inv) && /Eau potable\s*Il t’en faut 36 L/.test(inv) && /Lait maternisé/.test(inv) && /Fauxmédic/.test(inv) && /1 adulte, 1 enfant, 1 bébé/.test(inv));
+  verifier('aucune note ni nom lié aux besoins en clair', await p.evaluate(() => !JSON.stringify(localStorage).includes('NOTE-PRIV') && !/Tom|Zoé|Léa/.test(localStorage['survie.familleSpecial'])));
+  await page('#/coffre'); verifier('besoins absents de la liste du coffre', !/Besoins de la famille/.test(await texte()));
+
   const brut = await p.evaluate(() => new Promise((ok) => { const r = indexedDB.open('survie'); r.onsuccess = () => { const g = r.result.transaction('coffre').objectStore('coffre').getAll(); g.onsuccess = () => ok(g.result.map((x) => [x.fiche?.d, x.contenu?.d].filter(Boolean).map((b) => new TextDecoder('latin1').decode(b)).join('')).join('')); }; }));
-  verifier('rien en clair dans la base', brut.length > 1000 && !/Permis|Bail|FAUX|JFIF|%PDF/.test(brut));
+  verifier('rien en clair dans la base', brut.length > 1000 && !/Permis|Bail|FAUX|JFIF|%PDF|NOTE-PRIV|diabete/.test(brut));
   await p.click('[data-a="coffre-sauver"]'); await att(1500); const f = readdirSync(dl).find((x) => x.endsWith('.coffre'));
   verifier('copie enregistrée', !!f); verifier('rien en clair dans la copie', !/Permis|FAUX/.test(readFileSync(`${dl}/${f}`, 'utf8')));
   await p.$eval('#coffre-changer', (e) => { e.closest('details').open = true; }); await remplir('coffre-changer', { ancienne: P, phrase: P2, encore: P2 }); verifier('phrase changée', /Phrase changée/.test(await avis()));
@@ -45,6 +58,7 @@ try {
   await p.$eval('details', (e) => { e.open = true; }); await (await p.$('#coffre-restaurer input[type=file]')).uploadFile(`${dl}/${f}`);
   await remplir('coffre-restaurer', { phrase: 'mauvaise phrase ici' }); verifier('copie : mauvaise phrase refusée', /incorrecte/.test(await avis()) && !!(await p.$('#coffre-creer')));
   await remplir('coffre-restaurer', { phrase: P }); verifier('copie restaurée', /Bail[\s\S]*Numéros[\s\S]*Permis/.test(await texte()));
+  await p.evaluate(() => { location.hash = '#/famille'; }); await att(300); verifier('famille restaurée', /Tom[\s\S]*Léa/.test(await texte())); await p.evaluate(() => { location.hash = '#/coffre'; }); await att(300);
   await va('Permis'); verifier('photo restaurée lisible', (await p.$eval('#piece img', (i) => i.naturalWidth)) === 3000);
   verifier('aucun débordement horizontal', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 } catch (e) { console.log('ÉCHEC', e.message); await photo('c-erreur'); process.exitCode = 1; }
