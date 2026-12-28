@@ -471,6 +471,7 @@ function feuilleAliment(a: Partial<Article> = {}, dans = MAISON) {
   const e = a.etiquette, regimes = inventaire.essentiels().filter((x) => x.id.startsWith('repas-')), val = (n?: number) => (n === undefined ? '' : nb(n));
   feuille(html`<h2>${a.id ? 'Modifier' : 'Ajouter à manger'}</h2><form id="aliment" data-id="${a.id ?? ''}" data-dans="${dans}">
     <label>Aliment<input name="nom" required maxlength="60" autocomplete="off" value="${a.nom ?? ''}" placeholder="Riz, thon, beurre d’arachide"></label><div id="propositions"></div>
+    <button type="button" class="large" data-a="photo-etiquette">Photographier l’étiquette</button><div id="lecture" aria-live="polite"></div>
     <fieldset><legend>Calories, selon l’étiquette</legend><div class="trois"><label>Calories<input name="kcal" inputmode="decimal" autocomplete="off" required value="${val(e?.kcal ?? a.kcal)}" placeholder="220"></label><label>pour (g ou ml)<input name="pour" inputmode="decimal" autocomplete="off" value="${val(e?.pour)}" placeholder="55"></label></div></fieldset>
     <div class="trois"><label>Contenu d’un emballage (g ou ml)<input name="poids" inputmode="decimal" autocomplete="off" value="${val(e?.poids)}" placeholder="900"></label><label>Nombre d’emballages<input name="qte" inputmode="decimal" autocomplete="off" required value="${a.qte === undefined ? '1' : nb(a.qte)}"></label></div>
     <p id="total" class="total" aria-live="polite"></p>
@@ -490,6 +491,32 @@ function totalAliment() {
   if (!e) { $('#total').textContent = ''; return; }
   const un = kcalEmballage(e), jours = (un * q) / kcalParJour(inventaire.foyer());
   $('#total').innerHTML = html`<b>${nb(un * q)} kcal en tout</b>${e.pour && e.poids ? `${nb(un)} par emballage. ` : e.pour || e.poids ? 'Il manque la portion ou le contenu : je compte ces calories pour tout l’emballage. ' : 'Compté pour tout l’emballage. '}${Number.isFinite(jours) ? (jours < 0.1 ? 'Moins d’un dixième de jour' : `${nb(Math.round(jours * 10) / 10)} ${jours >= 1.95 ? 'jours' : 'jour'}`) + ` pour ${inventaire.foyer().personnes > 1 ? 'ta famille' : 'toi'}.` : ''}`.s;
+}
+let urlEtiquette = '';
+/** La photo reste affichée au-dessus des champs : c'est la personne qui confirme les chiffres. */
+function photoEtiquette() {
+  const i = document.createElement('input');
+  i.type = 'file'; i.accept = 'image/*'; i.setAttribute('capture', 'environment');
+  i.addEventListener('change', async () => {
+    const f = i.files?.[0], z = $('#lecture'), b = $<HTMLButtonElement>('#aliment [data-a="photo-etiquette"]'); if (!f || !z) return;
+    if (urlEtiquette) URL.revokeObjectURL(urlEtiquette);
+    urlEtiquette = URL.createObjectURL(f); b.disabled = true;
+    const dire = (c: Brut) => { z.innerHTML = html`${c}<img src="${urlEtiquette}" alt="Ta photo de l’étiquette">`.s; };
+    dire(html`<p>Lecture de l’étiquette. Ça peut prendre une vingtaine de secondes.</p>`);
+    try {
+      const { lireEtiquettePhoto } = await import('./lib/etiquette'), r = await lireEtiquettePhoto(f);
+      if (!z.isConnected) return;
+      if (r.kcal !== undefined) champ('kcal').value = String(r.kcal);
+      if (r.pour !== undefined) champ('pour').value = nb(r.pour);
+      const vus = [r.kcal === undefined ? '' : `${r.kcal} calories`, r.pour === undefined ? '' : `pour ${nb(r.pour)} ${r.unite}`].filter(Boolean).join(' ');
+      const manque = r.kcal === undefined ? 'Je n’ai pas pu lire les calories.' : r.pour === undefined ? 'Je n’ai pas pu lire la portion.' : '';
+      dire(html`<p><b>${vus ? `Lu : ${vus}.` : 'Je n’ai rien pu lire.'}</b> ${manque ? `${vus ? manque + ' ' : ''}Écris-les en regardant la photo, ou reprends-la de plus près, bien droite et sans reflet.` : r.sur ? 'Le compte concorde avec les gras, les glucides et les protéines. Compare quand même avec la photo.' : 'Compare avec la photo avant d’enregistrer.'}</p><p>Écris ensuite le contenu de l’emballage : il est rarement dans ce tableau.</p>`);
+      totalAliment();
+    } catch (e) { if (z.isConnected) dire(html`<p class="alerte">La lecture n’a pas marché. Écris les chiffres en regardant la photo. ${(e as Error).message ?? ''}</p>`); }
+    finally { b.disabled = false; void coffre.nettoyer(); }
+  });
+  i.addEventListener('cancel', () => void coffre.nettoyer());
+  i.click();
 }
 function proposer() {
   const q = normaliser(champ('nom').value).split(' ').filter((m) => m.length > 1);
@@ -893,6 +920,7 @@ const ACTIONS: Record<string, Action> = {
   metronome: () => { rythme(); dessiner(true); },
   article: (v, e) => feuilleArticle(inventaire.articles.find((a) => a.id === v) ?? {}, e.dataset.c || undefined),
   aliment: (_, e) => feuilleAliment({}, e.dataset.c || undefined),
+  'photo-etiquette': () => photoEtiquette(),
   'choisir-aliment': (v) => choisirAliment(+v),
   contenant: (v, e) => { const c = inventaire.contenant(v); feuilleContenant(c?.genre ?? (e.dataset.c as Contenant['genre']), c); },
   deplacer: (v) => { const a = inventaire.articles.find((x) => x.id === v); if (a) feuilleDeplacer(a); },

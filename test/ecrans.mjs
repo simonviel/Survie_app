@@ -155,6 +155,16 @@ try {
   // Aliment choisi dans la liste de Santé Canada, rangé dans le sac.
   await va('#/sacs'); await p.$eval('#vue .liste a', (e) => e.click()); await clic('[data-a="aliment"]'); await p.type('#aliment input[name=nom]', 'beurre arach'); await photo('20-propositions');
   await clic('[data-a="choisir-aliment"]'); await p.type('#aliment input[name=poids]', '500'); verifier('beurre d’arachide : 589 kcal pour 100 g', /2\s945 kcal en tout/.test(await texte())); await photo('20-aliment'); await clic('#aliment button.principal');
+  // Étiquette fabriquée pour l'essai, lue par l'app elle-même.
+  const lirePhoto = async (html, delai = 45000) => {
+    const f = await nav.newPage(); await f.setViewport({ width: 700, height: 900 }); await f.setContent(html); await f.screenshot({ path: '/tmp/etiquette.png' }); await f.close(); await p.bringToFront();
+    const [ch] = await Promise.all([p.waitForFileChooser(), clic('[data-a="photo-etiquette"]')]); await ch.accept(['/tmp/etiquette.png']);
+    await p.waitForFunction(() => /Lu :|rien pu lire|pas marché/.test(document.querySelector('#lecture')?.textContent ?? ''), { timeout: delai });
+  };
+  const L = (a, b = '') => `<tr><td style="border-top:2px solid #000">${a}</td><td style="border-top:2px solid #000;text-align:right">${b}</td></tr>`;
+  await clic('[data-a="aliment"]'); await lirePhoto(`<table style="font:28px 'Liberation Sans';width:640px;margin:20px;border:3px solid #000;padding:12px"><tr><td colspan=2><b style="font-size:44px">Nutrition Facts<br>Valeur nutritive</b><br>Per 2 bars (46 g)<br>pour 2 barres (46 g)</td></tr>${L('<b>Calories 210</b>', '% valeur quotidienne')}${L('Fat / Lipides 9 g', '13 %')}${L('Carbohydrate / Glucides 31 g', '10 %')}${L('Protein / Protéines 4 g')}${L('Sodium 135 mg', '6 %')}</table>`);
+  verifier('étiquette lue sur l’appareil', /Lu : 210 calories pour 46 g\. Le compte concorde/.test(await texte()) && await p.$eval('#aliment', (f) => f.kcal.value === '210' && f.pour.value === '46')); await photo('21-etiquette');
+  await lirePhoto('<p style="font:30px sans-serif">Bonjour</p>'); verifier('photo sans tableau : l’app le dit', /rien pu lire/.test(await texte())); await clic('[data-a="fermer"]');
   await clic('[data-a="aliment"]'); await p.type('#aliment input[name=nom]', 'riz blanc'); await clic('[data-a="choisir-aliment"]'); await clic('#aliment button.principal'); verifier('sans le poids, l’app demande', /Écris le contenu de l’emballage/.test(await texte()));
   await p.type('#aliment input[name=poids]', '1000'); await clic('#aliment button.principal'); verifier('riz à cuire dans le sac', /Riz blanc, sec\s*3\s650 kcal, à cuire/.test(await texte())); await p.$eval('#vue', (e) => { e.scrollTop = 0; }); await att(3500); await photo('20-sac');
   await va('#/sacs'); verifier('jours sans cuisson', /Nourriture\s*3 jours\s*Sans eau ni feu pour cuisiner, la nourriture dure 2 jours/.test(await texte()));
