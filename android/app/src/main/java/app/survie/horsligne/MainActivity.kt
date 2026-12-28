@@ -11,6 +11,7 @@ class MainActivity : BridgeActivity() {
         registerPlugin(CoffrePlugin::class.java)
         registerPlugin(TracePlugin::class.java)
         registerPlugin(AppsPlugin::class.java)
+        registerPlugin(RappelPlugin::class.java)
         super.onCreate(savedInstanceState)
     }
 }

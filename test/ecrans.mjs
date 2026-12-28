@@ -137,6 +137,32 @@ try {
   verifier('inventaire compté', /Tu as 8,5 L sur 12/.test(inv) && /Nourriture\s*3 jours/.test(inv) && /Chili <b>\s*Expire dans 10 jours/.test(inv));
   verifier('inventaire sans débordement', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await photo('11-inventaire');
+  // Sacs et lieux : créer, remplir, déplacer, situer, retrouver.
+  await va('#/famille'); await clic('[data-a="personne"]'); await p.type('#personne [name=nom]', 'Alex'); await p.type('#personne [name=age]', '40'); await clic('#personne button.principal');
+  await va('#/inventaire'); await clic('[data-a="contenant"][data-c="lieu"]'); await p.type('#contenant [name=nom]', 'Cave'); await clic('#contenant button.principal'); await att(200);
+  await va('#/inventaire'); await clic('[data-a="contenant"][data-c="sac"]'); await p.type('#contenant [name=nom]', 'Sac d’Alex'); await p.select('#contenant [name=a]', await p.$eval('#contenant [name=a] option:last-child', (e) => e.value));
+  await p.type('#contenant [name=ou]', 'Garde-robe <b>'); await p.select('#contenant [name=p]', 'ici'); await photo('19-form-sac'); await clic('#contenant button.principal'); await att(300);
+  verifier('sac créé : à qui, où, quoi y mettre', /Sac d’Alex\s*Alex\s*Garde-robe <b>\s*Vérifié à l’instant/.test(await texte()) && /Eau potable\s*Il t’en faut 6 L/.test(await texte()));
+  await clic('[data-a="combler"][data-v="eau"]'); await p.type('#article input[name=qte]', '4'); await clic('#article button.principal');
+  await clic('[data-a="combler"][data-v="sifflet"]'); await clic('[data-a="ecarter"]'); verifier('sifflet écarté de ce sac seulement', /Pas dans ce sac\s*Sifflet/.test(await texte()));
+  await clic('[data-a="combler"][data-v="couteau"]'); await p.type('#article input[name=qte]', '1'); await p.select('#article [name=dans]', await p.$$eval('#article [name=dans] option', (l) => l.find((o) => o.textContent === 'Cave').value)); await clic('#article button.principal');
+  verifier('ajouté à la cave, pas au sac', !/Dedans[\s\S]*Couteau[\s\S]*Tout est là/.test(await texte()));
+  await p.$eval('#vue', (e) => { e.scrollTop = 0; }); await att(3500); await photo('19-sac');
+  await va('#/inventaire/maison'); await p.evaluate(() => [...document.querySelectorAll('.article .ligne')].find((b) => /Chili/.test(b.textContent)).click()); await clic('[data-a="deplacer"]');
+  await p.$eval('#deplacer [name=qte]', (e) => { e.value = ''; }); await p.type('#deplacer [name=qte]', '3'); await clic('#deplacer button.principal');
+  verifier('3 repas déplacés, 6 restent', /Chili <b>[\s\S]*6repas/.test((await texte()).replace(/6\s*repas/, '6repas')));
+  await va('#/inventaire'); verifier('deux calculs séparés', /Eau\s*3 jours[\s\S]*Dehors, avec tes sacs seulement\s*Eau à boire\s*2 jours\s*Nourriture\s*1 jour/.test(await texte()));
+  await p.$eval('#vue', (e) => { e.scrollTop = 0; }); await photo('19-inventaire'); await p.type('#cherche', 'couteau'); verifier('retrouvé : dans la cave', /Couteau[^\n]*\s*Cave/.test(await texte()));
+  await p.$eval('#cherche', (e) => e.scrollIntoView()); await photo('19-cherche');
+  await va('#/'); await clic('[data-v="bugout"]'); verifier('bugout : où est le sac, dès l’accueil', /Mes sacs\s*Sac d’Alex : Garde-robe <b>/.test(await texte())); await photo('19-bugout');
+  await clic('a[href="#/sacs"]'); await photo('19-sacs'); await p.$eval('#vue .liste a', (e) => e.click()); await att(300); await clic('#vue a[href*="carte/voir"]'); await att(1200); await photo('19-sac-carte'); await va('#/'); await clic('[data-v="panne"]');
+  // Sept mois plus tard, le sac est à vérifier. Le vérifier le remet à jour.
+  await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (localStorage[k].includes('"genre":"sac"')) localStorage[k] = localStorage[k].replace(/("genre":"sac".*?"verifie":)\d+/, `$1${Date.now() - 213 * 864e5}`); });
+  await p.reload(); await att(800); verifier('rappel des 6 mois sur l’accueil', /1 sac à vérifier/.test(await texte()));
+  await va('#/sacs'); await p.$eval('#vue .liste a', (e) => e.click()); await clic('[data-a="sac-verifie"]'); await va('#/'); verifier('rappel levé après vérification', !/à vérifier/.test(await texte()));
+  await va('#/sacs'); await p.$eval('#vue .liste a', (e) => e.click()); await clic('[data-a="contenant"][data-v]'); await clic('[data-a="effacer-contenant"]'); await clic('[data-a="effacer-contenant"]'); await att(200);
+  await va('#/inventaire/maison'); verifier('sac effacé, contenu revenu à la maison', (await p.$$('.article')).length === 4);
+  verifier('sacs sans débordement', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
   horsLigne = true; externes = 0; await p.setOfflineMode(false);
   await p.evaluateOnNewDocument(() => Object.defineProperty(navigator, 'onLine', { get: () => false }));
@@ -150,7 +176,7 @@ try {
   verifier('trou sur la carte', (await p.$$eval('.marque.trou', (l) => l.length)) === 1);
   await clic('.marque.trou'); verifier('zone du trou proposée', /Maison|Est/.test(await p.$eval('#zone input', (e) => e.value))); await photo('9e-combler'); await clic('[data-a="fermer"]');
   await clic('[data-v="bugout"]'); await att(1500); await photo('9-carte-jour'); await clic('[data-a="zones"]'); await photo('9a-zones'); await clic('[data-a="fermer"]'); await p.evaluate(() => { location.hash = '#/carte/voir/45.53,-73.60'; }); await att(1500); await photo('9b-detail'); await va('#/'); await photo('10-bugout');
-  await va('#/inventaire'); verifier('inventaire gardé après redémarrage', /Tu as 8,5 L sur 12/.test(await texte())); await photo('12-inventaire-jour'); await va('#/');
+  await va('#/inventaire/maison'); verifier('inventaire gardé après redémarrage', /Chili <b>/.test(await texte()) && /8,5/.test(await texte())); await photo('12-inventaire-jour'); await va('#/');
   verifier('destination affichée', /Chalet/.test(await texte()));
   await p.evaluate(() => { location.hash = '#/carte/voir/45.53,-73.60'; }); await att(900); await p.type('#point input[name=nom]', 'Est'); await p.$eval('#point button.principal', (e) => e.click()); await att(400);
   await va('#/carte'); await p.evaluate(() => [...document.querySelectorAll('.marque')].find((m) => m.textContent === 'Est').click()); await clic('[data-a="destination"]'); await va('#/');

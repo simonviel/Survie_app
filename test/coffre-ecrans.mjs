@@ -41,6 +41,13 @@ try {
   await page('#/inventaire'); const inv = await texte(); await photo('f3-inventaire');
   verifier('inventaire selon la famille', /Insuline[^\n]*\s*Il t’en faut 14 jours/.test(inv) && /Repas végétariens\s*Il t’en faut 6 repas/.test(inv) && /Eau potable\s*Il t’en faut 36 L/.test(inv) && /Lait maternisé/.test(inv) && /Fauxmédic/.test(inv) && /1 adulte, 1 enfant, 1 bébé/.test(inv));
   verifier('aucune note ni nom lié aux besoins en clair', await p.evaluate(() => !JSON.stringify(localStorage).includes('NOTE-PRIV') && !/Tom|Zoé|Léa/.test(localStorage['survie.familleSpecial'])));
+  // Sac de Tom : ses besoins paraissent coffre ouvert, jamais coffre fermé.
+  await page('#/sacs'); await p.click('[data-a="contenant"]'); await p.evaluate(() => { const s = document.querySelector('#contenant [name=a]'); s.value = [...s.options].find((o) => o.textContent === 'Tom').value; }); await remplir('contenant', { nom: 'Sac bleu', ou: 'Entrée' });
+  verifier('sac de Tom, coffre ouvert', /Insuline[^\n]*\s*Il t’en faut 14 jours/.test(await texte()) && /Eau potable\s*Il t’en faut 6 L/.test(await texte()));
+  await p.reload(); await att(700);
+  verifier('sac de Tom, coffre fermé', !/Insuline|Fauxmédic/.test(await texte()) && /Ouvre le coffre pour voir aussi/.test(await texte()));
+  verifier('rien de médical lié au sac en clair', await p.evaluate(() => !/insuline|fauxm/i.test(localStorage['survie.contenants'])));
+  await page('#/coffre'); await remplir('coffre-ouvrir', { phrase: P });
   await page('#/coffre'); verifier('besoins absents de la liste du coffre', !/Besoins de la famille/.test(await texte()));
 
   const brut = await p.evaluate(() => new Promise((ok) => { const r = indexedDB.open('survie'); r.onsuccess = () => { const g = r.result.transaction('coffre').objectStore('coffre').getAll(); g.onsuccess = () => ok(g.result.map((x) => [x.fiche?.d, x.contenu?.d].filter(Boolean).map((b) => new TextDecoder('latin1').decode(b)).join('')).join('')); }; }));

@@ -5,7 +5,7 @@ App Android personnelle pour les pannes prolongées et les évacuations. Tout ma
 - Guides de premiers soins, d'eau, de chaleur, d'énergie et de réparation, dont certains illustrés.
 - Carte et GPS hors ligne, avec les trous entre les zones téléchargées.
 - Coffre chiffré (AES-256-GCM, phrase secrète) pour les papiers importants, avec copie de secours chiffrée.
-- Inventaire selon la famille (âges, besoins particuliers) : ce qu’il y a, combien de jours ça dure, ce qui manque.
+- Inventaire par sacs et par lieux, selon la famille (âges, besoins particuliers) : ce qu’il y a, où, combien de jours ça dure à la maison et avec les sacs seuls, ce qui manque. Rappel hors ligne pour vérifier les sacs aux 6 mois.
 - Lieux utiles tirés des cartes, trajet enregistré pour revenir sur ses pas, plan familial à partager.
 - Images de la personne ajoutées aux guides, gardées sur son téléphone seulement.
 - Messages par radio MeshCore (Bluetooth) et de proche en proche avec bitchat.

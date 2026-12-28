@@ -265,3 +265,7 @@ form .case, .case { display: flex; align-items: center; gap: .75rem; min-height:
 /* Images ajoutées à un guide */
 #mes-images figure { margin: 0 0 1rem; }
 #mes-images img { display: block; width: 100%; height: auto; border-radius: 8px; margin-bottom: .5rem; }
+
+/* Fiche d'un sac */
+.fiche-sac { display: grid; gap: .35rem; } .fiche-sac .bouton { margin-top: .4rem; }
+.fiche-sac .ou { font: 600 1.5rem/1.15 var(--condense); }
