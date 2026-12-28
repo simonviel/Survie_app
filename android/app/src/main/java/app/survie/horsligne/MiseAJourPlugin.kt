@@ -24,14 +24,14 @@ import java.util.concurrent.Executors
 import org.json.JSONObject
 
 /**
- * Mise à jour de l'app depuis la dernière version publiée sur GitHub.
+ * Mise à jour de l'app depuis la branche « apk » de son dépôt GitHub : version.json et le fichier qu'il nomme.
  * Android refuse de lui-même un fichier signé avec une autre clé que celle de l'app installée.
  */
 @CapacitorPlugin(name = "MiseAJour")
 class MiseAJourPlugin : Plugin() {
     private val fil = Executors.newSingleThreadExecutor()
     private var enCours: PluginCall? = null
-    private val base get() = "https://github.com/${BuildConfig.DEPOT}/releases/latest/download"
+    private val base get() = "https://raw.githubusercontent.com/${BuildConfig.DEPOT}/apk"
 
     private val retour = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
@@ -84,7 +84,9 @@ class MiseAJourPlugin : Plugin() {
                 id = i.createSession(p)
                 i.openSession(id).use { s ->
                     val m = MessageDigest.getInstance("SHA-256")
-                    ouvrir("$base/survie.apk").use { h ->
+                    val fichier = v.getString("fichier")
+                    check(fichier.matches(Regex("[\\w.-]+\\.apk"))) { "Mise à jour mal publiée." }
+                    ouvrir("$base/$fichier").use { h ->
                         val total = h.contentLengthLong
                         var recus = 0L; var pct = -1
                         s.openWrite("survie.apk", 0, total).use { o ->

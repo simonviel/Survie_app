@@ -21,7 +21,7 @@ npm test
 SURVIE_CLE=cle.jks SURVIE_CLE_MDP=… ./construire-apk.sh -Pdepot=simonviel/Survie_app
 ```
 
-L'app cherche ses mises à jour dans la dernière version publiée ici : `survie.apk` et `version.json`. La clé de signature ne doit jamais entrer dans ce dépôt.
+L'app cherche ses mises à jour dans la branche `apk` : `version.json` et l'APK qu'il nomme. La clé de signature ne doit jamais entrer dans ce dépôt.
 
 ## Licence
 
