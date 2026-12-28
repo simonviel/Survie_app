@@ -24,7 +24,8 @@ import { CATALOGUE, livres, taille, type Trouvaille } from './lib/livres';
 import { GENRES_LIEUX, lieuxProches, type Trouves } from './lib/lieux';
 import { maj } from './lib/maj';
 import { meteo, type Lieu, type Meteo } from './lib/meteo';
-import { croixRouge } from './lib/apps';
+import { croixRouge, partager } from './lib/apps';
+import { LIEN, QR } from './content/partage';
 import { images } from './lib/images';
 import { chargerPoints, effacerPoint, garderPoint, GENRES, points, type Genre } from './lib/points';
 import { plan, RDV, type Plan } from './lib/plan';
@@ -97,7 +98,8 @@ function vueAccueil(): Brut {
     <div class="tuiles">${famille.personnes.length ? '' : html`<a class="aremplir" href="#/famille"><b>Ma famille</b><small>À remplir : qui vit chez toi, âges et besoins, pour calculer tes réserves.</small></a>`}${panne ? html`${tuileInventaire()}${tuileMeteo()}` : html`${tuileSacs()}${tuile('#/listes', 'Départ', 'Quoi faire et emporter')}`}${tuile('#/lieux', 'Lieux utiles', 'Hôpital, eau, refuge')}${tuile('#/plan', 'Plan familial', plan.existe() ? 'Où se retrouver' : 'À remplir ensemble')}${panne ? '' : html`${tuileTrajet()}${tuileMeteo()}`}
       ${famille.personnes.length ? tuile('#/famille', 'Ma famille', resumeFamille()) : ''}${tuile('#/coffre', 'Coffre', 'Papiers et numéros')}</div>
     ${panne ? blocListes() : ''}
-    <button class="discret" data-a="chercher-maj">Version ${__VERSION__}. Chercher une mise à jour</button>`;
+    <button class="discret" data-a="chercher-maj">Version ${__VERSION__}. Chercher une mise à jour</button>
+    <button class="large" data-a="partager-app">${ico('envoyer')}Partager l’app</button>`;
 }
 const vueListes = () => html`${entete(mode === 'panne' ? 'Listes de panne' : 'Sac et départ', true)}${blocListes()}`;
 function blocListes(): Brut {
@@ -764,6 +766,18 @@ function majBarre() {
 }
 function feuille(c: Brut) { const f = $('#feuille'); f.innerHTML = html`<button class="rond ferme" data-a="fermer" aria-label="Fermer">${ico('fermer')}</button>${c}`.s; f.hidden = false; }
 const fermer = () => { $('#feuille').hidden = true; $('#feuille').innerHTML = ''; };
+async function envoyerTexte(t: string, copie: string) {
+  if (await partager(t)) return;
+  try { await navigator.clipboard.writeText(t); avis(copie); } catch { feuille(html`<h2>Copie ce texte</h2><textarea rows="12" readonly>${t}</textarea>`); }
+}
+const INVITATION = `Voici Survie, une app de crise qui marche sans réseau : premiers soins, carte, inventaire. Pour Android 8 ou plus récent.\n${LIEN}\nOuvre le lien, puis le fichier téléchargé. Android demandera d’autoriser l’installation : c’est normal pour une app hors du Play Store.`;
+function feuillePartage() {
+  feuille(html`<h2>Partager l’app</h2><p>Le lien donne toujours la dernière version pour Android. Tes données ne partent pas avec.</p>
+    <button class="principal large" data-a="partager-lien">${ico('envoyer')}Envoyer le lien</button>
+    <h3>La personne est à côté de toi?</h3><p>Elle vise ce code avec son appareil photo.</p>
+    <svg class="qr" viewBox="0 0 ${QR.cote} ${QR.cote}" role="img" aria-label="Code QR du lien" shape-rendering="crispEdges"><path d="${QR.trace}"/></svg>
+    <p class="note">Il lui faut du réseau pour télécharger, environ 50 Mo. L’adresse montre le nom du compte GitHub, simonviel. Le lien ne marche pas sur un iPhone.</p>`);
+}
 function feuillePoint(p: Pos & { nom?: string; genre?: Genre }, id?: string) {
   const f = gps.fix;
   feuille(html`<h2>${id ? p.nom : 'Nouveau point'}</h2><p class="note">${fmtPos(p)}${f ? ` : ${ou(f, p)}` : ''}</p>
@@ -892,7 +906,9 @@ const ACTIONS: Record<string, Action> = {
   'trajet-jeter': async (_, e) => { if (confirmer(e)) { delete e.dataset.sur; await trace.jeter(); } },
   'trajet-retour': async (v) => { trace.revenir(v || null); if (v) { await demarrerGps(); aller('#/'); } },
   'trajet-effacer': async (v, e) => { if (confirmer(e)) { delete e.dataset.sur; await trace.effacer(v); } },
-  'plan-partager': async () => { const t = plan.texte(plan.lire()); if (navigator.share) { await navigator.share({ text: t }).catch(() => {}); return; } try { await navigator.clipboard.writeText(t); avis('Plan copié. Colle-le dans un texto ou un courriel.'); } catch { feuille(html`<h2>Copie ce texte</h2><textarea rows="12" readonly>${t}</textarea>`); } },
+  'plan-partager': async () => { const t = plan.texte(plan.lire()); await envoyerTexte(t, 'Plan copié. Colle-le dans un texto ou un courriel.'); },
+  'partager-app': () => feuillePartage(),
+  'partager-lien': () => envoyerTexte(INVITATION, 'Lien copié. Colle-le dans un texto ou un courriel.'),
   'plan-coller': () => feuille(html`<h2>Coller un plan reçu</h2><form id="plan-recu"><label>Le message au complet<textarea name="t" rows="6" required></textarea></label>${plan.existe() ? html`<p class="alerte">Il remplacera ton plan actuel.</p>` : ''}<button class="principal">Ajouter ce plan</button></form>`),
   'image-ajouter': (v) => choisirImages(v),
   'image-effacer': async (v, e) => { if (!confirmer(e)) return; await images.effacer(v); $('#mes-images').innerHTML = ''; await mesImages(); },

@@ -278,3 +278,4 @@ form .case, .case { display: flex; align-items: center; gap: .75rem; min-height:
 .photo-guide { display: block; width: 100%; height: auto; border-radius: 12px; background: #fff; }
 .guide figure.plus { margin: 1.75rem 0; } .guide .plus figcaption { font: 600 1.5rem/1.15 var(--condense); margin-top: .7rem; }
 .maplibregl-ctrl-attrib-button { background-repeat: no-repeat !important; background-position: center !important; }
+.qr { display: block; width: min(100%, 17rem); margin: .6rem auto; background: #fff; border-radius: 12px; }

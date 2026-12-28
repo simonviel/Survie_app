@@ -106,6 +106,9 @@ try {
   const fil = await texte();
   verifier('accusé de réception', /Bien reçu[\s\S]*reçu/.test(fil)); verifier('HTML reçu échappé', fil.includes('<b>ici</b>'));
 
+  await va('#/'); await p.evaluate(() => { window.partage = ''; Object.defineProperty(navigator, 'share', { configurable: true, value: async (d) => { window.partage = d.text; } }); });
+  await clic('[data-a="partager-app"]'); await att(300); await photo('22-partage'); await clic('[data-a="partager-lien"]'); await att(200);
+  verifier('lien de l’app partagé', /Survie_app\/raw\/apk\/survie\.apk\n/.test(await p.evaluate(() => window.partage))); await clic('[data-a="fermer"]');
   await va('#/lieux'); await att(700); verifier('lieux utiles tirés de la carte', /Hôpital et CLSC\s*Hôpital\s*(6|7)\d0 m au nord-ouest/.test(await texte())); await photo('14-lieux');
   await clic('#lieux a[href*="voir"]'); await att(1200); verifier('lieu ouvert sur la carte', (await p.$eval('#point input[name=nom]', (e) => e.value)) === 'Hôpital'); await photo('14b-lieu');
   // Marche de 330 m vers le nord, puis retour demandé.

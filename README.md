@@ -23,7 +23,7 @@ npm test
 SURVIE_CLE=cle.jks SURVIE_CLE_MDP=… ./construire-apk.sh -Pdepot=simonviel/Survie_app
 ```
 
-L'app cherche ses mises à jour dans la branche `apk` : `version.json` et l'APK qu'il nomme. `./publier.sh "Ce qui change"` la remplace. La clé de signature ne doit jamais entrer dans ce dépôt.
+L'app cherche ses mises à jour dans la branche `apk` : `version.json` et l'APK qu'il nomme. `./publier.sh "Ce qui change"` la remplace. `survie.apk` y est la même version sous un nom fixe : c'est le lien du bouton « Partager l'app ». La clé de signature ne doit jamais entrer dans ce dépôt.
 
 ## Version web (iPhone)
 
