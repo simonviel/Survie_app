@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { bilan, deplacer, enLitres, poids, tenirAvecSacs, tenirEnAuto, type Article, type Foyer } from '../src/lib/inventaire';
+import { cuisson, cuissonDe, bilan, deplacer, enLitres, poids, tenirAvecSacs, tenirEnAuto, type Article, type Foyer } from '../src/lib/inventaire';
 
 const auj = new Date(2026, 11, 28), f: Foyer = { personnes: 2, ages: [40, 38], jours: 7, animaux: false, eauEnPlus: 0, special: [] };
 const art = (x: Partial<Article>): Article => ({ id: 'a', type: 'eau', nom: 'x', qte: 1, ...x });
@@ -45,4 +45,18 @@ test('les anciennes réserves gardent leur valeur', () => {
   const vieux: Article[] = [art({ qte: 24 }), art({ type: 'nourriture', qte: 12 })];
   expect(bilan(vieux, f, [], auj)).toMatchObject({ eau: 3, nourriture: 2 });
   expect(tenirAvecSacs(vieux, f, auj)).toEqual({ eau: 6, nourriture: 2, sansCuisson: 2 });
+});
+test('cuire le riz : eau et gaz pour l’objectif seulement', () => {
+  const sec = { ...riz, nom: 'Riz blanc, sec', cuire: true }, c = cuisson([sec], f, auj)!;
+  // 7 jours x 4400 kcal = 30 800 kcal = 8,56 kg de riz.
+  expect(c.jours).toBe(7); expect(c.eau).toBeCloseTo(8.556 * 2.7, 1);
+  expect(c.gaz).toBeCloseTo(8.556 * 2.7 * 20 + (8556 / 400) * 20, -1);
+  expect(c.eauParPersonne).toBeLessThan(2); expect(c.moyen).toBe(false);
+  expect(cuisson([sec, art({ type: 'rechaud' })], f, auj)!.moyen).toBe(true);
+  expect(cuisson([riz], f, auj)).toBeNull();
+  expect(cuisson([{ ...sec, expire: '2026-01-01' }], f, auj)).toBeNull();
+});
+test('chaque aliment trouve sa cuisson', () => {
+  const de = (n: string) => cuissonDe(n).minutes;
+  expect(['Riz brun, sec', 'Pâtes sèches', 'Haricots noirs secs', 'Lentilles sèches', 'Soupe aux pois en sachet, sèche', 'Nouilles de riz, sèches', 'Farine de pomme de terre', 'Quinoa, sec'].map(de)).toEqual([45, 10, 50, 35, 10, 10, 15, 20]);
 });

@@ -13,6 +13,13 @@ const FE = 'Santé Canada, froid extrême';
 const FM = 'armée américaine, First Aid (FM 4-25.11, 2002)';
 const GR = 'armée américaine, Rigging Techniques (FM 5-125)';
 const SURV = 'armée américaine, Survival (FM 3-05.70)';
+const CH = 'armée américaine, Carpentry (TM 3-34.47, 2022)';
+const ST = 'STIHL, Affûter les chaînes de scie';
+const BS = 'Briggs & Stratton, dépannage de moteur';
+const HO = 'Honda, manuel de la génératrice EU2200i';
+const HA = 'Service des forêts des États-Unis, manuel de la hache';
+const CT = 'Centre canadien d’hygiène et de sécurité au travail, scies à chaîne';
+const AB = 'Gouvernement du Québec, abattage d’arbres à domicile';
 const MC = 'Marines américains, Winter Survival Course (2002)';
 
 export const GUIDES: Guide[] = [
@@ -574,7 +581,7 @@ export const GUIDES: Guide[] = [
   },
   {
     id: 'auto', cat: 'reparation', titre: 'Auto : batterie, enlisement, tempête',
-    mots: 'auto char batterie booster survoltage câbles pris neige crevaison pneu enlisé',
+    mots: 'auto char batterie booster survoltage câbles pris neige enlisé',
     etapes: [
       'Survoltage : autos éteintes. Rouge sur + de la batterie morte, rouge sur + de la bonne, noir sur − de la bonne, dernier noir sur du métal nu du moteur en panne, loin de la batterie.',
       'Démarre la bonne auto, attends 5 minutes, puis démarre l’autre. Enlève les câbles dans l’ordre inverse.',
@@ -585,6 +592,118 @@ export const GUIDES: Guide[] = [
     ],
     eviter: ['Ne branche pas une batterie gelée ou fendue : elle peut exploser.', 'Garde toujours au moins un demi-réservoir en hiver.'],
     sources: [],
+  },
+  {
+    id: 'crevaison', cat: 'reparation', titre: 'Crevaison : changer une roue',
+    mots: 'crevaison pneu flat roue secours cric jack écrous boulons changer auto char',
+    quand: 'L’auto tire d’un côté, vibre ou s’affaisse.',
+    etapes: [
+      'Arrête-toi loin des autos, sur du plat et du dur. Clignotants d’urgence, frein à main, position P. Fais sortir tout le monde et bloque la roue opposée avec une roche ou une bûche.',
+      'Roue encore au sol : desserre chaque écrou d’un quart de tour vers la gauche, sans l’enlever. Coincé? Pousse avec le pied sur la clé.',
+      'Place le cric au point de levage indiqué dans le manuel de l’auto, sur une planche si le sol est mou. Lève jusqu’à ce que le pneu décolle.',
+      'Enlève les écrous et la roue. Pose la roue de secours et visse les écrous à la main, le côté en cône vers la roue.',
+      'Redescends l’auto, puis serre fort en étoile : toujours l’écrou d’en face, jamais le voisin.',
+      'Resserre après 50 km. Petite roue de secours : 80 km/h au maximum, gonflée à 420 kPa (60 psi) le plus souvent. Lis ce qui est écrit dessus.',
+    ],
+    eviter: ['Ne mets jamais une partie de ton corps sous une auto levée par un cric.', 'Pas de cric sur une pente, sur la glace ou sur la neige.', 'Trop près de la circulation pour travailler? Roule lentement jusqu’à un endroit sûr, même si la roue est perdue.'],
+    savoir: ['Vérifie maintenant ce que tu as : beaucoup d’autos récentes ont seulement un compresseur et un scellant, qui ne réparent pas un flanc déchiré.', 'Vérifie la pression de la roue de secours deux fois par année, et que la clé fait bien sur tes écrous d’hiver.'],
+    sources: ['Continental, resserrage des roues', 'Kia Canada, roue de secours compacte', 'RPM, changer un pneu en 5 étapes', 'connaissances générales pour le reste'],
+  },
+  {
+    id: 'auto-panne', cat: 'reparation', titre: 'Auto : ne démarre pas ou surchauffe',
+    mots: 'auto char moteur démarre pas clic surchauffe vapeur radiateur chaud antigel voyant huile fusible panne',
+    etapes: [
+      'Un clic ou rien, lumières faibles : c’est la batterie. Nettoie et resserre ses bornes, puis fais un survoltage.',
+      'Lumières fortes mais rien ne tourne : essaie au neutre, pied sur le frein. Avec une clé à puce, colle la clé sur le bouton de démarrage.',
+      'Le moteur tourne sans partir : vérifie l’essence, puis le fusible de la pompe à essence dans la boîte de fusibles.',
+      'L’aiguille monte dans le rouge : éteins l’air climatisé, mets le chauffage au maximum et arrête-toi dès que c’est possible.',
+      'Moteur arrêté, attends au moins 30 minutes. Ne touche ni au capot brûlant ni au bouchon avant qu’il soit froid.',
+      'Froid : regarde le niveau dans le réservoir transparent et cherche une fuite. Ajoute de l’antigel, ou de l’eau pour te rendre au plus proche.',
+      'Voyant d’huile rouge : arrête le moteur tout de suite et vérifie la jauge. Sans huile, il se brise en quelques minutes.',
+    ],
+    eviter: ['N’ouvre jamais un radiateur chaud : le liquide bouillant gicle.', 'De l’eau seule dans le moteur gèle en hiver et peut le fendre. Remets de l’antigel avant le gel.'],
+    savoir: ['Garde dans l’auto : câbles ou démarreur portatif, fusibles, ruban en toile, 1 L d’huile, antigel, lampe frontale et gants.'],
+    sources: ['AAA, surchauffe du moteur', 'connaissances générales pour le reste'],
+  },
+  {
+    id: 'petit-moteur', cat: 'reparation', titre: 'Petit moteur qui ne part pas',
+    mots: 'génératrice generatrice souffleuse tondeuse scie motoneige moteur démarre pas bougie carburateur essence vieille étrangleur choke filtre huile',
+    quand: 'Génératrice, souffleuse, tondeuse, pompe, scie à chaîne.',
+    etapes: [
+      'Les oublis d’abord : interrupteur à ON, robinet d’essence ouvert, évent du bouchon ouvert, étrangleur fermé si le moteur est froid.',
+      'Huile : vérifie le niveau. Beaucoup de génératrices refusent de partir quand il en manque un peu, ou quand elles penchent.',
+      'Essence de plus d’un mois sans stabilisateur : vide le réservoir et la cuve du carburateur, puis mets de l’essence fraîche. C’est la cause la plus fréquente.',
+      'Bougie : enlève-la. Mouillée, le moteur est noyé : sèche-la et tire la corde quelques coups sans elle. Noire : brosse-la ou change-la.',
+      'Filtre à air : essaie quelques secondes sans lui. S’il part, le filtre est bouché : nettoie-le ou change-le.',
+      'Il part puis s’arrête : le carburateur est sale. Vide la cuve, puis souffle dans le petit trou du gicleur ou passe un fil fin de cuivre.',
+    ],
+    eviter: ['Débranche le fil de la bougie avant de mettre les mains près d’une lame, d’une vis à neige ou d’une chaîne.', 'Ne tire pas la corde près d’essence renversée, ni bougie enlevée près d’une flamme.', 'Pas d’essai à l’intérieur, même porte ouverte : le monoxyde de carbone tue.'],
+    savoir: ['Un moteur 2 temps (scie, coupe-bordure) brûle un mélange d’essence et d’huile. Le rapport est écrit sur le bouchon. De l’essence pure le détruit.', 'Garde avec chaque machine : une bougie neuve, sa clé, un filtre et 1 L d’huile.'],
+    sources: [BS, HO, 'connaissances générales pour le reste'],
+  },
+  {
+    id: 'scie-chaine', cat: 'reparation', titre: 'Scie à chaîne : l’entretenir et l’affûter',
+    mots: 'scie chaîne chainsaw tronçonneuse affûter lime tension bois chauffage couper rebond kickback arbre tombé',
+    etapes: [
+      'Moteur arrêté, frein de chaîne mis, gants. Avant chaque usage : huile à chaîne pleine, frein qui bloque, chaîne qui ne bouge pas au ralenti.',
+      'Tension : la chaîne touche le dessous du guide et glisse encore à la main, frein enlevé. Vérifie souvent, surtout si elle est neuve.',
+      'Elle fait de la poudre au lieu de copeaux, tire de côté ou fume : elle est usée. Affûte.',
+      'Lime ronde de la bonne grosseur, à 30° selon la marque sur la dent, bien à l’horizontale. Pousse de l’intérieur vers l’extérieur et lève la lime en revenant.',
+      'Même nombre de coups sur chaque dent : une sur deux d’un côté, puis retourne la scie pour les autres.',
+      'De temps en temps, vérifie les limiteurs avec le gabarit, le plus souvent 0,65 mm sous la dent. Nettoie la rainure du guide et retourne-le.',
+      'Pour démarrer : frein mis, bien appuyée au sol, jamais en la lançant à bout de bras.',
+    ],
+    eviter: ['Ne coupe jamais avec le bout du guide : la scie saute vers ton visage.', 'Pas de coupe au-dessus des épaules, dans une échelle ou seul.', 'Arbre appuyé sur un autre, sur une maison ou près d’un fil : n’y touche pas. Appelle Hydro-Québec ou un professionnel.', 'Remplis le réservoir moteur froid, puis éloigne-toi de 3 m pour démarrer.'],
+    savoir: ['Lime selon le pas de la chaîne : 4,0 mm pour 3/8 po bas profil, 4,8 mm pour 0,325 po, 5,2 mm pour 3/8 po.', 'Porte casque, visière, coquilles, gants, pantalon anticoupure et bottes. Garde un garrot sur toi, pas dans le camion.'],
+    sources: [ST, CT, AB, 'connaissances générales pour le reste'],
+  },
+  {
+    id: 'affuter', cat: 'reparation', titre: 'Affûter un couteau et une hache',
+    mots: 'affûter aiguiser couteau hache lame pierre lime tranchant morfil cuir outil manche',
+    etapes: [
+      'Nettoie la lame et regarde le tranchant sous une lampe : ce qui brille est émoussé ou ébréché.',
+      'Couteau : pose la pierre mouillée sur un linge. Lève le dos de la lame à environ 20°, soit un tiers de la largeur de la lame.',
+      'Pousse comme pour trancher une mince couche de pierre, du talon à la pointe. Même angle, même nombre de coups des deux côtés.',
+      'Arrête quand tu sens un petit bord rugueux tout le long, du côté opposé : c’est le morfil. Passe à la pierre fine, en appuyant moins.',
+      'Finis sur une ceinture de cuir, en tirant dos en premier, pour enlever le morfil.',
+      'Hache : serre la tête, gants aux mains. Lime du tranchant vers le milieu de la tête, jamais l’inverse, autant de chaque côté. Vise un biseau d’environ 18°.',
+      'Termine la hache à la pierre, en petits cercles. Huile un peu l’acier pour qu’il ne rouille pas.',
+    ],
+    eviter: ['Pas de meule rapide : si l’acier bleuit, il a perdu sa dureté.', 'N’utilise pas une hache dont la tête bouge. Resserre-la avec un coin de bois dur. La tremper dans l’eau tient quelques heures seulement.'],
+    savoir: ['Sans pierre : le dessous non émaillé d’une tasse de céramique affûte un couteau.', 'Une lame qui coupe bien glisse moins et blesse moins. Essaie-la sur du papier, pas sur ton pouce.'],
+    sources: [HA, 'connaissances générales pour le reste'],
+  },
+  {
+    id: 'charpente', cat: 'reparation', titre: 'Réparer du bois brisé : poutre, mur, cabanon',
+    mots: 'bois poutre solive poteau mur charpente clou vis planche contreventer solidifier cabanon toit neige étayer réparer',
+    quand: 'Un poteau, une solive ou un petit bâtiment a cassé ou penche.',
+    etapes: [
+      'Soutiens avant de réparer : un poteau de chaque côté du bris, sur une planche large, coincé avec deux coins de bois.',
+      'Bout à bout avec deux planches : joins les morceaux, puis visse ou cloue une planche de chaque côté, bien plus longue que le bris. Décale les clous pour ne pas fendre le bois.',
+      'Joint à mi-bois : enlève la moitié de l’épaisseur de chaque bout, sur une bonne longueur, et superpose. Bon pour un poteau. Ajoute deux planches s’il doit résister à la traction.',
+      'Un mur qui penche : redresse-le, puis pose une diagonale du haut d’un coin au bas du mur. Il en faut une dans chaque sens.',
+      'Des panneaux de contreplaqué cloués partout sur la charpente font le même travail que les diagonales.',
+      'Enlève les étais lentement et surveille : si ça craque ou plie, remets-les.',
+    ],
+    eviter: ['N’entre pas sous un toit qui plie, dans une maison déplacée de sa fondation ou près d’un mur bombé. Sors et éloigne-toi.', 'Ne coupe jamais un poteau ou une solive pour faire passer quelque chose.', 'C’est une réparation de dépannage : fais vérifier par un professionnel avant d’y dormir.'],
+    savoir: ['Une vis tient mieux quand ça tire, un clou plie avant de casser quand ça pousse de côté.', 'Garde en réserve : quelques 2 x 4, du contreplaqué, des vis de 3 po, une égoïne et un marteau.'],
+    sources: [CH, 'connaissances générales pour le reste'],
+  },
+  {
+    id: 'entretien', cat: 'reparation', titre: 'Entretien : ce qui doit partir du premier coup',
+    mots: 'entretien calendrier maintenance automne printemps génératrice essence stabilisateur huile piles ramonage pompe pneus vérifier',
+    etapes: [
+      'Chaque mois : fais tourner la génératrice 15 minutes avec un appareil branché. Teste les avertisseurs de fumée et de monoxyde de carbone.',
+      'Tous les 3 mois : recharge les piles externes, la radio et le démarreur d’auto. Vérifie la pompe de puisard en versant de l’eau dedans.',
+      'Au printemps et à l’automne : change les piles, vérifie les sacs, les dates et la roue de secours. Affûte la hache et la scie.',
+      'Avant l’hiver : fais ramoner la cheminée, rentre le bois sec, vide les boyaux d’arrosage, pose les pneus, mets de l’antigel au bon degré.',
+      'Essence : note la date sur le bidon et mets du stabilisateur le jour de l’achat. Verse les vieux bidons dans l’auto et remplis-les de nouveau.',
+      'Huile de la génératrice : première vidange après 20 heures, puis aux 50 heures ou selon son manuel. En panne, 50 heures passent en quelques jours.',
+      'Machine rangée plus de 2 mois : stabilisateur dans l’essence et cuve du carburateur vidée. Plus d’un an : vide tout.',
+    ],
+    savoir: ['Écris les heures et la date de vidange sur un ruban collé à la machine.', 'Note l’essence, l’huile et les pièces dans l’inventaire, avec une date : l’app te préviendra.'],
+    eviter: ['Garde l’essence dehors ou au cabanon, dans des bidons approuvés, loin d’un chauffe-eau et de toute flamme.'],
+    sources: [HO, 'connaissances générales pour le reste'],
   },
   {
     id: 'equipement', cat: 'reparation', titre: 'Réparer son équipement',

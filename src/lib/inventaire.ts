@@ -152,6 +152,31 @@ export function tenirEnAuto(articles: Article[], f: Foyer, maintenant = new Date
   return { ...tenirAvecSacs(l, f, maintenant), kg: Math.round(l.reduce((s, a) => s + (poids(a) ?? 0), 0)), sansPoids: l.filter((a) => estNourriture(a.type) && poids(a) === null).length };
 }
 
+/** Eau (L par kg sec) et minutes de feu, trempage compris pour les légumineuses. Riz, pâtes et haricots : fiches du Nunavut; lentilles : Santé Nouvelle-Écosse; le reste : modes d'emploi courants. */
+const CUISSON: [RegExp, number, number][] = [
+  [/soupe/, 14, 10], [/brun|sauvage/, 2.7, 45], [/couscous|boulgour/, 2, 5], [/instantan|ramen/, 5.5, 3], [/nouille|pate|spaghetti|macaroni|vermicelle/, 7, 10], [/riz/, 2.7, 20],
+  [/lentille/, 2.7, 35], [/haricot|feve|pois|legumineuse/, 10, 50], [/gruau|avoine/, 5, 5], [/orge/, 4, 45], [/farine|crepe|bannique/, 0.7, 15], [/patate|pomme/, 1, 20],
+];
+const sansAccent = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+export const cuissonDe = (nom: string) => { const n = sansAccent(nom), c = CUISSON.find(([r]) => r.test(n)); return { eau: c?.[1] ?? 3, minutes: c?.[2] ?? 20 }; };
+/** Réchaud au gaz, casserole couverte, par temps doux : 14 g par litre en laboratoire (MSR), 20 g dehors. Feu doux : environ 1 g par minute. */
+const G_BOUILLIR = 20, G_MINUTE = 1, KCAL_G = 3.6;
+/** Ce qu'une personne peut manger de sec à un repas, en grammes : fixe le nombre de chaudrons. */
+const G_REPAS = 200;
+/** L'eau et le gaz pour cuire la nourriture sèche, pour l'objectif au plus. */
+export interface Cuisson { jours: number; eau: number; eauParPersonne: number; gaz: number; /** Au moins une façon de cuire est notée. */ moyen: boolean }
+export function cuisson(articles: Article[], f: Foyer, maintenant = new Date()): Cuisson | null {
+  const l = articles.filter((a) => a.cuire && a.qte > 0 && estNourriture(a.type) && !perime(a, maintenant)), kcal = l.reduce((s, a) => s + apport(a), 0), parJour = kcalParJour(f);
+  if (!kcal || !parJour) return null;
+  const jours = Math.min(kcal / parJour, f.jours), part = (jours * parJour) / kcal;
+  let eau = 0, gaz = 0;
+  for (const a of l) {
+    const kg = (poids(a) ?? apport(a) / KCAL_G / 1000) * part, c = cuissonDe(a.nom);
+    eau += kg * c.eau; gaz += kg * c.eau * G_BOUILLIR + ((kg * 1000) / (G_REPAS * f.personnes)) * c.minutes * G_MINUTE;
+  }
+  return { jours, eau, eauParPersonne: eau / Math.max(1, jours) / f.personnes, gaz, moyen: articles.some((a) => a.qte > 0 && ['rechaud', 'bois', 'propane'].includes(a.type)) };
+}
+
 /** Vérifier un sac tous les 6 mois : piles, dates, vêtements de saison. */
 export function prochaineVerif(c: Contenant): number { const d = new Date(c.verifie), j = d.getDate(); d.setMonth(d.getMonth() + 6); if (d.getDate() !== j) d.setDate(0); return d.getTime(); }
 
@@ -197,6 +222,7 @@ export const inventaire = {
   bilan: () => bilan(inventaire.articles.filter((a) => !inventaire.contenant(endroit(a))?.loin), inventaire.foyer(), inventaire.reglages.ignores),
   tenirAvecSacs: () => tenirAvecSacs(inventaire.articles.filter((a) => inventaire.contenant(endroit(a))?.genre === 'sac'), inventaire.foyer()),
   tenirEnAuto: () => tenirEnAuto(inventaire.articles.filter((a) => !inventaire.contenant(endroit(a))?.loin), inventaire.foyer()),
+  cuisson: () => cuisson(inventaire.articles.filter((a) => !inventaire.contenant(endroit(a))?.loin), inventaire.foyer()),
   aRemplacer: () => bilan(inventaire.articles, inventaire.foyer()).bientot,
   aVerifier: (maintenant = Date.now()) => inventaire.sacs().filter((c) => prochaineVerif(c) <= maintenant),
   proprietaire: (c: Contenant): Personne | undefined => famille.personnes.find((p) => p.id === c.a),

@@ -86,7 +86,7 @@ try {
     return vus;
   });
   const guides = Object.keys(prof).filter((h) => h.startsWith('#/guide/'));
-  verifier(`tout à 3 touchers au plus (${guides.length} guides)`, guides.length === 49 && ['#/lieux', '#/plan', '#/coffre'].every((h) => prof[h] === 1) && Object.values(prof).every((n) => n <= 3));
+  verifier(`tout à 3 touchers au plus (${guides.length} guides)`, guides.length === 56 && ['#/lieux', '#/plan', '#/coffre'].every((h) => prof[h] === 1) && Object.values(prof).every((n) => n <= 3));
   await va('#/'); verifier('panne : listes sur l’accueil', (await p.$$('#vue input[type=checkbox]')).length > 0 && /À préparer/.test(await texte()));
   for (const m of ['bugout', 'panne']) { await clic(`[data-v="${m}"]`); verifier(`${m} : famille à remplir, en évidence`, (await p.$('.tuiles > .aremplir:first-child[href="#/famille"]')) !== null); await photo(`18-famille-${m}`); }
   await clic('[data-v="bugout"]'); verifier('bugout : aucune liste ni pastille sur l’accueil', (await p.$$('#vue input[type=checkbox], #vue .pastille')).length === 0 && !/À préparer/.test(await texte()));
@@ -125,8 +125,10 @@ try {
   verifier('plan affiché, numéros à toucher', /Érable du voisin <b>/.test(await texte()) && (await p.$$('a[href="tel:4505550101"], a[href="tel:4185550100"]')).length === 2); await photo('16-plan');
   await clic('[data-a="plan-aller"]'); verifier('rendez-vous devenu destination', /Chalet/.test(await texte()));
   // Images de la personne : ajoutées à un guide, réduites, retrouvées après relance, retirables.
+  await va('#/guide/crevaison'); verifier('crevaison en dessins', (await p.$$('.dessin')).length === 6); await photo('27-crevaison');
+  for (const id of ['scie-chaine', 'petit-moteur', 'affuter', 'entretien', 'auto-panne']) { await va('#/guide/' + id); verifier(`${id} lisible, sans débordement`, (await p.$$('ol li')).length >= 6 && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); }
   // Images des manuels dans les guides sans dessin, et bulles selon la saison.
-  for (const [id, n] of [['bandages', 6], ['fracture', 4], ['noeuds', 7], ['abri-neige', 4], ['fabriquer', 5], ['hemorragie', 2]]) {
+  for (const [id, n] of [['bandages', 6], ['fracture', 4], ['noeuds', 7], ['charpente', 3], ['abri-neige', 4], ['fabriquer', 5], ['hemorragie', 2]]) {
     await va('#/guide/' + id); await p.waitForFunction(() => [...document.querySelectorAll('.photo-guide')].every((i) => i.complete));
     verifier(`${id} : ${n} images chargées`, await p.$$eval('.photo-guide', (l, k) => l.length === k && l.every((i) => i.naturalWidth > 300), n));
     await photo('g-' + id);
@@ -181,6 +183,7 @@ try {
   await p.$eval('#vue', (e) => { e.scrollTop = 0; }); await att(3500); await photo('25-previsions');
   const reste = await jours('Tu restes à la maison'), auto = await jours('Tu pars en auto');
   verifier(`fixe compté à la maison seulement (${JSON.stringify([avant, reste, auto])})`, reste[0] === Math.floor((8.5 + 4 + 363.7) / 4) && reste[1] > 160 && auto[0] === avant[1][0] && auto[1] > avant[1][1] && auto[1] < 25 && /200 L à traiter, soit 50 jours de plus/.test(await texte()) && /L’eau manque en premier/.test(await texte()));
+  verifier('cuisson : eau, gaz et avertissement', /Pour \S+\sjours? : environ [\d,]+\sL d’eau et/.test(await texte()) && /petites? bonbonnes? vertes?/.test(await texte()) && /ni réchaud, ni gaz, ni bois/.test(await texte())); await p.$$eval('h2', (l) => l.find((h) => h.textContent.includes('Cuire')).scrollIntoView()); await photo('26-cuisson');
   await va('#/inventaire/maison'); verifier('réserves fixes marquées', /Chauffe-eau 40 gallons\s*363,7 L en tout, reste à la maison/.test(await texte()) && /0,4 sur 4 à emporter/.test(await texte()));
   verifier('prévisions sans débordement', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   for (const nom of ['Chauffe-eau', 'Riz blanc', 'Baril']) { await p.evaluate((n) => [...document.querySelectorAll('.article .ligne')].find((b) => b.textContent.includes(n)).click(), nom); await clic('[data-a="effacer-article"]'); await clic('[data-a="effacer-article"]'); await att(150); }

@@ -331,6 +331,17 @@ function besoinsDuSac(c: Contenant) {
 const jaugeJours = (nom: string, j: number, but: number) => html`<li class="${j >= but ? '' : 'court'}"><span>${nom}</span><b>${enJours(j)}</b><i style="--p:${Math.min(1, j / but)}"></i></li>`;
 const jusquau = (j: number) => { const d = new Date(); d.setDate(d.getDate() + j); return d.toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }); };
 /** Trois réponses, parce qu'un chauffe-eau et cent kilos de riz ne partent pas avec toi. */
+/** L'eau et le gaz que demande la nourriture sèche. */
+function vueCuisson(): Brut {
+  const c = inventaire.cuisson();
+  if (!c) return html``;
+  const eau = Math.max(1, Math.round(c.eau)), petites = Math.ceil(c.gaz / 465), jours = Math.max(1, Math.round(c.jours));
+  return html`<section class="chrono"><h2>Cuire ta nourriture sèche</h2>
+      <p>Pour ${enJours(jours)} : environ <b>${nb(eau)} L d’eau</b> et <b>${c.gaz < 1000 ? `${nb(Math.ceil(c.gaz / 50) * 50)} g` : `${nb(Math.round(c.gaz / 100) / 10)} kg`} de gaz</b>${petites > 12 ? `, soit ${Math.ceil(c.gaz / 9000)} ${c.gaz > 9000 ? 'bonbonnes' : 'bonbonne'} de BBQ de 9 kg (20 lb)` : `, soit ${petites} ${petites > 1 ? 'petites bonbonnes vertes' : 'petite bonbonne verte'} de 465 g`}.</p>
+      ${c.moyen ? '' : html`<p class="alerte">Tu n’as noté ni réchaud, ni gaz, ni bois. Sans feu, cette nourriture ne se mange pas.</p>`}
+      <p class="note">${c.eauParPersonne > 2 ? `C’est ${nb(Math.round(c.eauParPersonne * 10) / 10)} L par personne par jour, plus que les 2 L prévus pour cuisiner et te laver. Ajoute de l’eau, ou garde celle de cuisson pour une soupe.` : 'Cette eau est déjà comprise dans les 4 L par personne par jour.'} Estimation par temps doux, avec un couvercle et à l’abri du vent. En hiver, prévois au moins le double de gaz. Un poêle à bois n’en demande pas.</p>
+      <a class="ligne" href="#/guide/cuisiner"><span>Cuisiner sans courant</span>${ico('suite')}</a></section>`;
+}
 function previsions(b: Bilan): Brut {
   const r = inventaire.reglages, t = inventaire.tenirEnAuto(), n = Math.min(b.eau, b.nourriture), traite = Math.floor((b.lignes.find((l) => l.e.id === 'eau')?.a ?? 0) / eauParJour(inventaire.foyer()) + b.aTraiter / eauParJour(inventaire.foyer())) - b.eau;
   const gele = inventaire.articles.some((a) => a.gel);
@@ -373,6 +384,7 @@ function vueInventaire(id?: string): Brut {
   return html`${entete('Inventaire', true)}
     ${previsions(b)}
     ${sacs.length ? html`<section class="chrono"><h2>Tu pars à pied, avec tes sacs</h2>${jaugesSacs()}</section>` : ''}
+    ${vueCuisson()}
     <div class="deux"><button class="principal" data-a="aliment">Ajouter à manger</button><button class="principal" data-a="article">Ajouter autre chose</button></div>
     ${inventaire.articles.length ? html`<input id="cherche" type="search" placeholder="Où est… lampe, piles, eau" aria-label="Chercher dans l’inventaire" value="${cherche}" autocomplete="off"><div id="trouvailles">${trouvailles()}</div>` : ''}
     <h2>Mes sacs</h2>${sacs.length ? html`<ul class="liste">${sacs.map(ligneSac)}</ul>` : html`<p class="note">Un sac par personne : à qui il est, où il est rangé, ce qu’il contient.</p>`}<button class="large" data-a="contenant" data-c="sac">Ajouter un sac</button>

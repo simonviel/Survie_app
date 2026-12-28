@@ -125,4 +125,12 @@ export const IMAGES: Record<string, { etapes: Record<number, ImageLibre>; plus?:
     },
     credit: SURVIE,
   },
+  charpente: {
+    etapes: {
+      1: { src: 'guides/epissure-planches.webp', alt: 'Deux pièces de bois mises bout à bout, prises entre deux planches plus longues que le joint.' },
+      2: { src: 'guides/epissure-moitie.webp', alt: 'Deux pièces de bois entaillées à la moitié de leur épaisseur et superposées.' },
+      3: { src: 'guides/mur-diagonales.webp', alt: 'Charpente de deux murs en coin : une pièce diagonale traverse les montants dans chaque sens.' },
+    },
+    credit: `Images : armée américaine, manuel TM 3-34.47, ${DP}`,
+  },
 };
