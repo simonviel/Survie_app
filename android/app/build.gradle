@@ -1,0 +1,75 @@
+apply plugin: 'com.android.application'
+
+def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
+def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+def junitVersion = rootProject.ext.junitVersion
+def androidxJunitVersion = rootProject.ext.androidxJunitVersion
+def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
+
+android {
+    namespace = "app.survie.horsligne"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "app.survie.horsligne"
+        minSdkVersion rootProject.ext.minSdkVersion
+        versionCode 3
+        versionName "0.3"
+        // Dépôt GitHub public où l'app cherche ses mises à jour (« proprio/nom »). Vide : pas de vérification.
+        buildConfigField 'String', 'DEPOT', "\"${project.findProperty('depot') ?: ''}\""
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        // Téléphones ARM; x86_64 seulement pour essayer dans un émulateur (-PemulateurX86).
+        ndk { abiFilters(*(project.hasProperty('emulateurX86') ? ['x86_64'] : ['arm64-v8a', 'armeabi-v7a'])) }
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    buildFeatures { buildConfig = true }
+    packaging {
+        // Compressées dans le fichier d'installation : libkiwix pèse 50 Mo par processeur.
+        jniLibs { useLegacyPackaging = true }
+    }
+    signingConfigs {
+        // Clé hors du dépôt. Sans elle, une mise à jour exige de désinstaller l'app et d'effacer ses données.
+        perso {
+            def cle = System.getenv('SURVIE_CLE')
+            if (cle) {
+                storeFile file(cle)
+                storePassword System.getenv('SURVIE_CLE_MDP')
+                keyAlias 'survie'
+                keyPassword System.getenv('SURVIE_CLE_MDP')
+            }
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
+    buildTypes {
+        release {
+            // Le code de bitchat et les ponts Capacitor passent par réflexion : pas de réduction du code.
+            minifyEnabled false
+            signingConfig signingConfigs.perso
+        }
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    implementation 'androidx.lifecycle:lifecycle-process:2.11.0'
+    implementation project(':bitchat-mesh')
+    // Lecteur de livres Kiwix. GPL-3 : publier le code si l'app est distribuée.
+    implementation 'org.kiwix:libkiwix:2.7.0'
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+}
+
+apply from: 'capacitor.build.gradle'

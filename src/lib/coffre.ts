@@ -1,0 +1,108 @@
+import { Capacitor, registerPlugin } from '@capacitor/core';
+import { changerPhrase, creer, deverrouiller, fermerPiece, ligneFin, lignePiece, ligneSerrure, lireContenu, lireFiche, lireSauvegarde, type Fiche, type Piece, type Serrure } from './coffre-chiffre';
+import { cles, ecrire, effacer, lire } from './db';
+
+interface PluginCoffre {
+  /** Empêche les captures d'écran et masque l'app dans les applications récentes. */
+  secret(o: { actif: boolean }): Promise<void>;
+  /** Efface les photos temporaires que l'appareil photo laisse en clair. */
+  nettoyer(): Promise<void>;
+  debut(o: { nom: string }): Promise<{ ok: boolean }>;
+  suite(o: { t: string }): Promise<void>;
+  fin(o: { garder: boolean }): Promise<void>;
+}
+const natif = registerPlugin<PluginCoffre>('Coffre');
+const surCell = Capacitor.isNativePlatform();
+
+const MAX = 25 * 1048576, COTE = 3000, REPOS = 3 * 60_000, ABSENCE = 60_000, CHOIX = 5 * 60_000;
+export type Document = Fiche & { id: string };
+let cle: CryptoKey | null = null, repos: ReturnType<typeof setTimeout> | undefined, partiA = 0, choixJusque = 0;
+
+export const coffre = {
+  existe: false,
+  documents: [] as Document[],
+  surFermeture: () => {},
+  get ouvert() { return cle !== null; },
+
+  async charger() { this.existe = !!(await lire<Serrure>('coffre', '_serrure')); void this.nettoyer(); },
+  async creer(phrase: string) { const n = await creer(phrase); await ecrire('coffre', n.serrure); this.existe = true; this.documents = []; cle = n.cle; this.activite(); },
+  async ouvrir(phrase: string) {
+    const k = await deverrouiller(phrase, (await lire<Serrure>('coffre', '_serrure'))!);
+    const l: Document[] = [];
+    for (const id of await cles('coffre')) if (id !== '_serrure') l.push({ ...(await lireFiche(k, (await lire<Piece>('coffre', id as string))!)), id: id as string });
+    cle = k; this.documents = l.sort((a, b) => a.nom.localeCompare(b.nom, 'fr')); this.activite();
+  },
+  fermer() { if (!cle) return; cle = null; this.documents = []; clearTimeout(repos); this.surFermeture(); },
+  async changer(ancienne: string, nouvelle: string) { await ecrire('coffre', await changerPhrase(ancienne, nouvelle, (await lire<Serrure>('coffre', '_serrure'))!)); },
+
+  /** Le coffre se referme après 3 minutes sans toucher l'écran. */
+  activite() { if (!cle) return; clearTimeout(repos); repos = setTimeout(() => this.fermer(), REPOS); },
+  /** L'appareil photo et le choix d'un fichier passent par une autre app : on laisse plus de temps. */
+  vaChoisir() { choixJusque = Date.now() + CHOIX; clearTimeout(repos); repos = setTimeout(() => this.fermer(), CHOIX); },
+  cache(oui: boolean) {
+    if (oui) { partiA = Date.now(); return; }
+    if (partiA && Date.now() - partiA > ABSENCE && Date.now() > choixJusque) this.fermer();
+    partiA = 0;
+  },
+
+  async garder(nom: string, type: string, d: Uint8Array) {
+    if (!cle) throw new Error('Le coffre s’est refermé. Ouvre-le et recommence.');
+    const f: Fiche = { nom, type, taille: d.length, temps: Date.now() }, id = crypto.randomUUID();
+    await ecrire('coffre', await fermerPiece(cle, id, f, d));
+    this.documents = [...this.documents, { ...f, id }].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+    void navigator.storage?.persist?.();
+  },
+  async ajouterFichier(nom: string, f: File) {
+    try {
+      if (f.type === 'application/pdf') {
+        if (f.size > MAX) throw new Error('Ce PDF dépasse 25 Mo.');
+        await this.garder(nom, f.type, new Uint8Array(await f.arrayBuffer()));
+      } else await this.garder(nom, 'image/jpeg', await reduire(f));
+    } finally { choixJusque = 0; await this.nettoyer(); this.activite(); }
+  },
+  async contenu(id: string) { const p = await lire<Piece>('coffre', id); if (!cle || !p) throw new Error('Document introuvable.'); return lireContenu(cle, p); },
+  async effacer(id: string) { await effacer('coffre', [id]); this.documents = this.documents.filter((d) => d.id !== id); },
+
+  /** Écrit une copie chiffrée du coffre là où la personne le choisit. Faux si elle annule. */
+  async sauvegarder(): Promise<boolean> {
+    const s = (await lire<Serrure>('coffre', '_serrure'))!, ids = (await cles('coffre')).filter((i) => i !== '_serrure') as string[];
+    const nom = `survie-${new Date().toLocaleDateString('fr-CA')}.coffre`, morceaux: string[] = [];
+    if (surCell) { this.vaChoisir(); if (!(await natif.debut({ nom })).ok) { choixJusque = 0; return false; } }
+    const ajouter = async (t: string) => { if (!surCell) { morceaux.push(t); return; } for (let i = 0; i < t.length; i += 1 << 20) await natif.suite({ t: t.slice(i, i + (1 << 20)) }); };
+    try {
+      await ajouter(ligneSerrure(s));
+      for (const id of ids) await ajouter(lignePiece((await lire<Piece>('coffre', id))!));
+      await ajouter(ligneFin(ids.length));
+    } catch (e) { if (surCell) await natif.fin({ garder: false }); throw e; }
+    if (surCell) await natif.fin({ garder: true });
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(morceaux)); a.download = nom; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+    choixJusque = 0;
+    return true;
+  },
+  /** Tout est déchiffré avant d'écrire quoi que ce soit : une sauvegarde abîmée ne change rien. */
+  async restaurer(f: File, phrase: string): Promise<number> {
+    const r = lireSauvegarde(await f.text()), k = await deverrouiller(phrase, r.serrure);
+    const pieces: Piece[] = [];
+    try { for (const p of r.pieces) { const fi = await lireFiche(k, p), c = await lireContenu(k, p); pieces.push(this.existe ? await fermerPiece(cle!, p.id, fi, c) : p); } }
+    catch { throw new Error('Un document de cette sauvegarde est abîmé. Rien n’a été changé.'); }
+    for (const p of pieces) await ecrire('coffre', p);
+    if (!this.existe) { await ecrire('coffre', r.serrure); this.existe = true; await this.ouvrir(phrase); }
+    else this.documents = [...this.documents.filter((d) => !pieces.some((p) => p.id === d.id)), ...await Promise.all(pieces.map(async (p) => ({ ...(await lireFiche(cle!, p)), id: p.id })))].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+    choixJusque = 0; this.activite();
+    return pieces.length;
+  },
+  secret(actif: boolean) { if (surCell) void natif.secret({ actif }).catch(() => {}); },
+  async nettoyer() { if (surCell) await natif.nettoyer().catch(() => {}); },
+};
+
+/** Ramène une photo à une taille raisonnable. La recréer enlève aussi la position GPS qu'elle contient. */
+async function reduire(f: File): Promise<Uint8Array> {
+  const b = await createImageBitmap(f).catch(() => { throw new Error('Je ne peux pas lire ce fichier. Prends une photo, un JPEG, un PNG ou un PDF.'); });
+  const e = Math.min(1, COTE / Math.max(b.width, b.height)), c = document.createElement('canvas');
+  c.width = Math.round(b.width * e); c.height = Math.round(b.height * e);
+  const x = c.getContext('2d')!; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(b, 0, 0, c.width, c.height); b.close();
+  const j = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/jpeg', 0.88));
+  c.width = c.height = 0;
+  if (!j) throw new Error('Cette photo est trop grande pour ce téléphone.');
+  return new Uint8Array(await j.arrayBuffer());
+}

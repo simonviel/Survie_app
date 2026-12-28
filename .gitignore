@@ -1,0 +1,10 @@
+node_modules
+dist
+*.jks
+android/.gradle
+android/**/build
+android/local.properties
+android/app/src/main/assets/lecteur-pdf/pdfjs
+public/pdf-wasm
+mot-de-passe*
+*.keystore

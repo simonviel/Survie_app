@@ -1,0 +1,108 @@
+// Parcourt l'app construite dans Chrome, avec un companion Bluetooth et un serveur de cartes simulés, puis coupe le réseau.
+import puppeteer from 'puppeteer-core';
+import { createRequire } from 'node:module';
+import { preview } from 'vite';
+const req = createRequire(import.meta.url);
+const vt = req('geojson-vt'); const geojsonvt = vt.default ?? vt; const vtpbf = req('vt-pbf');
+const out = process.argv[2] ?? '/tmp/shots';
+const f = (type, coordinates, properties) => ({ type: 'Feature', properties, geometry: { type, coordinates } });
+const fc = (...features) => new geojsonvt({ type: 'FeatureCollection', features }, { maxZoom: 14, indexMaxZoom: 5 });
+const couches = {
+  water: fc(f('Polygon', [[[-73.62, 45.55], [-73.5, 45.58], [-73.5, 45.6], [-73.62, 45.57], [-73.62, 45.55]]], { class: 'river' })),
+  landcover: fc(f('Polygon', [[[-73.61, 45.49], [-73.58, 45.49], [-73.58, 45.515], [-73.61, 45.515], [-73.61, 45.49]]], { class: 'wood' })),
+  transportation: fc(f('LineString', [[-73.7, 45.5], [-73.4, 45.54]], { class: 'motorway' }), f('LineString', [[-73.6, 45.4], [-73.55, 45.6]], { class: 'minor' }), f('LineString', [[-73.61, 45.495], [-73.595, 45.505], [-73.58, 45.5]], { class: 'path' })),
+  place: fc(f('Point', [-73.5673, 45.52], { class: 'city', name: 'Montréal', rank: 1 })),
+  poi: fc(f('Point', [-73.575, 45.505], { class: 'hospital', name: 'Hôpital' })),
+};
+const tuile = (z, x, y) => { const o = {}; for (const [k, i] of Object.entries(couches)) { const t = i.getTile(z, x, y); if (t) o[k] = t; } return Buffer.from(vtpbf.fromGeojsonVt(o, { version: 2 })); };
+
+const s = await preview({ preview: { port: 4179 }, logLevel: 'error' });
+const nav = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--proxy-server=direct://'] });
+const p = await nav.newPage();
+const erreurs = []; let externes = 0, horsLigne = false;
+p.on('pageerror', (e) => erreurs.push(String(e)));
+p.on('console', (m) => { if (m.type() === 'error' && !/ERR_FAILED|ERR_INTERNET/.test(m.text())) erreurs.push(m.text()); });
+await p.setViewport({ width: 390, height: 800, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
+await nav.defaultBrowserContext().overridePermissions('http://localhost:4179', ['geolocation']);
+await p.setGeolocation({ latitude: 45.5017, longitude: -73.5673, accuracy: 8 });
+await p.setRequestInterception(true);
+p.on('request', (r) => {
+  const u = new URL(r.url()), h = { 'access-control-allow-origin': '*' };
+  if (u.hostname !== 'tiles.openfreemap.org') return r.continue();
+  externes++;
+  if (horsLigne) return r.abort();
+  if (u.pathname === '/planet') return r.respond({ headers: h, contentType: 'application/json', body: JSON.stringify({ tiles: ['https://tiles.openfreemap.org/planet/v/{z}/{x}/{y}.pbf'] }) });
+  const [z, x, y] = u.pathname.match(/\d+/g).map(Number);
+  r.respond({ headers: h, body: tuile(z, x, y) });
+});
+await p.evaluateOnNewDocument(() => {
+  // Radio minimale : mêmes trames que le vrai firmware, livrées par Web Bluetooth.
+  const o = (...a) => Uint8Array.from(a.flat()), txt = (t, n) => { const b = [...new TextEncoder().encode(t)]; return n ? [...b, ...Array(n - b.length).fill(0)] : b; };
+  const u32 = (n) => [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >>> 24) & 255], K = (n) => Array(32).fill(n);
+  const file = [o(8, 0, 1, 0, u32(1000), txt('Alex: Rendu au chalet, 45.53000, -73.60000')), o(7, K(2).slice(0, 6), 1, 0, u32(1001), txt('Tout le monde va bien <b>ici</b>'))];
+  const contact = (n, t, nom, la, lo) => o(3, K(n), t, 0, 255, Array(64).fill(0), txt(nom, 32), u32(Date.now() / 1000 - 600), u32(la), u32(lo), u32(1));
+  const rep = (t) => ({ 22: () => [o(13, 8, Array(6).fill(0), txt('1 Dec 2026', 12), txt('T'))], 1: () => [o(5, 1, 20, 22, K(1), u32(0), u32(0), 0, 0, 0, 0, u32(910525), u32(62500), 7, 5, txt('Moi'))],
+    4: () => [o(2, u32(2)), contact(2, 1, 'Alex', 45530000, -73600000), contact(3, 2, 'Répéteur Mont-Royal', 45505000, -73590000), o(4, u32(0))],
+    31: () => [t[1] === 0 ? o(18, 0, txt('Public', 32), Array(16).fill(0)) : o(1, 2)], 20: () => [o(12, 172, 15)], 10: () => [file.shift() ?? o(10)], 2: () => [o(6, 0, u32(777), u32(500)), o(0x82, u32(777), u32(900))] })[t[0]]?.() ?? [o(0)];
+  const tx = new EventTarget(); Object.assign(tx, { uuid: '6e400003-b5a3-f393-e0a9-e50e24dcca9e', properties: {}, startNotifications: async () => tx, stopNotifications: async () => tx });
+  const rx = { uuid: '6e400002-b5a3-f393-e0a9-e50e24dcca9e', properties: {}, writeValueWithResponse: async (v) => { const t = new Uint8Array(v.buffer ?? v, v.byteOffset ?? 0, v.byteLength); for (const r of rep(t)) setTimeout(() => { tx.value = new DataView(r.buffer); tx.dispatchEvent(new Event('characteristicvaluechanged')); }, 2); } };
+  rx.writeValue = rx.writeValueWithResponse;
+  const d = new EventTarget(), sv = { uuid: '6e400001-b5a3-f393-e0a9-e50e24dcca9e', device: d, getCharacteristic: async (u) => (u.startsWith('6e400003') ? tx : rx), getCharacteristics: async () => [tx, rx] };
+  Object.assign(d, { id: 'faux', name: 'MeshCore-Test', gatt: { connected: false, connect: async () => { d.gatt.connected = true; return d.gatt; }, disconnect() { d.gatt.connected = false; }, getPrimaryService: async () => sv, getPrimaryServices: async () => [sv] } });
+  tx.service = sv;
+  Object.defineProperty(navigator, 'bluetooth', { value: { getAvailability: async () => true, requestDevice: async () => d, getDevices: async () => [d] } });
+});
+const att = (ms) => new Promise((r) => setTimeout(r, ms));
+const va = async (h) => { await p.evaluate((x) => { location.hash = x; }, h); await att(300); };
+const photo = (n) => p.screenshot({ path: `${out}/${n}.png` });
+const clic = async (sel) => { await p.waitForSelector(sel, { timeout: 5000 }); await p.$eval(sel, (e) => e.click()); await att(250); };
+const texte = () => p.evaluate(() => document.body.innerText);
+const verifier = (nom, ok) => { console.log(ok ? 'ok ' : 'ÉCHEC', nom); if (!ok) process.exitCode = 1; };
+
+try {
+  await p.goto('http://localhost:4179/', { waitUntil: 'load' }); await att(400);
+  await clic('[data-a="debut-panne"][data-v="2"]'); await photo('1-panne');
+  verifier('compteur du frigo', /Frigo fermé\s*encore 2 h 00/.test(await texte()));
+  await va('#/guides'); await p.type('#q', 'garrot'); await att(100);
+  verifier('recherche', (await p.$eval('#resultats a', (e) => e.getAttribute('href'))) === '#/guide/hemorragie');
+  await photo('2-recherche'); await va('#/guide/rcr'); await photo('3-guide'); await va('#/urgence'); await photo('4-urgence');
+  await va('#/carte'); await clic('[data-a="centrer"]'); await att(2500);
+  await clic('[data-a="zones"]'); await photo('5-zones');
+  await p.type('#zone input', 'Maison'); await clic('#zone button');
+  await p.waitForFunction(() => /prête hors ligne|incomplète/.test(document.querySelector('#avis').textContent), { timeout: 60000 });
+  verifier('zone complète', /prête hors ligne/.test(await texte()));
+  await clic('[data-a="fermer"]'); await clic('[data-a="point-ici"]'); await p.type('#point input[name=nom]', 'Chalet'); await clic('#point button.principal');
+  await va('#/messages'); await clic('[data-a="jumeler"]'); await att(1200); await photo('6-messages');
+  verifier('contacts reçus', /Alex/.test(await texte()));
+  await va('#/messages/loin/' + encodeURIComponent('c:020202020202')); await p.type('#composer textarea', 'Bien reçu'); await clic('#composer .principal'); await att(500); await photo('7-fil');
+  const fil = await texte();
+  verifier('accusé de réception', /Bien reçu[\s\S]*reçu/.test(fil)); verifier('HTML reçu échappé', fil.includes('<b>ici</b>'));
+
+  await va('#/inventaire'); verifier('inventaire vide', /Eau potable\s*Il t’en faut 12 L/.test(await texte()));
+  await clic('[data-a="combler"][data-v="eau"]'); await p.type('#article input[name=qte]', '8,5'); await clic('#article button.principal');
+  await clic('[data-a="combler"][data-v="nourriture"]'); await p.type('#article input[name=nom]', 'Chili <b>'); await p.type('#article input[name=qte]', '9');
+  await p.$eval('#article input[name=expire]', (e) => { const d = new Date(Date.now() + 10 * 864e5); e.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
+  await photo('11-article'); await clic('#article button.principal');
+  const inv = await texte();
+  verifier('inventaire compté', /Tu as 8,5 L sur 12/.test(inv) && /Nourriture\s*3 jours/.test(inv) && /Chili <b>\s*Expire dans 10 jours/.test(inv));
+  verifier('inventaire sans débordement', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await photo('11-inventaire');
+
+  horsLigne = true; externes = 0; await p.setOfflineMode(false);
+  await p.evaluateOnNewDocument(() => Object.defineProperty(navigator, 'onLine', { get: () => false }));
+  await p.goto('http://localhost:4179/#/carte', { waitUntil: 'load' }); await p.reload(); await att(4000); await photo('8-carte-hors-ligne');
+  verifier('carte hors ligne sans aucune requête externe', externes === 0);
+  // Une deuxième zone, à l'est de la première, laisse un trou.
+  await p.evaluate(() => new Promise((ok) => { const r = indexedDB.open('survie'); r.onsuccess = () => { const o = r.result.transaction('zones', 'readwrite').objectStore('zones'), g = o.getAll(); g.onsuccess = () => { const z = g.result[0], d = z.bbox[2] - z.bbox[0]; o.put({ ...z, id: 'est', nom: 'Est', bbox: [z.bbox[2] + 9 * d, z.bbox[1], z.bbox[2] + 12 * d, z.bbox[3]] }).onsuccess = () => ok(); }; }; }));
+  await p.reload(); await att(2500); await clic('[data-a="zones"]'); await photo('9c-trous');
+  verifier('trou signalé', /Un trou entre tes zones/.test(await texte()) && /Entre (Maison et Est|Est et Maison)/.test(await texte()));
+  await clic('[data-a="voir-zones"]'); await att(1200); await photo('9d-trou-carte');
+  verifier('trou sur la carte', (await p.$$eval('.marque.trou', (l) => l.length)) === 1);
+  await clic('.marque.trou'); verifier('zone du trou proposée', /Maison|Est/.test(await p.$eval('#zone input', (e) => e.value))); await photo('9e-combler'); await clic('[data-a="fermer"]');
+  await clic('[data-v="bugout"]'); await att(1500); await photo('9-carte-jour'); await clic('[data-a="zones"]'); await photo('9a-zones'); await clic('[data-a="fermer"]'); await p.evaluate(() => { location.hash = '#/carte/voir/45.53,-73.60'; }); await att(1500); await photo('9b-detail'); await va('#/'); await photo('10-bugout');
+  await va('#/inventaire'); verifier('inventaire gardé après redémarrage', /Tu as 8,5 L sur 12/.test(await texte())); await photo('12-inventaire-jour'); await va('#/');
+  verifier('destination affichée', /Chalet/.test(await texte()));
+  verifier('aucun débordement horizontal', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+} catch (e) { console.log('ÉCHEC', e.message); await photo('erreur'); process.exitCode = 1; }
+console.log('erreurs JS :', erreurs.length ? erreurs : 'aucune');
+await nav.close(); await s.close(); process.exit();

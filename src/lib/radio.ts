@@ -1,0 +1,269 @@
+import Constants from '@liamcottle/meshcore.js/src/constants.js';
+import { ecrire, tout } from './db';
+import type { Pos } from './geo';
+import { pref, setPref } from './prefs';
+
+export interface Contact { cle: string; nom: string; type: number; pos: Pos | null; vu: number; brut: Uint8Array }
+export interface Canal { idx: number; nom: string }
+export type EtatMsg = 'envoi' | 'envoye' | 'recu-par' | 'sans-reponse' | 'echec' | 'entrant';
+export interface Message { id: string; fil: string; de: string; texte: string; temps: number; etat: EtatMsg; lu: boolean; snr?: number | null }
+export type Statut = 'absent' | 'connexion' | 'connecte' | 'reconnexion';
+
+// Limite donnée par la documentation du protocole companion.
+export const MAX_OCTETS_MSG = 133;
+export const octets = (t: string) => new TextEncoder().encode(t).length;
+
+const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+const { PushCodes: P } = Constants;
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Lien = any;
+export interface Fabrique { choisir(): Promise<{ id: string; nom: string }>; creer(id: string): Lien }
+
+export class Radio {
+  statut: Statut = 'absent';
+  erreur: string | null = null;
+  moi: { nom: string; cle: string; freq: number } | null = null;
+  batterie: number | null = null;
+  contacts: Contact[] = [];
+  canaux: Canal[] = [];
+  messages: Message[] = [];
+  appareil = pref<{ id: string; nom: string } | null>('companion', null);
+
+  private lien: Lien | null = null;
+  private file: Promise<unknown> = Promise.resolve();
+  private abonnes = new Set<() => void>();
+  private acks = new Map<number, (ok: boolean) => void>();
+  private acksRecus = new Set<number>();
+  private essais = 0;
+  private minuterie: ReturnType<typeof setTimeout> | undefined;
+  private synchro: Promise<void> | null = null;
+  private encore = false;
+  private voulu = false;
+
+  constructor(private fabrique: Fabrique, private delai = 8000, private margeAck = 5000) {}
+
+  surChangement(f: () => void) { this.abonnes.add(f); return () => { this.abonnes.delete(f); }; }
+  private avertir() { this.abonnes.forEach((f) => f()); }
+
+  async charger() {
+    this.messages = (await tout<Message>('messages')).sort((a, b) => a.temps - b.temps);
+    // Un envoi interrompu par la fermeture de l'app n'est jamais parti ou reste sans preuve.
+    for (const m of this.messages) if (m.etat === 'envoi') await this.garder({ ...m, etat: 'echec' });
+    this.avertir();
+  }
+
+  async jumeler() {
+    this.erreur = null;
+    try {
+      this.appareil = await this.fabrique.choisir();
+      setPref('companion', this.appareil);
+    } catch (e) {
+      const m = (e as Error)?.message ?? '';
+      if (!/cancel/i.test(m)) this.erreur = 'Aucun companion trouvé. Allume la radio, approche-la et vérifie que le Bluetooth est activé.';
+      this.avertir();
+      return;
+    }
+    await this.connecter();
+  }
+
+  async oublier() { await this.deconnecter(); this.appareil = null; setPref('companion', null); this.avertir(); }
+
+  async connecter() {
+    if (!this.appareil || this.statut === 'connecte' || this.statut === 'connexion') return;
+    this.voulu = true;
+    clearTimeout(this.minuterie);
+    this.statut = this.essais ? 'reconnexion' : 'connexion';
+    this.avertir();
+    const lien = this.fabrique.creer(this.appareil.id);
+    try {
+      await lien.ouvrir();
+      if (!this.voulu) { await lien.close(); return; }
+      this.lien = lien;
+      this.file = Promise.resolve();
+      lien.on('disconnected', () => this.perdu(lien));
+      lien.on(P.MsgWaiting, () => void this.recevoir());
+      lien.on(P.SendConfirmed, (a: { ackCode: number }) => {
+        const f = this.acks.get(a.ackCode);
+        if (f) f(true); else this.acksRecus.add(a.ackCode);
+      });
+      lien.on(P.Advert, () => this.rafraichirBientot());
+      lien.on(P.NewAdvert, () => this.rafraichirBientot());
+      await this.commande(() => lien.deviceQuery(Constants.SupportedCompanionProtocolVersion));
+      const i = await this.commande<any>(() => lien.getSelfInfo());
+      this.moi = { nom: i.name, cle: hex(i.publicKey), freq: i.radioFreq / 1000 };
+      this.statut = 'connecte'; this.essais = 0; this.erreur = null;
+      this.avertir();
+      // L'heure du companion se perd quand sa pile se vide; il refuse seulement de reculer.
+      await this.commande(() => lien.syncDeviceTime()).catch(() => {});
+      await this.rafraichir();
+      await this.recevoir();
+    } catch {
+      this.erreur = 'Connexion impossible. Approche-toi de la radio. Si Android demande un NIP, c’est celui affiché sur la radio, ou 123456 sur la plupart des modèles sans écran.';
+      if (this.lien === lien) this.lien = null;
+      await lien.close();
+      this.planifier();
+    }
+  }
+
+  async deconnecter() {
+    this.voulu = false; this.essais = 0;
+    clearTimeout(this.minuterie);
+    const l = this.lien; this.lien = null;
+    this.statut = 'absent';
+    if (l) await l.close();
+    this.avertir();
+  }
+
+  private perdu(lien: Lien) {
+    if (this.lien !== lien) return;
+    this.lien = null;
+    this.planifier();
+  }
+  private planifier() {
+    if (!this.voulu) { this.statut = 'absent'; this.avertir(); return; }
+    this.statut = 'reconnexion';
+    const attente = Math.min(60_000, 2000 * 2 ** this.essais++);
+    clearTimeout(this.minuterie);
+    this.minuterie = setTimeout(() => void this.connecter(), attente);
+    this.avertir();
+  }
+
+  /** Le companion traite une commande à la fois : les réponses ne disent pas à quelle demande elles répondent. */
+  private commande<T>(f: () => Promise<T>, delai = this.delai): Promise<T> {
+    const lien = this.lien;
+    const p = this.file.then(() => {
+      if (!lien || lien !== this.lien) throw new Error('radio déconnectée');
+      let t: ReturnType<typeof setTimeout>;
+      return Promise.race([
+        f(),
+        new Promise<never>((_, ko) => { t = setTimeout(() => ko(new Error('la radio ne répond pas')), delai); }),
+      ]).finally(() => clearTimeout(t));
+    });
+    this.file = p.catch(() => {});
+    return p;
+  }
+
+  private bientot: ReturnType<typeof setTimeout> | undefined;
+  private rafraichirBientot() {
+    clearTimeout(this.bientot);
+    this.bientot = setTimeout(() => void this.rafraichir().catch(() => {}), 2000);
+  }
+
+  async rafraichir() {
+    const l = this.lien;
+    const cs = await this.commande<any[]>(() => l.getContacts(), 30_000);
+    this.contacts = cs.map((c) => ({
+      cle: hex(c.publicKey), nom: c.advName || hex(c.publicKey).slice(0, 8), type: c.type, vu: c.lastAdvert * 1000, brut: c.publicKey,
+      pos: c.advLat || c.advLon ? { lat: c.advLat / 1e6, lon: c.advLon / 1e6 } : null,
+    })).sort((a, b) => b.vu - a.vu);
+    const canaux: Canal[] = [];
+    for (let i = 0; i < 40; i++) {
+      // Le companion répond par une erreur après son dernier canal.
+      const c = await this.commande<any>(() => l.getChannel(i)).catch(() => null);
+      if (!c) break;
+      if (c.name) canaux.push({ idx: i, nom: c.name });
+    }
+    this.canaux = canaux;
+    this.batterie = await this.commande<any>(() => l.getBatteryVoltage()).then((b) => b.batteryMilliVolts, () => null);
+    this.avertir();
+  }
+
+  /** Vide la file du companion. Chaque message est enregistré avant de demander le suivant. */
+  recevoir(): Promise<void> {
+    if (this.synchro) { this.encore = true; return this.synchro; }
+    this.synchro = (async () => {
+      do {
+        this.encore = false;
+        const l = this.lien;
+        for (;;) {
+          const m = await this.commande<any>(() => l.syncNextMessage());
+          if (!m) break;
+          if (m.contactMessage) await this.entrantContact(m.contactMessage);
+          else if (m.channelMessage) await this.entrantCanal(m.channelMessage);
+        }
+      } while (this.encore);
+    })().catch(() => {}).finally(() => { this.synchro = null; });
+    return this.synchro;
+  }
+
+  private async entrantContact(m: any) {
+    if (m.txtType === Constants.TxtTypes.CliData) return;
+    const pre = hex(m.pubKeyPrefix);
+    const c = this.contacts.find((k) => k.cle.startsWith(pre));
+    await this.entrant('c:' + pre, c?.nom ?? pre.slice(0, 8), m.text, m);
+  }
+  private async entrantCanal(m: any) {
+    // Sur un canal, le nom de l'expéditeur est au début du texte : « Nom: message ».
+    const s = /^([^:]{1,32}): ([\s\S]*)$/.exec(m.text);
+    await this.entrant('k:' + m.channelIdx, s ? s[1] : 'Inconnu', s ? s[2] : m.text, m);
+  }
+  private async entrant(fil: string, de: string, texte: string, m: any) {
+    const id = `${fil}|${de}|${m.senderTimestamp}|${texte}`;
+    if (this.messages.some((x) => x.id === id)) return;
+    // L'horloge de l'expéditeur peut être fausse : on classe à l'heure de réception.
+    await this.garder({ id, fil, de, texte, temps: Date.now(), etat: 'entrant', lu: false, snr: m.snr });
+  }
+
+  private async garder(m: Message) {
+    const i = this.messages.findIndex((x) => x.id === m.id);
+    if (i < 0) this.messages.push(m); else this.messages[i] = m;
+    await ecrire('messages', m);
+    this.avertir();
+  }
+
+  filContact(c: Contact) { return 'c:' + c.cle.slice(0, 12); }
+  limite(fil: string) { return fil.startsWith('k:') ? Math.min(MAX_OCTETS_MSG, 158 - octets(this.moi?.nom ?? '')) : MAX_OCTETS_MSG; }
+
+  async envoyer(fil: string, texte: string): Promise<void> {
+    const m: Message = { id: crypto.randomUUID(), fil, de: 'moi', texte, temps: Date.now(), etat: 'envoi', lu: true };
+    await this.garder(m);
+    await this.transmettre(m);
+  }
+  async renvoyer(id: string) {
+    const m = this.messages.find((x) => x.id === id);
+    if (!m) return;
+    const n: Message = { ...m, etat: 'envoi', temps: Date.now() };
+    await this.garder(n);
+    this.messages.sort((a, b) => a.temps - b.temps);
+    await this.transmettre(n);
+  }
+
+  private async transmettre(m: Message) {
+    const l = this.lien;
+    try {
+      if (!l || this.statut !== 'connecte') throw new Error('absent');
+      if (m.fil.startsWith('k:')) {
+        await this.commande(() => l.sendChannelTextMessage(+m.fil.slice(2), m.texte));
+        await this.garder({ ...m, etat: 'envoye' });
+        return;
+      }
+      const c = this.contacts.find((k) => k.cle.startsWith(m.fil.slice(2)));
+      if (!c) throw new Error('contact inconnu');
+      const s = await this.commande<any>(() => l.sendTextMessage(c.brut, m.texte));
+      await this.garder({ ...m, etat: 'envoye' });
+      const ok = await new Promise<boolean>((fin) => {
+        if (this.acksRecus.delete(s.expectedAckCrc)) return fin(true);
+        const t = setTimeout(() => fin(false), s.estTimeout + this.margeAck);
+        this.acks.set(s.expectedAckCrc, (v) => { clearTimeout(t); fin(v); });
+      });
+      this.acks.delete(s.expectedAckCrc);
+      await this.garder({ ...m, etat: ok ? 'recu-par' : 'sans-reponse' });
+    } catch {
+      await this.garder({ ...m, etat: 'echec' });
+    }
+  }
+
+  async sAnnoncer(pos: Pos | null) {
+    const l = this.lien;
+    if (pos) await this.commande(() => l.setAdvertLatLong(Math.round(pos.lat * 1e6), Math.round(pos.lon * 1e6)));
+    await this.commande(() => l.sendFloodAdvert());
+  }
+
+  async marquerLu(fil: string) {
+    const l = this.messages.filter((m) => m.fil === fil && !m.lu);
+    for (const m of l) { m.lu = true; await ecrire('messages', m); }
+    if (l.length) this.avertir();
+  }
+  nonLus(fil?: string) { return this.messages.filter((m) => !m.lu && (!fil || m.fil === fil)).length; }
+}

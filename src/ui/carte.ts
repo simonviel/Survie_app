@@ -1,0 +1,104 @@
+import { addProtocol, type GeoJSONSource, LngLatBounds, Map as Carte, Marker, setWorkerUrl, type MapMouseEvent } from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import type { Pos } from '../lib/geo';
+import { capActuel, estRecent, gps, surGps } from '../lib/gps';
+import type { Contact } from '../lib/radio';
+import { pref, setPref } from '../lib/prefs';
+import { chargerTuile, planifier, ZOOM_MAX, type Bbox, type Zone } from '../lib/tuiles';
+import { contours, styleCarte, traitsTrous } from './style-carte';
+import { fmtDistance } from '../lib/geo';
+import type { Trou } from '../lib/trous';
+import type { Point } from '../lib/points';
+
+setWorkerUrl(workerUrl);
+addProtocol('hors', async (p, a) => ({ data: await chargerTuile(p.url, a.signal) }));
+
+let carte: Carte | null = null;
+let moi: Marker | null = null;
+let suivre = false;
+let aZoomer = false; // demande de localisation faite avant le premier signal GPS
+let marques: Marker[] = [];
+let sombre: boolean | null = null;
+let gardees: Zone[] = [];
+let lesTrous: Trou[] = [];
+let marquesTrous: Marker[] = [];
+
+const el = (classe: string, texte = '') => { const d = document.createElement('div'); d.className = classe; d.textContent = texte; return d; };
+
+export async function creerCarte(cont: HTMLElement, nuit: boolean, surAppui: (p: Pos) => void, surBouge: () => void): Promise<Carte> {
+  if (carte) { if (sombre !== nuit) { sombre = nuit; carte.setStyle(styleCarte(nuit, gardees, lesTrous)); } carte.resize(); return carte; }
+  // Sans adresse de polices, MapLibre dessine le texte avec celles de l'app : il faut les charger avant.
+  await Promise.all([document.fonts.load('400 24px Barlow'), document.fonts.load('600 24px Barlow')]);
+  sombre = nuit;
+  const f = gps.fix;
+  const vue = pref<{ c: [number, number]; z: number }>('vueCarte', f ? { c: [f.lon, f.lat], z: 12 } : { c: [-72.5, 46.8], z: 5 });
+  carte = new Carte({ container: cont, style: styleCarte(nuit, gardees, lesTrous), center: vue.c, zoom: vue.z, maxZoom: 18, attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false });
+  carte.touchZoomRotate.disableRotation();
+  carte.on('error', () => { /* tuile absente hors ligne : la carte garde le niveau inférieur */ });
+  carte.on('dragstart', () => { suivre = false; });
+  carte.on('moveend', () => { const c = carte!.getCenter(); setPref('vueCarte', { c: [c.lng, c.lat], z: carte!.getZoom() }); surBouge(); });
+  let t: ReturnType<typeof setTimeout> | undefined;
+  const annuler = () => clearTimeout(t);
+  const viser = (e: MapMouseEvent) => surAppui({ lat: e.lngLat.lat, lon: e.lngLat.lng });
+  carte.on('contextmenu', viser);
+  carte.on('touchstart', (e) => { annuler(); if (e.points.length === 1) t = setTimeout(() => surAppui({ lat: e.lngLat.lat, lon: e.lngLat.lng }), 600); });
+  for (const n of ['touchmove', 'touchend', 'touchcancel'] as const) carte.on(n, annuler);
+  surGps(placerMoi); placerMoi();
+  return carte;
+}
+
+function placerMoi() {
+  const f = gps.fix;
+  if (!carte || !f) return;
+  if (!moi) { const d = el('moi'); d.append(el('moi-cap')); moi = new Marker({ element: d }).setLngLat([f.lon, f.lat]).addTo(carte); }
+  moi.setLngLat([f.lon, f.lat]);
+  const d = moi.getElement(), c = capActuel();
+  d.classList.toggle('vieux', !estRecent(f));
+  const fl = d.firstElementChild as HTMLElement;
+  fl.hidden = c === null;
+  if (c !== null) fl.style.transform = `rotate(${c}deg)`;
+  // Un nouveau déplacement annulerait le zoom en cours.
+  if (suivre && !carte.isMoving()) carte.easeTo({ center: [f.lon, f.lat], ...(aZoomer ? { zoom: Math.max(14, carte.getZoom()) } : {}) });
+  if (suivre) aZoomer = false;
+}
+export function centrerSurMoi() {
+  suivre = true;
+  const f = gps.fix;
+  aZoomer = !f;
+  if (carte && f) carte.easeTo({ center: [f.lon, f.lat], zoom: Math.max(14, carte.getZoom()) });
+}
+export function allerA(p: Pos) { suivre = false; carte?.jumpTo({ center: [p.lon, p.lat], zoom: Math.max(13, carte.getZoom()) }); }
+/** Resserre la vue jusqu'à ce que la zone visible entre dans la limite avec tout le détail. */
+export function rapprocher() { while (carte && planifier(visible()).zoom < ZOOM_MAX) carte.jumpTo({ zoom: carte.getZoom() + 0.25 }); }
+export const visible = (): Bbox => { const b = carte!.getBounds(); return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]; };
+export const cadrer = (b: Bbox) => carte?.fitBounds(new LngLatBounds([b[0], b[1]], [b[2], b[3]]), { padding: 20, animate: false });
+
+export function poserZones(zones: Zone[], l: Trou[], combler: (i: number) => void) {
+  gardees = zones; lesTrous = l;
+  if (!carte) return;
+  carte.getSource<GeoJSONSource>('zones')?.setData(contours(zones));
+  carte.getSource<GeoJSONSource>('trous')?.setData(traitsTrous(l));
+  marquesTrous.forEach((m) => m.remove());
+  marquesTrous = l.map((t, i) => {
+    const b = document.createElement('button');
+    b.className = 'marque trou'; b.textContent = `Trou de ${fmtDistance(t.metres)}`;
+    b.addEventListener('click', (e) => { e.stopPropagation(); combler(i); });
+    return new Marker({ element: b }).setLngLat([(t.a.lon + t.b.lon) / 2, (t.a.lat + t.b.lat) / 2]).addTo(carte!);
+  });
+}
+
+export function poserMarques(points: Point[], contacts: Contact[], ouvrir: (t: 'point' | 'contact', id: string) => void) {
+  if (!carte) return;
+  marques.forEach((m) => m.remove());
+  const m = (p: Pos, classe: string, nom: string, f: () => void) => {
+    const b = document.createElement('button');
+    b.className = 'marque ' + classe; b.textContent = nom;
+    b.addEventListener('click', (e) => { e.stopPropagation(); f(); });
+    return new Marker({ element: b, anchor: 'bottom' }).setLngLat([p.lon, p.lat]).addTo(carte!);
+  };
+  marques = [
+    ...points.map((p) => m(p, 'genre-' + p.genre, p.nom, () => ouvrir('point', p.id))),
+    ...contacts.filter((c) => c.pos).map((c) => m(c.pos!, 'radio', c.nom, () => ouvrir('contact', c.cle))),
+  ];
+}

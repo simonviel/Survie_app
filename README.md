@@ -1,0 +1,27 @@
+# Survie
+
+App Android personnelle pour les pannes prolongées et les évacuations. Tout marche sans réseau.
+
+- Guides de premiers soins, d'eau, de chaleur, d'énergie et de réparation, dont certains illustrés.
+- Carte et GPS hors ligne, avec les trous entre les zones téléchargées.
+- Inventaire : ce qu'il y a, combien de jours ça dure, ce qui manque.
+- Messages par radio MeshCore (Bluetooth) et de proche en proche avec bitchat.
+- Livres Kiwix, fréquences radio et prévisions gardées.
+
+Les guides résument des sources officielles et ne remplacent pas une formation.
+
+## Fabriquer
+
+Il faut Node 24, un JDK 21 et le SDK Android 37.
+
+```
+npm ci
+npm test
+SURVIE_CLE=cle.jks SURVIE_CLE_MDP=… ./construire-apk.sh -Pdepot=simonviel/Survie_app
+```
+
+L'app cherche ses mises à jour dans la dernière version publiée ici : `survie.apk` et `version.json`. La clé de signature ne doit jamais entrer dans ce dépôt.
+
+## Licence
+
+GPL-3.0, à cause de [libkiwix](https://github.com/kiwix/java-libkiwix). `android/bitchat-mesh` et `android/bitchat-domain` viennent de [bitchat-android](https://github.com/permissionlesstech/bitchat-android) sous licence MIT (voir `android/BITCHAT.md`). Cartes : OpenFreeMap, © OpenMapTiles, © OpenStreetMap.

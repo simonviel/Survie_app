@@ -1,0 +1,146 @@
+import { cles, ecrire, effacer, lire, tout } from './db';
+
+// Conditions d'OpenFreeMap pour le hors-ligne : au plus 3 000 tuiles et 50 Mo par
+// téléchargement lancé par la personne, 4 requêtes à la fois. https://openfreemap.org/tos/
+export const MAX_TUILES = 3000;
+export const MAX_OCTETS = 50 * 1024 * 1024;
+const PARALLELE = 4;
+export const ZOOM_MAX = 14;
+const TILEJSON = 'https://tiles.openfreemap.org/planet';
+
+export type Bbox = [ouest: number, sud: number, est: number, nord: number];
+export interface Zone { id: string; nom: string; bbox: Bbox; zoom: number; octets: number; manquantes: number; date: number }
+type Tuile = [z: number, x: number, y: number];
+
+const borne = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+export function tuileDe(lon: number, lat: number, z: number): [number, number] {
+  const n = 2 ** z;
+  const la = (borne(lat, -85.05, 85.05) * Math.PI) / 180;
+  return [
+    borne(Math.floor(((lon + 180) / 360) * n), 0, n - 1),
+    borne(Math.floor(((1 - Math.asinh(Math.tan(la)) / Math.PI) / 2) * n), 0, n - 1),
+  ];
+}
+function etendue(b: Bbox, z: number) {
+  const [x0, y0] = tuileDe(b[0], b[3], z);
+  const [x1, y1] = tuileDe(b[2], b[1], z);
+  return { x0, y0, x1, y1 };
+}
+export function compter(b: Bbox, zoom: number): number {
+  let n = 0;
+  for (let z = 0; z <= zoom; z++) { const e = etendue(b, z); n += (e.x1 - e.x0 + 1) * (e.y1 - e.y0 + 1); }
+  return n;
+}
+/** Le meilleur niveau de détail qui respecte la limite de tuiles. */
+export function planifier(b: Bbox): { zoom: number; tuiles: number } {
+  let zoom = ZOOM_MAX;
+  while (zoom > 0 && compter(b, zoom) > MAX_TUILES) zoom--;
+  return { zoom, tuiles: compter(b, zoom) };
+}
+export function lister(b: Bbox, zoom: number): Tuile[] {
+  const l: Tuile[] = [];
+  for (let z = 0; z <= zoom; z++) {
+    const e = etendue(b, z);
+    for (let x = e.x0; x <= e.x1; x++) for (let y = e.y0; y <= e.y1; y++) l.push([z, x, y]);
+  }
+  return l;
+}
+export function detail(zoom: number): string {
+  if (zoom >= 14) return 'rues, sentiers et bâtiments';
+  if (zoom >= 12) return 'rues principales et plans d’eau';
+  if (zoom >= 9) return 'routes et villes';
+  return 'vue d’ensemble seulement';
+}
+
+const cle = (t: Tuile) => t.join('/');
+let gabarit: Promise<string> | null = null;
+function urlTuiles(f: typeof fetch): Promise<string> {
+  gabarit ??= f(TILEJSON).then(async (r) => {
+    if (!r.ok) throw new Error('Serveur de cartes : ' + r.status);
+    return (await r.json()).tiles[0] as string;
+  }).catch((e) => { gabarit = null; throw e; });
+  return gabarit;
+}
+const remplir = (g: string, t: Tuile) => g.replace('{z}', `${t[0]}`).replace('{x}', `${t[1]}`).replace('{y}', `${t[2]}`);
+
+async function chercher(f: typeof fetch, url: string, pause: number, signal?: AbortSignal): Promise<{ data: ArrayBuffer; poids: number }> {
+  for (let essai = 0; ; essai++) {
+    try {
+      const r = await f(url, { signal });
+      if (r.status === 204 || r.status === 404) return { data: new ArrayBuffer(0), poids: 0 };
+      if (!r.ok) throw new Error(`${r.status}`);
+      const data = await r.arrayBuffer();
+      return { data, poids: Number(r.headers.get('content-length')) || data.byteLength };
+    } catch (e) {
+      if (signal?.aborted || essai >= 2) throw e;
+      await new Promise((ok) => setTimeout(ok, pause * 2 ** essai));
+    }
+  }
+}
+
+export interface Avancement { faites: number; total: number; octets: number }
+
+/** Télécharge une zone. Reprend là où un essai précédent s'est arrêté. */
+export async function telecharger(
+  zone: Pick<Zone, 'id' | 'nom' | 'bbox'>, avance: (a: Avancement) => void,
+  opts: { signal?: AbortSignal; fetch?: typeof fetch; pause?: number } = {},
+): Promise<Zone> {
+  const f = opts.fetch ?? fetch.bind(globalThis);
+  const { zoom } = planifier(zone.bbox);
+  const liste = lister(zone.bbox, zoom);
+  const deja = new Set((await cles('tuiles')) as string[]);
+  const g = await urlTuiles(f);
+  const reste = liste.filter((t) => !deja.has(cle(t)));
+  let faites = liste.length - reste.length, octets = 0, i = 0, manquantes = 0, suite = 0;
+  await Promise.all(Array.from({ length: PARALLELE }, async () => {
+    while (i < reste.length) {
+      if (opts.signal?.aborted || octets >= MAX_OCTETS || suite >= 12) return;
+      const t = reste[i++];
+      try {
+        const r = await chercher(f, remplir(g, t), opts.pause ?? 400, opts.signal);
+        await ecrire('tuiles', r.data, cle(t));
+        octets += r.poids; faites++; suite = 0;
+      } catch (e) {
+        // Stockage plein : continuer ne ferait qu'échouer en silence.
+        if ((e as Error)?.name === 'QuotaExceededError') throw new Error('Le téléphone n’a plus assez d’espace.');
+        manquantes++; suite++;
+      }
+      avance({ faites, total: liste.length, octets });
+    }
+  }));
+  manquantes = liste.length - faites;
+  const avant = await lire<Zone>('zones', zone.id);
+  const z: Zone = { ...zone, zoom, octets: (avant?.octets ?? 0) + octets, manquantes, date: Date.now() };
+  await ecrire('zones', z);
+  return z;
+}
+
+export const zones = async () => (await tout<Zone>('zones')).sort((a, b) => b.date - a.date);
+
+export async function supprimerZone(id: string) {
+  const l = await zones();
+  const z = l.find((q) => q.id === id);
+  if (!z) return;
+  const garder = new Set(l.filter((q) => q.id !== id).flatMap((q) => lister(q.bbox, q.zoom).map(cle)));
+  await effacer('tuiles', lister(z.bbox, z.zoom).map(cle).filter((k) => !garder.has(k)));
+  await effacer('zones', [id]);
+}
+
+/** Une position est-elle couverte en détail par une carte téléchargée? */
+export const couvre = (l: Zone[], p: { lat: number; lon: number }) =>
+  l.some((z) => z.zoom >= 12 && p.lon >= z.bbox[0] && p.lon <= z.bbox[2] && p.lat >= z.bbox[1] && p.lat <= z.bbox[3]);
+
+/** Source de tuiles de la carte : le téléphone d'abord, le réseau ensuite. */
+export async function chargerTuile(url: string, signal?: AbortSignal): Promise<ArrayBuffer> {
+  const t = url.replace(/^\w+:\/\//, '').split('/').map(Number) as Tuile;
+  const local = await lire<ArrayBuffer>('tuiles', cle(t));
+  if (local) return local;
+  // Statut 404 et source « sparse » : MapLibre affiche alors le niveau moins détaillé, s'il est sur le téléphone.
+  const absente = () => Object.assign(new Error('tuile absente'), { status: 404 });
+  if (!navigator.onLine) throw absente();
+  try {
+    const r = await fetch(remplir(await urlTuiles(fetch.bind(globalThis)), t), { signal });
+    if (r.ok) return await r.arrayBuffer();
+  } catch (e) { if (signal?.aborted) throw e; }
+  throw absente();
+}

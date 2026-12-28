@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="fr-CA">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=6">
+<title>PDF</title>
+<style>
+  body { margin: 0; background: #12232b; color: #e8efeb; font: 1.0625rem/1.45 sans-serif; }
+  #pages { display: grid; gap: 8px; }
+  #pages > div { background: #fff; }
+  canvas { display: block; width: 100%; height: 100%; }
+  #etat { padding: 1rem; margin: 0; }
+  #etat:empty { display: none; }
+</style>
+<p id="etat" role="status">Ouverture du document…</p>
+<div id="pages"></div>
+<script type="module" src="lecteur.mjs"></script>
+</html>

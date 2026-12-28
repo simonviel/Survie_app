@@ -1,0 +1,608 @@
+import '@fontsource/barlow/latin-400.css';
+import '@fontsource/barlow/latin-600.css';
+import '@fontsource/barlow-condensed/latin-600.css';
+import './style.css';
+import { App } from '@capacitor/app';
+import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
+import { DEFS, DESSINS } from './content/dessins';
+import { GUIDES, GUIDES_URGENTS, guide } from './content/guides';
+import { PHASES, type Mode } from './content/scenarios';
+import { DISPARUS, EMETTEURS, REGIONS, type Poste } from './content/radio';
+import { CATEGORIES, type Guide } from './content/types';
+import { ConnexionBle } from './lib/ble';
+import { cap, direction, distance, extrairePosition, fmtDistance, fmtPos, textePosition, type Pos } from './lib/geo';
+import { detaillee, trous } from './lib/trous';
+import { ESSENTIELS, essentiel, inventaire, joursAvant, lireQuantite, perime, type Article, type Ligne } from './lib/inventaire';
+import { capActuel, demarrerGps, arreterGps, estRecent, gps, surGps } from './lib/gps';
+import { CATALOGUE, livres, taille, type Trouvaille } from './lib/livres';
+import { maj } from './lib/maj';
+import { meteo, type Lieu, type Meteo } from './lib/meteo';
+import { chargerPoints, effacerPoint, garderPoint, GENRES, points, type Genre } from './lib/points';
+import { pref, setPref } from './lib/prefs';
+import { proches } from './lib/proches';
+import { octets, Radio, type EtatMsg, type Message } from './lib/radio';
+import { chercher } from './lib/recherche';
+import { couvre, detail, planifier, supprimerZone, telecharger, zones, type Avancement, type Bbox, type Zone } from './lib/tuiles';
+import { Brut, html, ico } from './ui/html';
+import type * as CarteUI from './ui/carte';
+
+const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
+const radio = new Radio({ choisir: ConnexionBle.choisir, creer: (id) => new ConnexionBle(id) });
+
+let mode = pref<Mode>('mode', 'panne');
+let coches = new Set(pref<string[]>('coches', []));
+let debutPanne = pref<number | null>('debutPanne', null);
+let destination = pref<string | null>('destination', null);
+let listeZones: Zone[] = [];
+let dl: { nom: string; a: Avancement; stop: AbortController } | null = null;
+let ui: typeof CarteUI | null = null;
+let recherche = '';
+let metronome: ReturnType<typeof setInterval> | null = null;
+let aEnvoyer = '';
+let dansLivres: { q: string; l: Trouvaille[] } | null = null;
+let meteoEnCours = false;
+let erreurMeteo = '';
+
+const route = () => location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
+const aller = (h: string) => { location.hash = h; };
+const heure = (t: number) => new Date(t).toLocaleString('fr-CA', { ...(Date.now() - t > 72e6 ? { day: 'numeric', month: 'short' } : {}), hour: '2-digit', minute: '2-digit' });
+const duree = (ms: number) => { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? `${m} min` : m < 2880 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${Math.floor(m / 1440)} jours`; };
+
+let tAvis: ReturnType<typeof setTimeout>;
+function avis(t: string) { $('#avis').textContent = t; clearTimeout(tAvis); tAvis = setTimeout(() => { $('#avis').textContent = ''; }, 5000); }
+
+// ------------------------------------------------------------------ Structure
+function dessinerCadre() {
+  document.documentElement.dataset.mode = mode;
+  if (Capacitor.isNativePlatform()) void SystemBars.setStyle({ style: mode === 'panne' ? SystemBarsStyle.Dark : SystemBarsStyle.Light });
+  const [r] = route();
+  $('#tete').innerHTML = html`
+    <div class="bascule" role="group" aria-label="Situation">
+      ${(['panne', 'bugout'] as Mode[]).map((m) => html`<button data-a="mode" data-v="${m}" aria-pressed="${mode === m}">${m === 'panne' ? 'Panne' : 'Bugout'}</button>`)}
+    </div>
+    <a class="urgence" href="#/urgence">${ico('urgence', true)}Urgence</a>`.s;
+  const n = radio.nonLus();
+  const onglets: [string, string, string][] = [['', 'accueil', 'Accueil'], ['guides', 'guides', 'Guides'], ['carte', 'carte', 'Carte'], ['messages', 'messages', 'Messages']];
+  const actif = r === 'guide' || r === 'livres' ? 'guides' : r === 'radio' || r === 'inventaire' ? '' : r;
+  $('#nav').innerHTML = onglets.map(([h, i, t]) => html`<a href="#/${h}" ${actif === h ? html`aria-current="page"` : ''}>${ico(i)}<span>${t}</span>${i === 'messages' && n ? html`<b class="pastille">${n}</b>` : ''}</a>`.s).join('');
+}
+
+const entete = (titre: string, retour = false) => html`<div class="titre">${retour ? html`<button class="rond" data-a="retour" aria-label="Retour">${ico('retour')}</button>` : ''}<h1>${titre}</h1></div>`;
+const lienGuide = (g: Guide) => html`<li><a class="ligne" href="#/guide/${g.id}"><span>${g.titre}</span>${ico('suite')}</a></li>`;
+
+// ------------------------------------------------------------------ Accueil
+function vueAccueil(): Brut {
+  return html`<div id="maj">${blocMaj()}</div>${mode === 'panne' ? tetePanne() : teteBugout()}
+    ${lienMeteo()}${lienInventaire()}
+    ${PHASES[mode].map((p) => {
+      const faites = p.taches.filter((t) => coches.has(t.id)).length;
+      return html`<section class="phase"><h2>${p.nom}<small>${faites} sur ${p.taches.length}</small></h2><ul class="taches">
+        ${p.taches.map((t) => html`<li><label><input type="checkbox" data-a="coche" data-v="${t.id}" ${coches.has(t.id) ? 'checked' : ''}><span>${t.t}</span></label>
+          ${t.guide ? html`<a class="rond" href="#/guide/${t.guide}" aria-label="Guide : ${guide(t.guide)!.titre}">${ico('guides')}</a>` : t.lien ? html`<a class="rond" href="${t.lien}" aria-label="Ouvrir">${ico(t.lien.includes('carte') ? 'carte' : 'messages')}</a>` : ''}</li>`)}
+      </ul></section>`;
+    })}
+    ${PHASES[mode].some((p) => p.taches.some((t) => coches.has(t.id))) ? html`<button class="discret" data-a="decocher">Décocher toute la liste ${mode === 'panne' ? 'Panne' : 'Bugout'}</button>` : ''}
+    ${preparation()}
+    <button class="discret" data-a="chercher-maj">Chercher une mise à jour</button>`;
+}
+
+function blocMaj(): Brut {
+  const v = maj.version;
+  if (!v?.offerte) return html``;
+  return html`<section class="maj"><p><b>Version ${v.nom} prête</b>${v.mo ? ` (${v.mo} Mo)` : ''}. ${v.notes}</p>${maj.erreur ? html`<p class="alerte">${maj.erreur}</p>` : ''}
+    ${maj.pct === null ? html`<button data-a="maj">Mettre à jour</button>` : maj.pct < 100 ? html`<progress value="${maj.pct}" max="100"></progress>` : html`<p>Installation…</p>`}</section>`;
+}
+
+function tetePanne(): Brut {
+  if (!debutPanne) return html`<section class="chrono"><h1>Plus de courant?</h1><p>Lance le compteur : l’app te dira combien de temps ta nourriture tient.</p>
+    <button class="principal" data-a="debut-panne" data-v="0">La panne vient de commencer</button>
+    <div class="choix"><span>Commencée il y a</span>${[1, 2, 4, 12].map((h) => html`<button data-a="debut-panne" data-v="${h}">${h} h</button>`)}</div></section>`;
+  const e = Date.now() - debutPanne;
+  const barre = (nom: string, h: number, fini: string) => {
+    const reste = h * 36e5 - e;
+    return html`<li class="${reste <= 0 ? 'fini' : ''}"><span>${nom}</span><b>${reste > 0 ? `encore ${duree(reste)}` : fini}</b><i style="--p:${Math.max(0, Math.min(1, reste / (h * 36e5)))}"></i></li>`;
+  };
+  return html`<section class="chrono"><h1>Sans courant depuis ${duree(e)}</h1>
+    <ul class="jauges">${barre('Frigo fermé', 4, 'à trier')}${barre('Congélateur à moitié plein', 24, 'à trier')}${barre('Congélateur plein', 48, 'à trier')}</ul>
+    <div class="deux"><a class="bouton" href="#/guide/frigo">Quoi garder, quoi jeter</a><button data-a="fin-panne">Le courant est revenu</button></div></section>`;
+}
+
+/** « 3,2 km au nord », ou « tu y es » quand la distance se perd dans l'erreur du GPS. */
+const ou = (a: Pos & { precision?: number }, b: Pos) => { const d = distance(a, b); return d < Math.max(20, a.precision ?? 0) ? 'tu y es' : `${fmtDistance(d)} au ${direction(cap(a, b))}`; };
+/** Le calcul d'itinéraire se fait dans l'app de navigation installée (CoMaps, Organic Maps…), même sans réseau. */
+const lienItineraire = (p: Pos, nom = '') => { const c = `${p.lat.toFixed(6)},${p.lon.toFixed(6)}`; return `geo:${c}?q=${c}${nom ? `(${encodeURIComponent(nom)})` : ''}`; };
+const boutonItineraire = (p: Pos, nom?: string) => html`<a class="bouton" href="${lienItineraire(p, nom)}">${ico('fleche')}Itinéraire dans CoMaps</a>`;
+const dest = () => points.find((p) => p.id === destination) ?? points.find((p) => p.genre === 'ralliement') ?? null;
+function teteBugout(): Brut {
+  const d = dest(), f = gps.fix;
+  let corps: Brut;
+  if (!d) corps = html`<h1>Où vas-tu?</h1><p>Place ton point de ralliement sur la carte pendant que tout va bien. L’app t’y guidera sans réseau.</p><a class="bouton principal" href="#/carte/ajouter">Placer ma destination</a>`;
+  else {
+    const c = f ? cap(f, d) : null, h = capActuel();
+    corps = html`<div class="vers"><div class="aiguille ${h === null || c === null ? 'inconnue' : ''}" style="--c:${c === null ? 0 : c - (h ?? 0)}deg">${ico('fleche', true)}</div>
+      <div><h1>${d.nom}</h1><p class="grand">${f ? (ou(f, d) === 'tu y es' ? 'Tu y es' : fmtDistance(distance(f, d))) : 'Position inconnue'}</p>
+      <p>${f && ou(f, d) === 'tu y es' ? 'Tu es au point choisi.' : c === null ? 'Active le GPS pour voir la distance.' : html`Vers le ${direction(c)}, à vol d’oiseau.${h === null ? ' Flèche alignée sur le nord en haut.' : ''}`}</p></div></div>
+      ${f && !estRecent(f) ? html`<p class="note">Position de ${heure(f.temps)}.</p>` : ''}`;
+  }
+  return html`<section class="cap">${corps}${gps.erreur ? html`<p class="alerte">${gps.erreur}</p>` : ''}
+    <div class="actions"><button data-a="gps">${ico('position')}${gps.actif ? 'Arrêter le GPS' : 'Me localiser'}</button>
+    <a class="bouton" href="#/carte">${ico('carte')}Carte</a>${d ? boutonItineraire(d, d.nom) : ''}<button data-a="envoyer-position">${ico('envoyer')}Envoyer ma position</button></div></section>`;
+}
+
+function preparation(): Brut {
+  const f = gps.fix;
+  const l: [boolean, string, string][] = [
+    [f ? couvre(listeZones, f) : listeZones.some((z) => z.zoom >= 12), f && listeZones.length && !couvre(listeZones, f) ? 'Télécharger la carte d’ici' : 'Télécharger la carte de ta région', '#/carte/zones'],
+    [points.some((p) => p.genre === 'ralliement'), 'Placer un point de ralliement', '#/carte/ajouter'],
+    [!!radio.appareil, 'Jumeler ton companion MeshCore', '#/messages'],
+    [!!pref('fiche', ''), 'Remplir ta fiche médicale', '#/fiche'],
+  ];
+  const n = l.filter((x) => x[0]).length;
+  if (n === l.length) return html`<p class="note">Prêt pour le hors-ligne : carte, ralliement, radio et fiche sont en place.</p>`;
+  return html`<section class="phase"><h2>À préparer quand tu as du réseau<small>${n} sur ${l.length}</small></h2><ul class="liste">${l.map(([ok, t, h]) => html`<li><a class="ligne ${ok ? 'ok' : ''}" href="${h}"><span>${t}</span>${ico(ok ? 'coche' : 'suite')}</a></li>`)}</ul></section>`;
+}
+
+// ------------------------------------------------------------------ Guides
+function vueGuides(cat?: string): Brut {
+  const c = CATEGORIES.find((x) => x.id === cat);
+  if (c) return html`${entete(c.nom, true)}<ul class="liste">${GUIDES.filter((g) => g.cat === c.id).map(lienGuide)}</ul>`;
+  return html`${entete('Guides')}<input id="q" type="search" placeholder="Garrot, eau, tuyau gelé…" aria-label="Chercher dans les guides" value="${recherche}" autocomplete="off"><div id="resultats">${resultats()}</div>`;
+}
+function resultats(): Brut {
+  if (!recherche.trim()) return html`<ul class="liste cats">${CATEGORIES.map((c) => html`<li><a class="ligne" href="#/guides/${c.id}"><span><b>${c.nom}</b><small>${c.desc}</small></span>${ico('suite')}</a></li>`)}<li><a class="ligne" href="#/livres"><span><b>Livres pour approfondir</b><small>Wikipédia médecine, manuels, réparations</small></span>${ico('suite')}</a></li></ul>`;
+  const r = chercher(GUIDES, recherche);
+  const l = dansLivres?.q === recherche ? dansLivres.l : [];
+  const autres = l.length ? html`<h2>Dans tes livres</h2><ul class="liste">${l.map((x) => html`<li><button class="ligne" data-a="ouvrir-livre" data-v="${x.livre}" data-c="${x.chemin}"><span>${x.titre}<small>${livres.liste.find((y) => y.id === x.livre)?.titre}</small></span>${ico('suite')}</button></li>`)}</ul>` : '';
+  if (r.length || l.length) return html`${r.length ? html`<ul class="liste">${r.map(lienGuide)}</ul>` : ''}${autres}`;
+  return html`<p class="vide">Aucun guide pour « ${recherche} ». Essaie un mot plus simple, comme « brûlure » ou « eau ».</p>`;
+}
+function vueGuide(id: string): Brut {
+  const g = guide(id);
+  if (!g) return html`${entete('Guide introuvable', true)}<a class="bouton" href="#/guides">Voir tous les guides</a>`;
+  return html`<article class="guide">${entete(g.titre, true)}
+    ${g.quand ? html`<p class="quand">${g.quand}</p>` : ''}${g.appel ? html`<p class="appel">${g.appel}</p>` : ''}
+    ${g.outil ? html`<button class="principal metronome" data-a="metronome" aria-pressed="${!!metronome}">${metronome ? 'Arrêter le rythme' : 'Donner le rythme (110 par minute)'}</button>` : ''}
+    ${DESSINS[g.id] ? html`${new Brut(DEFS)}<ol class="etapes-dessin">${g.etapes.map((e, i) => html`<li><svg class="dessin" viewBox="0 0 320 240" aria-hidden="true">${new Brut(DESSINS[g.id][i].svg)}</svg><h3>${DESSINS[g.id][i].bref}</h3><p>${e}</p></li>`)}</ol>` : html`<ol>${g.etapes.map((e) => html`<li>${e}</li>`)}</ol>`}
+    ${g.eviter ? html`<h2>À éviter</h2><ul class="eviter">${g.eviter.map((e) => html`<li>${e}</li>`)}</ul>` : ''}
+    ${g.savoir ? html`<h2>Bon à savoir</h2><ul>${g.savoir.map((e) => html`<li>${e}</li>`)}</ul>` : ''}
+    <p class="source">${g.sources.length ? `D’après : ${g.sources.join('; ')}. Résumé, ne remplace pas une formation.` : 'Connaissances générales, sans source officielle. Fais valider ou pratique avant d’en dépendre.'}</p></article>`;
+}
+
+// ------------------------------------------------------------------ Livres Kiwix
+let tLivres: ReturnType<typeof setTimeout>;
+function chercherDansLivres() {
+  clearTimeout(tLivres);
+  const q = recherche;
+  if (q.trim().length < 3) return;
+  tLivres = setTimeout(async () => {
+    const l = await livres.chercher(q.trim()).catch(() => []);
+    if (q !== recherche) return;
+    dansLivres = { q, l };
+    if ($('#resultats')) $('#resultats').innerHTML = resultats().s;
+  }, 350);
+}
+function vueLivres(): Brut {
+  if (!livres.disponible) return html`${entete('Livres', true)}<p class="vide">Les livres s’ouvrent seulement dans l’app installée sur Android.</p>`;
+  const a = livres.liste, offres = CATALOGUE.filter((o) => !a.some((l) => l.id === o.id));
+  const etat = (l: (typeof a)[number]) => l.etat === 'telechargement' ? `${taille((l.recus ?? 0) / 1048576)}${(l.total ?? 0) > 0 ? ` sur ${taille(l.total! / 1048576)}` : ''}`
+    : l.etat === 'attente' ? 'En attente du réseau' : l.etat === 'verification' ? 'Vérification du fichier…' : l.etat === 'erreur' ? l.detail ?? 'Fichier abîmé ou effacé. Efface-le et recommence.' : l.perso ? 'Ton fichier' : taille((l.octets ?? 0) / 1048576);
+  return html`${entete('Livres', true)}<p class="note">Livres Kiwix, lisibles sans réseau. La recherche des guides fouille aussi dedans.</p>
+    ${a.length ? html`<h2>Sur ton téléphone</h2><ul class="liste zones">${a.map((l) => html`<li><button class="ligne" data-a="ouvrir-livre" data-v="${l.id}" ${l.etat === 'pret' ? '' : 'disabled'}><span><b>${l.titre}</b><small>${etat(l)}</small></span></button><button data-a="retirer-livre" data-v="${l.id}">${l.etat === 'pret' || l.etat === 'erreur' ? 'Effacer' : 'Annuler'}</button></li>`)}</ul>` : ''}
+    ${offres.length ? html`<h2>À télécharger</h2><ul class="liste zones">${offres.map((o) => html`<li><span class="ligne"><span><b>${o.titre}</b><small>${o.desc}, ${taille(o.mo)}</small></span></span><button data-a="prendre-livre" data-v="${o.id}">Télécharger</button></li>`)}</ul>` : ''}
+    <button data-a="ajouter-livre">Ouvrir un fichier .zim de mon téléphone</button>`;
+}
+
+// ------------------------------------------------------------------ Radio et météo
+const ilYA = (t: number) => { const m = Date.now() - t; return m < 12e4 ? 'à l’instant' : `il y a ${duree(m)}`; };
+const alertesActives = (m: Meteo) => m.alertes.filter((a) => !a.expire || a.expire > Date.now());
+// ------------------------------------------------------------------ Inventaire
+const nb = (n: number) => String(n).replace('.', ',');
+const enJours = (n: number) => `${n} ${n > 1 ? 'jours' : 'jour'}`;
+const quand = (d: string) => { const j = joursAvant(d); return j < 0 ? `Périmé depuis ${enJours(-j)}` : j === 0 ? 'Expire aujourd’hui' : `Expire dans ${enJours(j)}`; };
+function lienInventaire(): Brut {
+  const b = inventaire.bilan(), n = b.manquants.length;
+  const sous = !inventaire.articles.length ? 'Note ce que tu as, l’app te dit ce qui manque' : `Eau ${enJours(b.eau)}, nourriture ${enJours(b.nourriture)}. ${n ? `${n} à compléter` : 'Rien ne manque'}${b.bientot.length ? `, ${b.bientot.length} à remplacer` : ''}`;
+  return html`<a class="ligne seule" href="#/inventaire"><span><b>Inventaire</b><small>${sous}</small></span>${ico('suite')}</a>`;
+}
+const besoinTexte = (l: Ligne) => { const u = l.e.unite ? ' ' + l.e.unite : ''; return l.etat === 'manque' ? `Il t’en faut ${nb(l.besoin)}${u}` : `Tu as ${nb(l.a)}${u} sur ${nb(l.besoin)}`; };
+function vueInventaire(): Brut {
+  const b = inventaire.bilan(), r = inventaire.reglages, tous = inventaire.articles;
+  const jauge = (nom: string, j: number) => html`<li class="${j >= r.jours ? '' : 'court'}"><span>${nom}</span><b>${enJours(j)}</b><i style="--p:${Math.min(1, j / r.jours)}"></i></li>`;
+  const rang = (a: Article) => html`<li class="article"><button class="ligne" data-a="article" data-v="${a.id}"><span><b>${a.nom}</b>${a.expire ? html`<small class="${joursAvant(a.expire) <= 60 ? 'alerte' : ''}">${quand(a.expire)}</small>` : ''}</span></button>
+    <button class="rond" data-a="moins" data-v="${a.id}" aria-label="Enlever 1 : ${a.nom}">−</button><b class="qte">${nb(a.qte)}<small>${essentiel(a.type)?.unite ?? ''}</small></b><button class="rond" data-a="plus" data-v="${a.id}" aria-label="Ajouter 1 : ${a.nom}">+</button></li>`;
+  const ecartes = ESSENTIELS.filter((e) => r.ignores.includes(e.id));
+  return html`${entete('Inventaire', true)}
+    <section class="chrono"><h2>Tu peux tenir</h2><ul class="jauges">${jauge('Eau', b.eau)}${jauge('Nourriture', b.nourriture)}</ul>
+      <div class="reglage"><span>Personnes</span><button class="rond" data-a="personnes" data-v="-1" aria-label="Une personne de moins">−</button><b class="qte">${r.personnes}</b><button class="rond" data-a="personnes" data-v="1" aria-label="Une personne de plus">+</button></div>
+      <div class="choix"><span>Objectif</span>${[3, 7, 14, 30].map((j) => html`<button data-a="objectif" data-v="${j}" aria-pressed="${r.jours === j}">${j} jours</button>`)}</div></section>
+    <button class="principal large" data-a="article">Ajouter quelque chose</button>
+    ${b.bientot.length ? html`<h2>À remplacer</h2><ul class="liste">${b.bientot.map((a) => html`<li><button class="ligne" data-a="article" data-v="${a.id}"><span><b>${a.nom}</b><small class="alerte">${quand(a.expire!)}${perime(a) ? '. Ne compte plus dans ta réserve' : ''}</small></span>${ico('suite')}</button></li>`)}</ul>` : ''}
+    ${b.manquants.length ? html`<section class="phase"><h2>Ce qui manque<small>${b.lignes.length - b.manquants.length} sur ${b.lignes.length} en place</small></h2><ul class="liste manque">${b.manquants.map((l) => html`<li><button class="ligne" data-a="combler" data-v="${l.e.id}"><span><b>${l.e.nom}</b><small>${besoinTexte(l)}</small></span><span class="etat ${l.etat}">${l.etat === 'manque' ? 'Manque' : 'Pas assez'}</span></button></li>`)}</ul></section>` : html`<p class="note">Rien ne manque pour ${enJours(r.jours)}.</p>`}
+    ${tous.length ? html`<h2>Ce que tu as</h2><ul class="liste">${tous.map(rang)}</ul>` : ''}
+    ${ecartes.length ? html`<h2>Pas pour toi</h2><ul class="liste">${ecartes.map((e) => html`<li><button class="ligne" data-a="reprendre" data-v="${e.id}"><span>${e.nom}</span><small>Remettre</small></button></li>`)}</ul>` : ''}
+    <p class="note">Liste tirée de Québec.ca et de Canada.ca, avec quelques ajouts. L’eau compte 4 litres par personne par jour : boire, cuisiner et se laver.</p>`;
+}
+function feuilleArticle(a: Partial<Article>) {
+  feuille(html`<h2>${a.id ? 'Modifier' : 'Ajouter'}</h2><form id="article" data-id="${a.id ?? ''}">
+    <label>Quoi<select name="type">${ESSENTIELS.map((e) => html`<option value="${e.id}" ${e.id === (a.type ?? 'nourriture') ? 'selected' : ''}>${e.nom}${e.unite ? ` (${e.unite})` : ''}</option>`)}<option value="" ${a.type === '' ? 'selected' : ''}>Autre chose</option></select></label>
+    <label>Nom, si tu veux préciser<input name="nom" maxlength="60" value="${a.nom ?? ''}" placeholder="Chili en conserve"></label>
+    <div class="deux"><label>Quantité<input name="qte" inputmode="decimal" autocomplete="off" required value="${a.qte === undefined ? '' : nb(a.qte)}"></label><label>Expire le<input name="expire" type="date" value="${a.expire ?? ''}"></label></div>
+    <button class="principal">Enregistrer</button></form>
+    ${a.id ? html`<button class="discret" data-a="effacer-article" data-v="${a.id}">Effacer</button>` : a.type ? html`<button class="discret" data-a="ecarter" data-v="${a.type}">Je n’ai pas besoin de ça</button>` : ''}`);
+}
+
+function lienMeteo(): Brut {
+  const m = meteo.de('ici'), al = m ? alertesActives(m) : [];
+  const sous = !m ? 'Postes à écouter et prévisions gardées' : al.length ? `Alerte : ${al.map((a) => a.titre).join(', ')}` : `${m.previsions[0]?.periode ?? m.nom} : ${m.previsions[0]?.texte.split('.')[0] ?? ''}. Reçu ${ilYA(m.recu)}`;
+  return html`<a class="ligne seule" href="#/radio"><span><b>Radio et météo</b><small class="${al.length ? 'alerte' : ''}">${sous}</small></span>${ico('suite')}</a>`;
+}
+function blocMeteo(l: Lieu, titre: string): Brut {
+  const m = meteo.de(l);
+  if (!m) return html``;
+  const vieux = Date.now() - m.recu > 12 * 36e5;
+  return html`<section class="meteo"><h2>${titre}<small>${m.nom}</small></h2>
+    <p class="${vieux ? 'alerte' : 'note'}">Reçu ${ilYA(m.recu)} (${heure(m.recu)}).${vieux ? ' Prévisions vieillies : fie-toi à la radio et au ciel.' : ''}</p>
+    ${alertesActives(m).map((a) => html`<details class="appel"><summary>${a.titre[0].toUpperCase() + a.titre.slice(1)}, jusqu’à ${heure(a.expire)}</summary><p class="long">${a.texte}</p></details>`)}
+    ${m.actuel ? html`<p>Au relevé : ${m.actuel}. Soleil de ${heure(m.lever)} à ${heure(m.coucher)}.</p>` : ''}
+    <dl>${m.previsions.map((p) => html`<dt>${p.periode}</dt><dd>${p.texte}</dd>`)}</dl></section>`;
+}
+const listePostes = (l: Poste[]) => html`<ul class="postes">${l.map((p) => html`<li><b>${p.f}</b><span>${p.nom}<small>${p.note}</small></span></li>`)}</ul>`;
+function vueRadio(): Brut {
+  const d = dest();
+  return html`${entete('Radio et météo', true)}
+    ${blocMeteo('ici', 'Autour de toi')}${d ? blocMeteo('destination', d.nom) : ''}
+    ${erreurMeteo ? html`<p class="alerte">${erreurMeteo}</p>` : ''}
+    <button class="${meteo.de('ici') ? '' : 'principal'}" data-a="meteo" ${meteoEnCours ? 'disabled' : ''}>${meteoEnCours ? 'Mise à jour…' : meteo.de('ici') ? 'Mettre la météo à jour' : 'Garder les prévisions sur ce téléphone'}</button>
+    <p class="note">D’Environnement Canada. Se met à jour seule quand tu ouvres l’app avec du réseau.</p>
+    <h2>Quoi écouter</h2><p>Il te faut une radio à piles ou à manivelle : ton téléphone ne capte pas ces ondes. Essaie ces postes chez toi avant d’en avoir besoin.</p>
+    ${REGIONS.map((r) => html`<details class="region" ${r === REGIONS[0] ? 'open' : ''}><summary>${r.nom}</summary>${listePostes(r.postes)}</details>`)}
+    <h2>Pour parler</h2>${listePostes(EMETTEURS)}
+    <p class="note">${DISPARUS}</p><p class="source">Fréquences relevées en décembre 2026. Un poste peut changer ou fermer.</p>`;
+}
+async function majMeteo(aLaMain: boolean) {
+  if (meteoEnCours) return;
+  const connu = meteo.de('ici'), d = dest();
+  if (!navigator.onLine) { if (aLaMain) avis('Pas de réseau. Les dernières prévisions restent affichées.'); return; }
+  if (!aLaMain && (!connu || Date.now() - connu.recu < 36e5)) return;
+  if (aLaMain && !gps.fix) {
+    await demarrerGps();
+    for (let i = 0; i < 20 && !gps.fix; i++) await new Promise((r) => setTimeout(r, 500));
+  }
+  const z = listeZones[0]?.bbox, ou = gps.fix ?? connu?.lieu ?? (z ? { lon: (z[0] + z[2]) / 2, lat: (z[1] + z[3]) / 2 } : null);
+  if (!ou) { erreurMeteo = 'Position inconnue. Active le GPS, puis réessaie.'; dessiner(true); return; }
+  meteoEnCours = true; erreurMeteo = '';
+  if (route()[0] === 'radio') dessiner(true);
+  try {
+    await meteo.mettreAJour('ici', ou);
+    if (d) await meteo.mettreAJour('destination', d);
+  } catch (e) { if (aLaMain) erreurMeteo = `Mise à jour impossible. ${/Environnement|Aucune/.test((e as Error).message) ? (e as Error).message : 'Vérifie ta connexion et réessaie.'}`; }
+  meteoEnCours = false;
+  if (route()[0] === 'radio' || !route()[0]) dessiner(true);
+}
+
+// ------------------------------------------------------------------ Urgence et fiche
+function vueUrgence(): Brut {
+  const f = gps.fix;
+  return html`${entete('Urgence', true)}<div class="appels"><a class="bouton rouge" href="tel:911">Appeler le 911</a><a class="bouton" href="tel:18447647669">Centre antipoison</a></div>
+    ${f ? html`<p class="note">Ta position ${estRecent(f) ? 'actuelle' : `à ${heure(f.temps)}`} : <b>${fmtPos(f)}</b></p>` : ''}
+    <ul class="grille">${GUIDES_URGENTS.map((i) => html`<li><a href="#/guide/${i}">${guide(i)!.titre}</a></li>`)}</ul>
+    <a class="ligne seule" href="#/fiche"><span>Ma fiche médicale</span>${ico('suite')}</a>`;
+}
+const CHAMPS: [string, string][] = [['nom', 'Nom et date de naissance'], ['sang', 'Groupe sanguin'], ['allergies', 'Allergies'], ['maladies', 'Maladies et opérations'], ['meds', 'Médicaments et doses'], ['contacts', 'Personnes à joindre']];
+function vueFiche(): Brut {
+  const v = pref<Record<string, string>>('fiche', {});
+  return html`${entete('Ma fiche médicale', true)}<p class="note">Reste seulement sur ce téléphone. Pour les secours ou quelqu’un qui t’aide.</p>
+    <form id="fiche">${CHAMPS.map(([k, t]) => html`<label>${t}<textarea name="${k}" rows="${k === 'contacts' || k === 'meds' ? 3 : 1}">${v[k] ?? ''}</textarea></label>`)}<button class="principal">Enregistrer</button></form>`;
+}
+
+// ------------------------------------------------------------------ Messages
+const ETATS: Record<EtatMsg, string> = { envoi: 'Envoi…', envoye: 'Envoyé', 'recu-par': 'Reçu', 'sans-reponse': 'Aucun accusé de réception', echec: 'Pas envoyé', entrant: '' };
+function vueMessages(onglet: string, fil?: string): Brut {
+  if (fil) return vueFil(onglet, fil);
+  const loin = onglet !== 'proches';
+  return html`${entete('Messages')}<div class="onglets" role="group" aria-label="Réseau"><a href="#/messages" ${loin ? html`aria-current="true"` : ''}><b>Au loin</b><small>Radio MeshCore</small></a><a href="#/messages/proches" ${!loin ? html`aria-current="true"` : ''}><b>Proches</b><small>Bluetooth, bitchat</small></a></div>
+    ${aEnvoyer ? html`<p class="appel">Choisis à qui envoyer ta position.<button data-a="annuler-envoi">Annuler</button></p>` : ''}
+    ${loin ? listeLoin() : listeProches()}`;
+}
+function listeLoin(): Brut {
+  const a = radio.appareil;
+  if (!a) return html`<section class="vide"><p>Aucune radio jumelée. Il te faut un appareil MeshCore avec le firmware « Companion Bluetooth ».</p><button class="principal" data-a="jumeler">Jumeler mon companion</button>${radio.erreur ? html`<p class="alerte">${radio.erreur}</p>` : ''}</section>`;
+  const st = { absent: 'Déconnecté', connexion: 'Connexion…', reconnexion: 'Hors de portée, nouvel essai…', connecte: 'Connecté' }[radio.statut];
+  const der = (f: string) => radio.messages.filter((m) => m.fil === f).at(-1);
+  const rang = (f: string, nom: string, sous: string) => { const n = radio.nonLus(f), d = der(f); return html`<li><a class="ligne" href="#/messages/loin/${encodeURIComponent(f)}"><span><b>${nom}</b><small>${d ? d.texte : sous}</small></span>${n ? html`<b class="pastille">${n}</b>` : ico('suite')}</a></li>`; };
+  const gens = radio.contacts.filter((c) => c.type === 1 || c.type === 3), rep = radio.contacts.filter((c) => c.type === 2);
+  const connus = new Set([...radio.canaux.map((c) => 'k:' + c.idx), ...gens.map((c) => radio.filContact(c))]);
+  const vieux = [...new Set(radio.messages.map((m) => m.fil))].filter((f) => !connus.has(f));
+  return html`<div class="appareil"><span><b>${radio.moi?.nom ?? a.nom}</b><small>${st}${radio.batterie ? `, pile ${(radio.batterie / 1000).toFixed(2).replace('.', ',')} V` : ''}</small></span>
+      ${radio.statut === 'absent' ? html`<button data-a="connecter">Connecter</button>` : html`<button data-a="deconnecter">Déconnecter</button>`}</div>
+    ${radio.erreur ? html`<p class="alerte">${radio.erreur}</p>` : ''}
+    ${radio.canaux.length ? html`<h2>Canaux</h2><ul class="liste">${radio.canaux.map((c) => rang('k:' + c.idx, c.nom, 'Tout le monde sur ce canal te lit'))}</ul>` : ''}
+    ${gens.length ? html`<h2>Contacts</h2><ul class="liste">${gens.map((c) => rang(radio.filContact(c), c.nom, c.vu ? `Vu ${heure(c.vu)}` : 'Jamais entendu'))}</ul>` : ''}
+    ${vieux.length ? html`<h2>Anciennes conversations</h2><ul class="liste">${vieux.map((f) => rang(f, nomFil(f), ''))}</ul>` : ''}
+    ${radio.statut === 'connecte' ? html`<p class="note">${rep.length ? `${rep.length} répéteur${rep.length > 1 ? 's' : ''} connu${rep.length > 1 ? 's' : ''}. ` : ''}Pour apparaître chez les autres, annonce-toi.</p>
+      <div class="deux"><button data-a="annoncer">M’annoncer</button>${gps.fix ? html`<button data-a="annoncer" data-v="pos">M’annoncer avec ma position</button>` : ''}</div>` : ''}
+    <button class="discret" data-a="oublier">Oublier ce companion</button>`;
+}
+function listeProches(): Brut {
+  if (!proches.disponible) return html`<p class="vide">Les messages entre cells proches marchent seulement dans l’app installée sur Android.</p>`;
+  const e = proches.etat;
+  if (!e.actif) return html`<section class="vide"><p>Parle sans réseau ni radio aux gens autour de toi qui ont cette app ou bitchat. Portée : quelques dizaines de mètres, plus loin si d’autres cells relaient.</p>
+    <form id="demarrer-proches"><label>Ton nom, visible par les autres<input name="nom" maxlength="32" required value="${proches.nom}"></label><button class="principal">Activer</button></form>${proches.erreur ? html`<p class="alerte">${proches.erreur}</p>` : ''}</section>`;
+  const der = (id: string | null) => e.messages.filter((m) => m.avec === id).at(-1)?.texte;
+  const absents = [...new Set(e.messages.filter((m) => m.prive && m.avec).map((m) => m.avec!))].filter((i) => !e.pairs.some((p) => p.fil === i));
+  return html`<div class="appareil"><span><b>${proches.nom}</b><small>${e.pairs.length ? `${e.pairs.length} à portée` : 'Personne à portée pour l’instant'}</small></span><button data-a="arreter-proches">Arrêter</button></div>
+    <ul class="liste"><li><a class="ligne" href="#/messages/proches/tous"><span><b>Tout le monde autour</b><small>${der(null) ?? 'Message public'}</small></span>${ico('suite')}</a></li>
+    ${e.pairs.map((p) => html`<li><a class="ligne" href="#/messages/proches/${encodeURIComponent(p.fil)}"><span><b>${p.nom}</b><small>${der(p.fil) ?? (p.direct ? 'À portée directe' : 'Relayé par un autre cell')}</small></span>${ico('suite')}</a></li>`)}
+    ${absents.map((i) => html`<li><a class="ligne" href="#/messages/proches/${encodeURIComponent(i)}"><span><b>${nomPair(i)}</b><small>Hors de portée</small></span>${ico('suite')}</a></li>`)}</ul>
+    <p class="note">Le Bluetooth reste actif en arrière-plan et use la batterie. Arrête-le quand tu es seul.</p>`;
+}
+const nomPair = (id: string) => proches.etat.pairs.find((p) => p.fil === id)?.nom ?? proches.etat.messages.find((m) => m.avec === id && !m.moi)?.de ?? id.slice(0, 8);
+function nomFil(f: string): string {
+  if (f.startsWith('k:')) return radio.canaux.find((c) => 'k:' + c.idx === f)?.nom ?? `Canal ${f.slice(2)}`;
+  return radio.contacts.find((c) => radio.filContact(c) === f)?.nom ?? radio.messages.find((m) => m.fil === f && m.etat === 'entrant')?.de ?? f.slice(2, 10);
+}
+function vueFil(onglet: string, fil: string): Brut {
+  const loin = onglet === 'loin';
+  const nom = loin ? nomFil(fil) : fil === 'tous' ? 'Tout le monde autour' : nomPair(fil);
+  return html`<div class="fil">${entete(nom, true)}${fil.startsWith('k:') || fil === 'tous' ? html`<p class="note">Public : tout le monde à portée peut lire.</p>` : ''}
+    <div id="bulles">${bulles(onglet, fil)}</div>
+    <form id="composer"><textarea name="t" rows="2" aria-label="Message" placeholder="Qui, où, état, prochain contact">${aEnvoyer}</textarea><div><small id="reste"></small><button type="button" data-a="inserer-position">${ico('position')}Position</button><button class="principal">Envoyer</button></div></form></div>`;
+}
+function bulles(onglet: string, fil: string): Brut {
+  const l: (Pick<Message, 'id' | 'de' | 'texte' | 'temps'> & { moi: boolean; etat: string; rate: boolean })[] = onglet === 'loin'
+    ? radio.messages.filter((m) => m.fil === fil).map((m) => ({ ...m, moi: m.etat !== 'entrant', etat: ETATS[m.etat], rate: m.etat === 'echec' || m.etat === 'sans-reponse' }))
+    : proches.etat.messages.filter((m) => m.avec === (fil === 'tous' ? null : fil)).map((m) => ({ ...m, etat: m.etat ?? '', rate: false }));
+  if (!l.length) return html`<p class="vide">Aucun message. Écris le premier.</p>`;
+  return html`${l.map((m) => { const p = extrairePosition(m.texte); return html`<div class="bulle ${m.moi ? 'moi-dit' : ''}">${m.moi ? '' : html`<b>${m.de}</b>`}<p>${m.texte}</p>${p ? html`<button data-a="voir" data-v="${p.lat},${p.lon}">${ico('carte')}Voir sur la carte</button>` : ''}
+    <small>${heure(m.temps)}${m.etat ? `, ${m.etat.toLowerCase()}` : ''}</small>${m.rate ? html`<button data-a="renvoyer" data-v="${m.id}">Renvoyer</button>` : ''}</div>`; })}`;
+}
+function compterReste() {
+  const r = route(), t = $<HTMLTextAreaElement>('#composer textarea'), s = $('#reste');
+  if (!t || !s || r[1] !== 'loin') return;
+  const n = radio.limite(r[2]) - octets(t.value);
+  s.textContent = n < 0 ? `Trop long de ${-n}` : `${n} restants`;
+  s.classList.toggle('trop', n < 0);
+}
+
+// ------------------------------------------------------------------ Carte
+async function montrerCarte(sous?: string, arg?: string) {
+  $('#carte').hidden = false;
+  ui ??= await import('./ui/carte');
+  if (route()[0] !== 'carte') return;
+  await ui.creerCarte($('#carte'), mode === 'panne', (p) => feuillePoint(p), majBarre);
+  marquer();
+  if (sous === 'zones') feuilleZones();
+  else if (sous === 'ajouter') avis('Garde le doigt appuyé sur la carte pour placer le point.');
+  else if (sous === 'voir' && arg) { const [lat, lon] = arg.split(',').map(Number); ui.allerA({ lat, lon }); feuillePoint({ lat, lon }); }
+  $('#vue').innerHTML = html`<div class="outils"><button class="rond" data-a="centrer" aria-label="Me localiser">${ico('position')}</button><button class="rond" data-a="point-ici" aria-label="Ajouter un point à ma position">${ico('point')}</button><button class="rond" data-a="zones" aria-label="Cartes hors ligne">${ico('telecharger')}</button></div><div class="barre" id="barre"></div>`.s;
+  majBarre();
+}
+function poserZones() { ui?.poserZones(listeZones, trous(listeZones), (i) => comblerTrou(i)); }
+function marquer() { poserZones(); ui?.poserMarques(points, radio.contacts, (t, id) => { if (t === 'point') { const p = points.find((x) => x.id === id)!; feuillePoint(p, p.id); } else { const c = radio.contacts.find((x) => x.cle === id)!; feuilleContact(c.cle); } }); }
+function majBarre() {
+  const b = $('#barre'); if (!b) return;
+  const f = gps.fix, d = dest();
+  b.innerHTML = html`${gps.erreur ? html`<span class="alerte">${gps.erreur}</span>` : f ? html`<span><b>${fmtPos(f)}</b><small>${estRecent(f) ? `Précis à ${Math.round(f.precision)} m` : `Position de ${heure(f.temps)}`}${d ? `. ${d.nom} : ${ou(f, d)}` : ''}</small></span><button data-a="envoyer-position">${ico('envoyer')}Envoyer</button>` : html`<span>${gps.actif ? 'Recherche du signal GPS…' : 'Touche la cible pour te localiser.'}</span>`}`.s;
+}
+function feuille(c: Brut) { const f = $('#feuille'); f.innerHTML = html`<button class="rond ferme" data-a="fermer" aria-label="Fermer">${ico('fermer')}</button>${c}`.s; f.hidden = false; }
+const fermer = () => { $('#feuille').hidden = true; $('#feuille').innerHTML = ''; };
+function feuillePoint(p: Pos & { nom?: string; genre?: Genre }, id?: string) {
+  const f = gps.fix;
+  feuille(html`<h2>${id ? p.nom : 'Nouveau point'}</h2><p class="note">${fmtPos(p)}${f ? ` : ${ou(f, p)}` : ''}</p>
+    <form id="point" data-id="${id ?? ''}" data-lat="${p.lat}" data-lon="${p.lon}"><fieldset><legend>Type</legend>${Object.entries(GENRES).map(([k, t]) => html`<label class="puce"><input type="radio" name="genre" value="${k}" ${(p.genre ?? (points.some((x) => x.genre === 'ralliement') ? 'autre' : 'ralliement')) === k ? 'checked' : ''}><span>${t}</span></label>`)}</fieldset>
+    <label>Nom<input name="nom" maxlength="40" value="${p.nom ?? ''}" placeholder="Chalet de Marc"></label><button class="principal">Enregistrer</button></form>
+    ${id ? html`${boutonItineraire(p, p.nom)}<div class="deux"><button data-a="destination" data-v="${id}">En faire ma destination</button><button data-a="effacer-point" data-v="${id}">Effacer le point</button></div>` : ''}`);
+}
+function feuilleContact(cle: string) {
+  const c = radio.contacts.find((x) => x.cle === cle)!, f = gps.fix;
+  feuille(html`<h2>${c.nom}</h2><p class="note">${fmtPos(c.pos!)}${f ? ` : ${ou(f, c.pos!)}` : ''}. ${c.vu ? `Entendu ${heure(c.vu)}.` : ''}</p>${c.type !== 2 ? html`<a class="bouton principal" href="#/messages/loin/${encodeURIComponent(radio.filContact(c))}">Écrire</a>` : html`<p>Répéteur : il relaie les messages.</p>`}${boutonItineraire(c.pos!, c.nom)}`);
+}
+/** Cadre la carte sur un trou et propose de le télécharger. */
+function comblerTrou(i: number) {
+  const t = trous(listeZones)[i]; if (!t) return;
+  ui?.cadrer(t.bbox);
+  feuilleZones(`${t.de} à ${t.vers}`.slice(0, 40));
+}
+function blocTrous(): Brut {
+  const l = trous(listeZones), vagues = listeZones.filter((z) => !detaillee(z));
+  if (listeZones.length < 2) return html``;
+  return html`${l.length ? html`<h3>${l.length === 1 ? 'Un trou' : `${l.length} trous`} entre tes zones</h3><ul class="liste zones">${l.map((t, i) => html`<li><span class="ligne"><span><b>${fmtDistance(t.metres)}</b><small>Entre ${t.de} et ${t.vers}</small></span></span><button data-a="trou" data-v="${i}">Combler</button></li>`)}</ul>` : html`<p class="note">Tes zones détaillées se touchent toutes, sans trou.</p>`}
+    ${vagues.length ? html`<p class="alerte">Sans les sentiers ou incomplète : ${vagues.map((z) => z.nom).join(', ')}.</p>` : ''}
+    <button data-a="voir-zones">Voir toutes mes zones sur la carte</button>`;
+}
+function feuilleZones(nom = '') {
+  if (!ui) return;
+  let choix = html``;
+  if (dl) choix = html`<p><b>${dl.nom}</b> : ${dl.a.faites} sur ${dl.a.total} morceaux, ${(dl.a.octets / 1048576).toFixed(1).replace('.', ',')} Mo</p><progress value="${dl.a.faites}" max="${dl.a.total}"></progress><button data-a="stop-dl">Arrêter</button>`;
+  else {
+    const p = planifier(ui.visible());
+    choix = html`<p>La partie visible de la carte sera gardée sur ton cell. Détail obtenu : <b>${detail(p.zoom)}</b>.</p>${p.zoom < 14 ? html`<p class="alerte">Zone trop grande pour avoir les sentiers.</p><button data-a="rapprocher">Rapprocher pour avoir les sentiers</button>` : ''}
+      <form id="zone"><label>Nom de la zone<input name="nom" required maxlength="40" value="${nom}" placeholder="Autour de la maison"></label><button class="principal" ${navigator.onLine ? '' : 'disabled'}>${navigator.onLine ? 'Télécharger cette zone' : 'Réseau requis pour télécharger'}</button></form>`;
+  }
+  feuille(html`<h2>Cartes hors ligne</h2>${choix}${blocTrous()}${listeZones.length ? html`<p class="note">Le contour de tes zones est tracé sur la carte : ligne pleine si les sentiers y sont, pointillée sinon.</p><ul class="liste zones">${listeZones.map((z) => html`<li><button class="ligne" data-a="voir-zone" data-v="${z.id}"><span><b>${z.nom}</b><small>${detail(z.zoom)}, ${Math.max(1, Math.round(z.octets / 1048576))} Mo${z.manquantes ? `. Incomplète : ${z.manquantes} morceaux manquent` : ''}</small></span></button>${z.manquantes ? html`<button data-a="completer" data-v="${z.id}">Compléter</button>` : ''}<button data-a="effacer-zone" data-v="${z.id}">Effacer</button></li>`)}</ul>` : ''}`);
+}
+async function lancerZone(z: { id: string; nom: string; bbox: Bbox }) {
+  if (dl) return;
+  dl = { nom: z.nom, a: { faites: 0, total: 1, octets: 0 }, stop: new AbortController() };
+  feuilleZones();
+  let t = 0;
+  try {
+    void navigator.storage?.persist?.();
+    const r = await telecharger(z, (a) => { dl!.a = a; if (Date.now() - t > 400 && $('#feuille progress')) { t = Date.now(); feuilleZones(); } }, { signal: dl.stop.signal });
+    avis(r.manquantes ? `${r.nom} est incomplète. Touche « Compléter » pour continuer.` : `${r.nom} est prête hors ligne.`);
+  } catch (e) { avis('Téléchargement impossible. ' + ((e as Error).message.includes('espace') ? (e as Error).message : 'Vérifie ta connexion et réessaie.')); }
+  dl = null;
+  listeZones = await zones();
+  poserZones();
+  if (route()[0] === 'carte' && !$('#feuille').hidden) feuilleZones();
+}
+
+// ------------------------------------------------------------------ Rendu
+function dessiner(garderDefil = false) {
+  const [r, a, b] = route(), v = $('#vue'), y = v.scrollTop;
+  dessinerCadre();
+  document.body.dataset.vue = r === 'messages' && b ? 'fil' : r || 'accueil';
+  if (r === 'carte') { void montrerCarte(a, b); return; }
+  $('#carte').hidden = true;
+  if (!garderDefil) fermer();
+  const vues: Record<string, () => Brut> = { '': vueAccueil, guides: () => vueGuides(a), guide: () => vueGuide(a), urgence: vueUrgence, fiche: vueFiche, livres: vueLivres, radio: vueRadio, inventaire: vueInventaire, messages: () => vueMessages(a ?? 'loin', b) };
+  v.innerHTML = (vues[r] ?? vueAccueil)().s;
+  v.scrollTop = garderDefil ? y : 0;
+  if (r === 'messages' && b) { const l = $('#bulles'); l.scrollTop = l.scrollHeight; compterReste(); if (a === 'loin') void radio.marquerLu(b); }
+}
+let dessinPrevu = false;
+/** Rafraîchit après un changement de données, sans effacer ce que la personne écrit. */
+function rafraichir() {
+  if (dessinPrevu) return;
+  dessinPrevu = true;
+  requestAnimationFrame(() => {
+    dessinPrevu = false;
+    const [r, a, b] = route();
+    if (r === 'carte') { dessinerCadre(); marquer(); majBarre(); return; }
+    if (r === 'messages' && b) {
+      dessinerCadre();
+      const l = $('#bulles'); if (!l) return;
+      const bas = l.scrollHeight - l.scrollTop - l.clientHeight < 60;
+      l.innerHTML = bulles(a, b).s;
+      if (bas) l.scrollTop = l.scrollHeight;
+      if (a === 'loin' && !document.hidden) void radio.marquerLu(b);
+      return;
+    }
+    if (r === 'messages' && !document.activeElement?.closest('form')) dessiner(true);
+    else dessinerCadre();
+  });
+}
+
+function rythme() {
+  if (metronome) { clearInterval(metronome); metronome = null; return; }
+  const ctx = new AudioContext(); let n = 0;
+  const coup = () => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    // Le 30e coup est plus aigu : moment des deux insufflations.
+    o.frequency.value = ++n % 30 === 0 ? 1320 : 880;
+    g.gain.setValueAtTime(0.6, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.08);
+    o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.09);
+    navigator.vibrate?.(40);
+  };
+  coup(); metronome = setInterval(coup, 60000 / 110);
+}
+
+type Action = (v: string, el: HTMLElement) => void | Promise<void>;
+const ACTIONS: Record<string, Action> = {
+  mode: (v) => { mode = v as Mode; setPref('mode', mode); dessiner(route()[0] !== ''); },
+  retour: () => { if (history.length > 1) history.back(); else aller('#/'); },
+  coche: (v) => { if (coches.has(v)) coches.delete(v); else coches.add(v); setPref('coches', [...coches]); dessiner(true); },
+  decocher: () => { const ids = PHASES[mode].flatMap((p) => p.taches.map((t) => t.id)); coches = new Set([...coches].filter((c) => !ids.includes(c))); setPref('coches', [...coches]); dessiner(true); },
+  'debut-panne': (v) => { debutPanne = Date.now() - +v * 36e5; setPref('debutPanne', debutPanne); dessiner(true); },
+  'fin-panne': () => { debutPanne = null; setPref('debutPanne', null); dessiner(true); },
+  gps: async () => { await (gps.actif ? arreterGps() : demarrerGps()); dessiner(true); },
+  centrer: async () => { await demarrerGps(); ui?.centrerSurMoi(); majBarre(); },
+  'point-ici': () => { if (gps.fix) feuillePoint(gps.fix); else avis('Localise-toi d’abord, ou garde le doigt appuyé sur la carte.'); },
+  zones: () => feuilleZones(),
+  rapprocher: () => { ui?.rapprocher(); feuilleZones(); },
+  fermer: () => fermer(),
+  'stop-dl': () => dl?.stop.abort(),
+  'voir-zone': (v) => { const z = listeZones.find((q) => q.id === v); if (z) { fermer(); ui?.cadrer(z.bbox); } },
+  trou: (v) => { comblerTrou(+v); $('#feuille').scrollTop = 0; },
+  'voir-zones': () => {
+    const b = listeZones.map((z) => z.bbox);
+    fermer(); ui?.cadrer([Math.min(...b.map((x) => x[0])), Math.min(...b.map((x) => x[1])), Math.max(...b.map((x) => x[2])), Math.max(...b.map((x) => x[3]))]);
+  },
+  completer: (v) => { const z = listeZones.find((q) => q.id === v); if (z) return lancerZone(z); },
+  'effacer-zone': async (v, e) => { if (!confirmer(e)) return; await supprimerZone(v); listeZones = await zones(); poserZones(); feuilleZones(); },
+  'effacer-point': async (v, e) => { if (!confirmer(e)) return; await effacerPoint(v); fermer(); marquer(); majBarre(); },
+  destination: (v) => { destination = v; setPref('destination', v); fermer(); majBarre(); avis('Destination enregistrée. Elle s’affiche en mode Bugout.'); },
+  'envoyer-position': async () => { if (!gps.fix) { await demarrerGps(); avis('Attends que ta position s’affiche, puis réessaie.'); return; } aEnvoyer = textePosition(gps.fix, gps.fix.precision); aller('#/messages'); },
+  'annuler-envoi': () => { aEnvoyer = ''; dessiner(true); },
+  'inserer-position': async () => { if (!gps.fix) { await demarrerGps(); avis('Attends le signal GPS, puis réessaie.'); return; } const t = $<HTMLTextAreaElement>('#composer textarea'); t.value = (t.value + ' ' + textePosition(gps.fix, gps.fix.precision)).trim(); compterReste(); },
+  voir: (v) => aller(`#/carte/voir/${v}`),
+  jumeler: () => radio.jumeler(),
+  connecter: () => radio.connecter(),
+  deconnecter: () => radio.deconnecter(),
+  oublier: async (_, e) => { if (confirmer(e)) await radio.oublier(); },
+  annoncer: async (v) => { try { await radio.sAnnoncer(v ? gps.fix : null); avis('Annonce envoyée.'); } catch { avis('Annonce pas envoyée. Vérifie la connexion à la radio.'); } },
+  renvoyer: (v) => radio.renvoyer(v),
+  'arreter-proches': () => proches.arreter(),
+  metronome: () => { rythme(); dessiner(true); },
+  article: (v) => feuilleArticle(inventaire.articles.find((a) => a.id === v) ?? {}),
+  combler: (v) => feuilleArticle({ type: v }),
+  plus: (v) => { inventaire.changer(v, 1); dessiner(true); },
+  moins: (v) => { inventaire.changer(v, -1); dessiner(true); },
+  personnes: (v) => { inventaire.regler({ personnes: Math.min(20, Math.max(1, inventaire.reglages.personnes + +v)) }); dessiner(true); },
+  objectif: (v) => { inventaire.regler({ jours: +v }); dessiner(true); },
+  ecarter: (v) => { inventaire.regler({ ignores: [...inventaire.reglages.ignores, v] }); fermer(); dessiner(true); },
+  reprendre: (v) => { inventaire.regler({ ignores: inventaire.reglages.ignores.filter((x) => x !== v) }); dessiner(true); },
+  'effacer-article': (v, e) => { if (!confirmer(e)) return; inventaire.effacer(v); fermer(); dessiner(true); },
+  meteo: () => majMeteo(true),
+  maj: () => maj.installer(),
+  'chercher-maj': async () => { avis('Recherche…'); avis(await maj.demander()); if (maj.version?.offerte) $('#vue').scrollTop = 0; },
+  'prendre-livre': async (v, e) => { e.setAttribute('disabled', ''); e.textContent = 'Recherche…'; try { await livres.telecharger(CATALOGUE.find((o) => o.id === v)!); } catch (x) { avis((x as Error).message); dessiner(true); } },
+  'ouvrir-livre': (v, e) => livres.ouvrir(v, e.dataset.c).catch((x) => avis((x as Error).message)),
+  'retirer-livre': async (v, e) => { if (confirmer(e)) await livres.retirer(v); },
+  'ajouter-livre': async () => { try { if (await livres.ajouter()) avis('Livre ajouté.'); } catch (x) { avis((x as Error).message); } },
+};
+/** Premier toucher : demande de confirmer sur le bouton même. */
+function confirmer(e: HTMLElement): boolean {
+  if (e.dataset.sur) return true;
+  const avant = e.textContent!; e.dataset.sur = '1'; e.textContent = 'Toucher encore pour confirmer';
+  setTimeout(() => { delete e.dataset.sur; e.textContent = avant; }, 4000);
+  return false;
+}
+
+document.addEventListener('click', (ev) => {
+  const e = (ev.target as Element).closest<HTMLElement>('[data-a]');
+  if (e && !(e instanceof HTMLInputElement)) void ACTIONS[e.dataset.a!]?.(e.dataset.v ?? '', e);
+});
+document.addEventListener('change', (ev) => { const e = ev.target as HTMLElement; if (e.dataset.a === 'coche') void ACTIONS.coche(e.dataset.v!, e); });
+document.addEventListener('input', (ev) => {
+  const e = ev.target as HTMLInputElement;
+  if (e.id === 'q') { recherche = e.value; $('#resultats').innerHTML = resultats().s; chercherDansLivres(); }
+  else if (e.closest('#composer')) compterReste();
+});
+document.addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const f = ev.target as HTMLFormElement, d = Object.fromEntries(new FormData(f)) as Record<string, string>;
+  const [, onglet, fil] = route();
+  if (f.id === 'fiche') { setPref('fiche', d); avis('Fiche enregistrée sur ce téléphone.'); }
+  else if (f.id === 'article') {
+    const qte = lireQuantite(d.qte);
+    if (qte === null) { avis('Écris une quantité en chiffres, par exemple 6 ou 1,5.'); return; }
+    inventaire.enregistrer({ type: d.type, nom: d.nom.trim() || essentiel(d.type)?.nom || 'Sans nom', qte, expire: d.expire || undefined }, f.dataset.id);
+    fermer(); dessiner(true);
+  }
+  else if (f.id === 'zone') await lancerZone({ id: crypto.randomUUID(), nom: d.nom.trim(), bbox: ui!.visible() });
+  else if (f.id === 'demarrer-proches') { await proches.demarrer(d.nom.trim()); dessiner(true); }
+  else if (f.id === 'point') {
+    const genre = d.genre as Genre, id = f.dataset.id || crypto.randomUUID();
+    await garderPoint({ id, genre, nom: d.nom.trim() || GENRES[genre], lat: +f.dataset.lat!, lon: +f.dataset.lon!, temps: Date.now() });
+    fermer(); marquer(); majBarre();
+  } else if (f.id === 'composer') {
+    const t = d.t.trim();
+    if (!t || (onglet === 'loin' && octets(t) > radio.limite(fil))) return;
+    f.reset(); aEnvoyer = ''; compterReste();
+    if (onglet === 'loin') await radio.envoyer(fil, t);
+    else await proches.envoyer(t, fil === 'tous' ? undefined : fil).catch((e) => { avis(`Pas envoyé. ${(e as Error).message}`); $<HTMLTextAreaElement>('#composer textarea').value = t; });
+  }
+});
+window.addEventListener('hashchange', () => { if (metronome && route()[0] !== 'guide') rythme(); dessiner(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { void maj.verifier(); void majMeteo(false); void livres.rafraichir(); void radio.connecter(); if (radio.statut === 'connecte') void radio.recevoir(); if (!route()[0]) dessiner(true); } });
+void App.addListener('backButton', () => { if (!$('#feuille').hidden) fermer(); else if (route()[0]) history.back(); else void App.minimizeApp(); });
+
+let tGps = 0;
+surGps(() => { if (Date.now() - tGps < 500) return; tGps = Date.now(); if (route()[0] === 'carte') majBarre(); else if (!route()[0] && mode === 'bugout') { const s = $('.cap'); if (s) s.outerHTML = teteBugout().s; } });
+setInterval(() => { if (!route()[0] && mode === 'panne' && debutPanne && !document.hidden) { const s = $('.chrono'); if (s) s.outerHTML = tetePanne().s; } }, 30000);
+radio.surChangement(rafraichir);
+proches.abonnes.add(rafraichir);
+maj.surChangement = () => { const b = $('#maj'); if (b) b.innerHTML = blocMaj().s; };
+livres.abonnes.add(() => { if (route()[0] === 'livres' && !document.querySelector('[data-sur]')) dessiner(true); });
+
+dessiner();
+void (async () => {
+  await Promise.all([chargerPoints(), radio.charger(), zones().then((z) => { listeZones = z; })]);
+  if (route()[0] !== 'carte') dessiner(true); else marquer();
+  void radio.connecter();
+  void maj.verifier();
+  void majMeteo(false);
+  void livres.rafraichir();
+  void proches.init().catch((e) => { proches.erreur = (e as Error).message; });
+})();

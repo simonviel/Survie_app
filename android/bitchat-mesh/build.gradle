@@ -1,0 +1,28 @@
+apply plugin: 'com.android.library'
+apply plugin: 'org.jetbrains.kotlin.plugin.parcelize'
+
+android {
+    namespace = 'com.bitchat.android.core.mesh'
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        minSdkVersion rootProject.ext.minSdkVersion
+        consumerProguardFiles 'consumer-rules.pro'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+}
+
+// Mêmes versions que bitchat 2.2.0 (gradle/libs.versions.toml).
+dependencies {
+    api project(':bitchat-domain')
+    api 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0'
+    api 'javax.inject:javax.inject:1'
+    implementation 'androidx.core:core-ktx:1.19.0'
+    implementation 'androidx.lifecycle:lifecycle-process:2.11.0'
+    implementation 'org.bouncycastle:bcprov-jdk18on:1.85'
+    implementation 'com.google.crypto.tink:tink-android:1.23.0'
+    implementation 'com.google.code.gson:gson:2.14.0'
+    implementation 'androidx.security:security-crypto:1.1.0'
+}
