@@ -86,7 +86,7 @@ try {
     return vus;
   });
   const guides = Object.keys(prof).filter((h) => h.startsWith('#/guide/'));
-  verifier(`tout à 3 touchers au plus (${guides.length} guides)`, guides.length === 44 && ['#/lieux', '#/plan', '#/coffre'].every((h) => prof[h] === 1) && Object.values(prof).every((n) => n <= 3));
+  verifier(`tout à 3 touchers au plus (${guides.length} guides)`, guides.length === 49 && ['#/lieux', '#/plan', '#/coffre'].every((h) => prof[h] === 1) && Object.values(prof).every((n) => n <= 3));
   await va('#/'); verifier('panne : listes sur l’accueil', (await p.$$('#vue input[type=checkbox]')).length > 0 && /À préparer/.test(await texte()));
   for (const m of ['bugout', 'panne']) { await clic(`[data-v="${m}"]`); verifier(`${m} : famille à remplir, en évidence`, (await p.$('.tuiles > .aremplir:first-child[href="#/famille"]')) !== null); await photo(`18-famille-${m}`); }
   await clic('[data-v="bugout"]'); verifier('bugout : aucune liste ni pastille sur l’accueil', (await p.$$('#vue input[type=checkbox], #vue .pastille')).length === 0 && !/À préparer/.test(await texte()));
@@ -125,6 +125,16 @@ try {
   verifier('plan affiché, numéros à toucher', /Érable du voisin <b>/.test(await texte()) && (await p.$$('a[href="tel:4505550101"], a[href="tel:4185550100"]')).length === 2); await photo('16-plan');
   await clic('[data-a="plan-aller"]'); verifier('rendez-vous devenu destination', /Chalet/.test(await texte()));
   // Images de la personne : ajoutées à un guide, réduites, retrouvées après relance, retirables.
+  // Images des manuels dans les guides sans dessin, et bulles selon la saison.
+  for (const [id, n] of [['bandages', 6], ['fracture', 4], ['noeuds', 7], ['abri-neige', 4], ['fabriquer', 5], ['hemorragie', 2]]) {
+    await va('#/guide/' + id); await p.waitForFunction(() => [...document.querySelectorAll('.photo-guide')].every((i) => i.complete));
+    verifier(`${id} : ${n} images chargées`, await p.$$eval('.photo-guide', (l, k) => l.length === k && l.every((i) => i.naturalWidth > 300), n));
+    await photo('g-' + id);
+  }
+  await p.evaluate(() => { const D = Date; window.__D = D; window.Date = class extends D { constructor(...a) { super(...(a.length ? a : [2026, 6, 15, 14])); } static now() { return D.now(); } }; });
+  await va('#/guides'); await clic('.urgence'); verifier('été : coup de chaleur en bulle, hypothermie dessous', /Coup de chaleur[\s\S]*Autre|Coup de chaleur/.test(await p.$eval('.bulles-urgence', (e) => e.innerText)) && /Gelé, confus/.test(await p.$eval('.hors-saison', (e) => e.innerText))); await photo('18-ete');
+  await p.evaluate(() => { window.Date = window.__D; });
+  await clic('.bulles-urgence a:nth-child(4)'); verifier('coup de chaleur en images', (await p.$$('.dessin')).length === 5); await photo('19-chaleur');
   await va('#/guide/etouffement');
   verifier('pas de bouton Croix-Rouge sans leur app', (await p.$('[data-a="croix-rouge"]')) === null);
   const [choix] = await Promise.all([p.waitForFileChooser(), clic('[data-a="image-ajouter"]')]);

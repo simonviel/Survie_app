@@ -276,6 +276,7 @@ form .case, .case { display: flex; align-items: center; gap: .75rem; min-height:
 .total { min-height: 3.4rem; line-height: 1.35; } .total b { display: block; font: 600 1.6rem/1.15 var(--condense); }
 #lecture img { display: block; width: 100%; max-height: 40vh; object-fit: contain; margin-top: .6rem; border-radius: .5rem; background: #000; } #lecture p { margin: .5rem 0; }
 .photo-guide { display: block; width: 100%; height: auto; border-radius: 12px; background: #fff; }
+.guide ol .photo-guide { margin: .6rem 0 .5rem; padding: .5rem; }
 .guide figure.plus { margin: 1.75rem 0; } .guide .plus figcaption { font: 600 1.5rem/1.15 var(--condense); margin-top: .7rem; }
 .maplibregl-ctrl-attrib-button { background-repeat: no-repeat !important; background-position: center !important; }
 .qr { display: block; width: min(100%, 17rem); margin: .6rem auto; background: #fff; border-radius: 12px; }

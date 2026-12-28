@@ -1,6 +1,9 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it, vi } from 'vitest';
-import { GUIDES, GUIDES_URGENTS, guide } from '../src/content/guides';
+import { bulles, GUIDES, guidesUrgents, guide, horsSaison } from '../src/content/guides';
+import { IMAGES } from '../src/content/images-guides';
+import { DESSINS } from '../src/content/dessins';
+import { saison } from '../src/lib/saison';
 import { PHASES } from '../src/content/scenarios';
 import { CATEGORIES } from '../src/content/types';
 import { chercher } from '../src/lib/recherche';
@@ -9,9 +12,33 @@ import { cles, effacer } from '../src/lib/db';
 import { compter, lister, listerRelief, MAX_TUILES, planifier, supprimerZone, telecharger, zones, type Bbox } from '../src/lib/tuiles';
 
 describe('contenu', () => {
+  it('a une image présente et décrite pour chaque étape annoncée', () => {
+    const la = Object.keys((import.meta as unknown as { glob(p: string): object }).glob('../public/guides/*.webp'));
+    for (const [id, x] of Object.entries(IMAGES)) {
+      for (const n of Object.keys(x.etapes)) expect(guide(id)?.etapes[+n], `${id} ${n}`).toBeTruthy();
+      for (const i of [...Object.values(x.etapes), ...(x.plus ?? [])]) { expect(la).toContain('../public/' + i.src); expect(i.alt.length).toBeGreaterThan(10); }
+    }
+    for (const [id, d] of Object.entries(DESSINS)) expect(d.length, id).toBe(guide(id)!.etapes.length);
+  });
+  it('range les urgences selon la saison sans en cacher', () => {
+    const jour = (m: number) => new Date(2026, m - 1, 15, 12);
+    const releve = (temp: number, h = 1, m = 7) => ({ temp, recu: jour(m).getTime() - h * 3600e3 });
+    expect([1, 5, 7, 10, 12].map((m) => saison(jour(m)))).toEqual(['froid', 'doux', 'chaud', 'doux', 'froid']);
+    expect(saison(jour(7), releve(30))).toBe('chaud');
+    expect(saison(jour(7), releve(12))).toBe('doux');
+    expect(saison(jour(7), releve(2, 20))).toBe('chaud'); // relevé trop vieux : le mois décide
+    expect(saison(jour(5), releve(31, 1, 5))).toBe('chaud');
+    for (const s of ['froid', 'doux', 'chaud'] as const) {
+      const b = bulles(s).map((x) => x.id);
+      expect(b).toHaveLength(6); expect(b).toContain('deshydratation');
+      expect(b.includes('coup-chaleur')).toBe(s === 'chaud'); expect(b.includes('hypothermie')).toBe(s !== 'chaud');
+      expect(b).not.toContain(horsSaison(s).id);
+      expect([...guidesUrgents(s)].sort()).toEqual([...guidesUrgents('froid')].sort());
+    }
+  });
   it('a des identifiants uniques et des liens valides', () => {
     expect(new Set(GUIDES.map((g) => g.id)).size).toBe(GUIDES.length);
-    for (const id of GUIDES_URGENTS) expect(guide(id), id).toBeTruthy();
+    for (const id of guidesUrgents('doux')) expect(guide(id), id).toBeTruthy();
     const taches = Object.values(PHASES).flat().flatMap((p) => p.taches);
     expect(new Set(taches.map((t) => t.id)).size).toBe(taches.length);
     for (const t of taches) if (t.guide) expect(guide(t.guide), t.guide).toBeTruthy();

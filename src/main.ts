@@ -6,7 +6,7 @@ import { App } from '@capacitor/app';
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { DEFS, DESSINS } from './content/dessins';
 import { IMAGES, type ImageLibre } from './content/images-guides';
-import { BULLES, GUIDES, GUIDES_URGENTS, guide } from './content/guides';
+import { bulles as bullesUrgence, GUIDES, guidesUrgents, guide, horsSaison } from './content/guides';
 import { PHASES, type Mode } from './content/scenarios';
 import { DISPARUS, EMETTEURS, REGIONS, type Poste } from './content/radio';
 import { CATEGORIES, type Guide } from './content/types';
@@ -23,6 +23,7 @@ import { capActuel, demarrerGps, arreterGps, estRecent, gps, releverGps, surGps 
 import { CATALOGUE, livres, taille, type Trouvaille } from './lib/livres';
 import { GENRES_LIEUX, lieuxProches, type Trouves } from './lib/lieux';
 import { maj } from './lib/maj';
+import { saison } from './lib/saison';
 import { meteo, type Lieu, type Meteo } from './lib/meteo';
 import { croixRouge, partager } from './lib/apps';
 import { LIEN, QR } from './content/partage';
@@ -226,7 +227,7 @@ function vueGuide(id: string): Brut {
   return html`<article class="guide">${entete(g.titre, true)}
     ${g.quand ? html`<p class="quand">${g.quand}</p>` : ''}${g.appel ? html`<p class="appel">${g.appel}</p>` : ''}
     ${g.outil ? html`<button class="principal metronome" data-a="metronome" aria-pressed="${!!metronome}">${metronome ? 'Arrêter le rythme' : 'Donner le rythme (110 par minute)'}</button>` : ''}
-    ${DESSINS[g.id] ? html`${new Brut(DEFS)}<ol class="etapes-dessin">${g.etapes.map((e, i) => html`<li>${libres?.etapes[i] ? imageLibre(libres.etapes[i]) : html`<svg class="dessin" viewBox="0 0 320 240" aria-hidden="true">${new Brut(DESSINS[g.id][i].svg)}</svg>`}<h3>${DESSINS[g.id][i].bref}</h3><p>${e}</p></li>`)}</ol>` : html`<ol>${g.etapes.map((e) => html`<li>${e}</li>`)}</ol>`}
+    ${DESSINS[g.id] ? html`${new Brut(DEFS)}<ol class="etapes-dessin">${g.etapes.map((e, i) => html`<li>${libres?.etapes[i] ? imageLibre(libres.etapes[i]) : html`<svg class="dessin" viewBox="0 0 320 240" aria-hidden="true">${new Brut(DESSINS[g.id][i].svg)}</svg>`}<h3>${DESSINS[g.id][i].bref}</h3><p>${e}</p></li>`)}</ol>` : html`<ol>${g.etapes.map((e, i) => html`<li>${libres?.etapes[i] ? html`<div>${e}${imageLibre(libres.etapes[i])}</div>` : e}</li>`)}</ol>`}
     ${libres?.plus?.map((i) => html`<figure class="plus">${imageLibre(i)}<figcaption>${i.legende ?? ''}</figcaption></figure>`) ?? ''}
     <div id="mes-images" data-guide="${g.id}"></div>
     ${g.eviter ? html`<h2>À éviter</h2><ul class="eviter">${g.eviter.map((e) => html`<li>${e}</li>`)}</ul>` : ''}
@@ -600,12 +601,14 @@ async function majMeteo(aLaMain: boolean) {
 const appels = () => html`<div class="appels"><a class="bouton rouge" href="tel:911">Appeler le 911</a><a class="bouton" href="tel:18447647669">Centre antipoison</a></div>
     ${gps.fix ? html`<p class="note">Ta position ${estRecent(gps.fix) ? 'actuelle' : `à ${heure(gps.fix.temps)}`} : <b>${fmtPos(gps.fix)}</b></p>` : ''}`;
 /** Le bouton Urgence, présent partout : un toucher pour les bulles, un autre pour les gestes en images. */
+const cetteSaison = () => saison(new Date(), meteo.de('ici'));
 function feuilleUrgence() {
-  feuille(html`<h2>Qu’est-ce qui se passe?</h2>${appels()}<div class="bulles-urgence">${BULLES.map((b) => html`<a href="#/guide/${b.id}"><i>${ico(b.icone)}</i>${b.nom}</a>`)}</div><a class="bouton large" href="#/urgence">Autre urgence</a>`);
+  const s = cetteSaison(), h = horsSaison(s);
+  feuille(html`<h2>Qu’est-ce qui se passe?</h2>${appels()}<div class="bulles-urgence">${bullesUrgence(s).map((b) => html`<a href="#/guide/${b.id}"><i>${ico(b.icone)}</i>${b.nom}</a>`)}</div><a class="ligne seule hors-saison" href="#/guide/${h.id}"><span>${h.nom}<small>${h.pourquoi}</small></span>${ico('suite')}</a><a class="bouton large" href="#/urgence">Autre urgence</a>`);
 }
 function vueUrgence(): Brut {
   return html`${entete('Urgence', true)}${appels()}
-    <ul class="grille">${GUIDES_URGENTS.map((i) => html`<li><a href="#/guide/${i}">${guide(i)!.titre}</a></li>`)}</ul>
+    <ul class="grille">${guidesUrgents(cetteSaison()).map((i) => html`<li><a href="#/guide/${i}">${guide(i)!.titre}</a></li>`)}</ul>
     <a class="ligne seule" href="#/fiche"><span>Ma fiche médicale</span>${ico('suite')}</a>`;
 }
 const CHAMPS: [string, string][] = [['nom', 'Nom et date de naissance'], ['sang', 'Groupe sanguin'], ['allergies', 'Allergies'], ['maladies', 'Maladies et opérations'], ['meds', 'Médicaments et doses'], ['contacts', 'Personnes à joindre']];

@@ -1,3 +1,4 @@
+import type { Saison } from '../lib/saison';
 import type { Guide } from './types';
 
 const CR = 'Croix-Rouge canadienne, guide Secourisme et RCR 2025';
@@ -8,6 +9,11 @@ const QC = 'Gouvernement du Québec, Panne de courant';
 const QA = 'Gouvernement du Québec, aliments à conserver ou à jeter';
 const QP = 'Gouvernement du Québec, se préparer à la maison';
 const FE = 'Santé Canada, froid extrême';
+/** Manuels du gouvernement américain (domaine public), tirés des paquets Kiwix. */
+const FM = 'armée américaine, First Aid (FM 4-25.11, 2002)';
+const GR = 'armée américaine, Rigging Techniques (FM 5-125)';
+const SURV = 'armée américaine, Survival (FM 3-05.70)';
+const MC = 'Marines américains, Winter Survival Course (2002)';
 
 export const GUIDES: Guide[] = [
   // ---------------------------------------------------------------- Premiers soins
@@ -53,13 +59,13 @@ export const GUIDES: Guide[] = [
     etapes: [
       'Appuie fort et directement sur la plaie avec une compresse ou un linge propre. Ne relâche pas.',
       'Si le sang traverse, ajoute une couche par-dessus sans enlever la première, et appuie plus fort.',
-      'Sur un bras ou une jambe, si la pression ne suffit pas : pose un garrot 5 à 10 cm au-dessus de la plaie, jamais sur une articulation.',
+      'Sur un bras ou une jambe, si la pression ne suffit pas : pose un garrot 5 à 10 cm au-dessus de la plaie et à au moins 2,5 cm au-dessus d’une articulation, jamais dessus.',
       'Serre jusqu’à ce que le saignement arrête. Ça fait très mal, c’est normal.',
       'Écris l’heure de pose sur le garrot ou sur la peau.',
       'Garde la personne couchée et au chaud. Surveille sa respiration.',
     ],
     eviter: ['Ne desserre pas et n’enlève pas le garrot : c’est au personnel médical de le faire.', 'Ne retire pas un objet planté. Appuie autour et immobilise-le.', 'Pas de corde mince ni de fil : il faut une bande large d’au moins 4 cm.'],
-    savoir: ['Garrot improvisé : bandage triangulaire plié large, un nœud, un bâton solide sur le nœud, un autre nœud, puis tourne le bâton et attache-le.'],
+    savoir: ['Garrot improvisé : bandage triangulaire plié large, un nœud, un bâton solide ou un marqueur sur le nœud, un autre nœud, puis tourne le bâton et attache-le.'],
     sources: [CR],
   },
   {
@@ -137,6 +143,24 @@ export const GUIDES: Guide[] = [
     sources: [],
   },
   {
+    id: 'bandages', cat: 'soins', titre: 'Faire tenir un pansement : tête, main, jambe, pied',
+    mots: 'bandage triangulaire foulard cravate pansement tête main paume jambe genou pied cheville enrouler',
+    quand: 'La plaie est couverte d’une compresse propre et il faut la garder en place.',
+    etapes: [
+      'Vérifie la couleur, la chaleur et la sensation des doigts ou des orteils. Taille un triangle dans un drap ou un t-shirt, ou plie-le en longue bande.',
+      'Tête : le bord sur le front, la pointe derrière. Croise les bouts derrière la tête, ramène-les en avant et noue sur le front. Rentre la pointe.',
+      'Main au complet : main à plat sur le triangle, une compresse entre les doigts. Rabats la pointe, croise les bouts et noue au poignet.',
+      'Paume : milieu de la bande sur la compresse. Croise sur le dessus de la main, repasse dans la paume, noue au poignet.',
+      'Jambe ou bras : milieu de la bande sur la compresse, un bout monte en spirale, l’autre descend. Noue à côté de la plaie.',
+      'Genou ou coude, s’il plie sans douleur : milieu de la bande dessus, croise derrière, un tour au-dessus, un tour en dessous, noue sur le côté.',
+      'Pied : pied sur le triangle, compresse entre les orteils. Rabats la pointe, croise les bouts et noue à la cheville.',
+      'Revérifie les doigts ou les orteils. Froids, pâles ou engourdis : desserre.',
+    ],
+    eviter: ['Tête : si tu sens un creux ou un point mou, n’appuie pas dessus. Appuie autour et appelle le 911.', 'Ne plie pas un genou qui pourrait être cassé : bande-le dans la position trouvée.', 'Si le sang traverse, n’enlève rien : ajoute une couche par-dessus.'],
+    savoir: ['Utilise le nœud plat : il ne glisse pas sur un bandage et se défait facilement.'],
+    sources: [CR, FM],
+  },
+  {
     id: 'brulure', cat: 'soins', titre: 'Brûlure',
     mots: 'brûlure feu eau bouillante cloques poêle électrique chimique',
     quand: 'Peau rouge, cloquée, blanche ou noircie après un contact chaud, chimique ou électrique.',
@@ -181,6 +205,24 @@ export const GUIDES: Guide[] = [
     ],
     eviter: ['Ne frotte jamais, surtout pas avec de la neige.', 'Pas de chaleur directe (feu, poêle) : la peau engourdie brûle sans que tu le sentes.', 'Ne perce pas les cloques.'],
     sources: [CR, FE],
+  },
+  {
+    id: 'eau-froide', cat: 'soins', titre: 'Tombé dans l’eau froide ou la glace',
+    mots: 'glace cède trou lac rivière noyade eau froide chaloupe motoneige pêche blanche veste flottaison 1-10-1',
+    quand: 'Quelqu’un tombe à l’eau, ou la glace cède.',
+    appel: 'Appelle le 911 avant de tenter un sauvetage. N’entre jamais dans l’eau ni debout sur la glace pour aller chercher quelqu’un.',
+    etapes: [
+      'Première minute : le choc coupe le souffle. Garde la tête hors de l’eau et calme ta respiration. Ne te débats pas.',
+      'Tu as environ 10 minutes de force. Tourne-toi vers l’endroit d’où tu viens : cette glace-là te portait.',
+      'Casse la glace mince avec les poings jusqu’à ce qu’elle tienne. Mets les bras dessus, bats des jambes et glisse-toi à plat.',
+      'Ne te lève pas. Roule ou rampe pour t’éloigner, par où tu es venu.',
+      'Impossible de sortir : garde tes vêtements, accroche-toi au bord et bouge le moins possible. Avec une veste, ramène les genoux contre la poitrine et les bras serrés. Tu peux tenir jusqu’à une heure.',
+      'Pour aider quelqu’un : couche-toi loin du trou et tends un bâton, une branche ou une corde. Dis-lui de battre des jambes.',
+      'Sorti : à l’abri du vent, enlève le mouillé, mets du sec, puis suis le guide Hypothermie.',
+    ],
+    eviter: ['Ne marche pas sur une glace grise : elle contient de l’eau.', 'Pas de marche ni de friction pour réchauffer une personne confuse.'],
+    savoir: ['Glace noire ou claire, minimum : 10 cm pour marcher, 12 à 15 cm pour une motoneige, 30 à 38 cm pour une cabane. Glace blanche : le double. Mesure à plusieurs endroits.', 'Des pics à glace au cou permettent de s’agripper pour sortir.', 'Ces durées sont des repères, pas une garantie.'],
+    sources: ['Société de sauvetage du Québec', SURV],
   },
   {
     id: 'coup-chaleur', cat: 'soins', titre: 'Coup de chaleur',
@@ -434,6 +476,24 @@ export const GUIDES: Guide[] = [
     eviter: ['Pas de feu ni de réchaud dans un abri fermé.', 'Abri de neige : garde un trou d’aération ouvert et une pelle à l’intérieur.'],
     sources: [],
   },
+  {
+    id: 'abri-neige', cat: 'chaleur', titre: 'Abri de neige',
+    mots: 'neige quinzee quinzy igloo grotte trou sapin tempête hiver dormir dehors banc de neige',
+    quand: 'Il fait froid, la nuit arrive et tu n’as ni tente ni bâtiment.',
+    etapes: [
+      'Enlève une couche avant de creuser : la sueur est aussi dangereuse que le froid. Garde du linge sec pour dormir.',
+      'Le plus vite, contre le vent : un mur de neige tassée en fer à cheval, d’au moins 1 m, avec une bâche en toit.',
+      'En forêt : creuse autour d’un gros sapin jusqu’au sol, tasse les côtés, couvre le trou de branches coupées ailleurs.',
+      'Ou sous un tronc tombé et solide : vide le dessous et ferme les côtés avec des branches et de la neige.',
+      'Banc de neige tassée d’au moins 2 m : creuse une entrée basse, puis monte. Plafond en dôme et lisse, pour que l’eau coule sur les côtés.',
+      'Fais le lit plus haut que l’entrée : l’air froid descend. Mets 30 cm de sapinage sous toi.',
+      'Perce un trou d’air dans le toit, laisse un bâton dedans et bouge-le souvent. Laisse aussi un passage d’air dans le bloc de l’entrée.',
+      'Garde la pelle à l’intérieur et plante quelque chose de voyant dehors.',
+    ],
+    eviter: ['Pas de réchaud, de feu ni de chauffage à l’intérieur : le monoxyde de carbone tue sans odeur. Une chandelle consomme aussi l’air : jamais pendant que tout le monde dort.', 'Neige qui laisse passer une lumière bleue au plafond : il est trop mince, arrête de creuser.', 'Pas d’abri au pied d’une pente chargée de neige.'],
+    savoir: ['Si tu as une auto, reste dedans : elle est plus facile à trouver et plus vite prête qu’un abri.'],
+    sources: [MC, SURV],
+  },
   // ---------------------------------------------------------------- Énergie
   {
     id: 'generatrice', cat: 'energie', titre: 'Génératrice sans danger',
@@ -540,6 +600,35 @@ export const GUIDES: Guide[] = [
     savoir: ['Enroule quelques mètres de ruban en toile autour d’une bouteille ou d’un briquet : tu en auras toujours.'],
     sources: [],
   },
+  {
+    id: 'noeuds', cat: 'reparation', titre: 'Les nœuds utiles',
+    mots: 'noeud corde attacher chaise plat écoute cabestan demi-clé tendeur brelage bâche tarp perche remorquer',
+    etapes: [
+      'Nœud plat, pour un bandage ou un paquet : droite sur gauche, puis gauche sur droite. Les deux bouts sortent du même côté.',
+      'Nœud d’écoute, pour joindre deux cordes de grosseur différente : la mince passe dans la boucle de la grosse, en fait le tour et se coince sous elle-même.',
+      'Nœud de chaise, pour une boucle qui ne serre pas : petite boucle, le bout monte dedans, passe derrière la corde et redescend dans la boucle.',
+      'Tour mort et deux demi-clés, pour attacher à un arbre ou un anneau : un tour complet, puis deux demi-clés. Se défait même sous tension.',
+      'Nœud de cabestan, pour commencer sur un poteau ou une perche : deux boucles croisées. Il glisse si la tension change, ajoute deux demi-clés.',
+      'Nœud coulant de tension, pour raidir une bâche : deux tours du côté de la tension, puis une demi-clé de l’autre côté. Fais-le autour de la corde elle-même : il glisse à la main et tient quand ça tire.',
+      'Brelage, pour lier deux perches en croix : cabestan, 4 tours autour des deux, 2 ou 3 tours entre les perches pour serrer, cabestan.',
+    ],
+    eviter: ['Ne joins pas deux cordes avec un nœud plat pour porter du poids : il peut s’ouvrir d’un coup.', 'Aucun de ces nœuds n’est décrit ici pour l’escalade ou pour suspendre une personne.'],
+    savoir: ['Un nœud affaiblit la corde. Laisse au moins une largeur de main de bout libre.', 'Pratique les trois premiers à la maison, les yeux fermés, avec des gants.'],
+    sources: [GR],
+  },
+  {
+    id: 'fabriquer', cat: 'reparation', titre: 'Fabriquer des objets de survie',
+    mots: 'fabriquer raquettes corde fibres lunettes neige sac baluchon bricoler bois outil objet survie',
+    etapes: [
+      'Raquettes : 5 perches de la grosseur du pouce, longues comme toi. Attache les pointes ensemble, puis 5 traverses de 25 cm : une à l’arrière, 2 sous le talon, 2 sous les orteils.',
+      'Fixe la botte par l’avant seulement : le talon doit lever à chaque pas.',
+      'Lunettes contre la neige : une bande d’écorce, de carton ou de tissu avec deux fentes minces. L’éblouissement peut rendre aveugle en quelques heures.',
+      'Corde : fibres d’écorce intérieure ou lanières de tissu. Tords deux brins dans le même sens, puis enroule-les l’un sur l’autre dans l’autre sens.',
+      'Sac : étends une couverture ou une bâche, roule tes choses dedans, attache aux deux bouts et au milieu, puis porte-le en travers du dos.',
+    ],
+    savoir: ['Avant de t’y fier, tire fort sur ta corde et fais un nœud dedans : si elle casse, change de fibre.', 'Écorce : prends-la sur un arbre mort ou tombé quand tu peux.'],
+    sources: [SURV, MC],
+  },
   // ---------------------------------------------------------------- Hygiène
   {
     id: 'toilette', cat: 'hygiene', titre: 'Toilette sans eau courante',
@@ -592,6 +681,7 @@ export const GUIDES: Guide[] = [
       'Au sol, dans un espace dégagé : SOS ou un grand X, au moins 3 mètres de haut, qui contraste avec le sol.',
       'Vers un hélicoptère : bras en Y pour oui, un bras levé et l’autre baissé pour non.',
     ],
+    savoir: ['Autres signes au sol reconnus par les avions : V pour « besoin d’aide », X pour « besoin de soins », flèche pour « je vais par là », Y pour oui, N pour non.'],
     sources: [],
   },
   {
@@ -623,15 +713,29 @@ export const GUIDES: Guide[] = [
   },
 ];
 
-/** Les bulles du bouton Urgence : ce qui tue en minutes d'abord, la déshydratation en dernier. */
-export const BULLES: { id: string; nom: string; icone: string }[] = [
+type Bulle = { id: string; nom: string; icone: string };
+const FROID: Bulle = { id: 'hypothermie', nom: 'Gelé, confus', icone: 'froid' };
+const CHAUD: Bulle = { id: 'coup-chaleur', nom: 'Coup de chaleur', icone: 'soleil' };
+const CO: Bulle = { id: 'monoxyde', nom: 'Monoxyde (CO)', icone: 'gaz' };
+const SOIF: Bulle = { id: 'deshydratation', nom: 'Déshydraté', icone: 'verre' };
+/** Les six bulles du bouton Urgence : ce qui tue en minutes d'abord, puis ce que la saison rend probable. */
+export const bulles = (s: Saison): Bulle[] => [
   { id: 'hemorragie', nom: 'Saigne beaucoup', icone: 'goutte' },
   { id: 'rcr', nom: 'Ne respire plus', icone: 'coeur' },
   { id: 'etouffement', nom: 'S’étouffe', icone: 'gorge' },
-  { id: 'monoxyde', nom: 'Monoxyde (CO)', icone: 'gaz' },
-  { id: 'hypothermie', nom: 'Gelé, confus', icone: 'froid' },
-  { id: 'deshydratation', nom: 'Déshydraté', icone: 'verre' },
+  ...(s === 'chaud' ? [CHAUD, SOIF, CO] : [CO, FROID, SOIF]),
 ];
-export const GUIDES_URGENTS = ['rcr', 'hemorragie', 'etouffement', 'inconscient', 'crise-cardiaque', 'avc', 'allergie', 'brulure', 'hypothermie', 'monoxyde', 'surdose', 'empoisonnement', 'deshydratation', 'coup-chaleur'];
+/** La bulle que la saison a retirée reste à un toucher, sous les six autres. */
+export const horsSaison = (s: Saison): Bulle & { pourquoi: string } => s === 'chaud'
+  ? { ...FROID, pourquoi: 'L’eau froide et la pluie refroidissent aussi en été.' }
+  : { ...CHAUD, pourquoi: 'Possible aussi en plein effort.' };
+
+const URGENTS = ['rcr', 'hemorragie', 'etouffement', 'inconscient', 'crise-cardiaque', 'avc', 'allergie', 'brulure', 'fracture', 'monoxyde', 'surdose', 'empoisonnement'];
+const DE_FROID = ['hypothermie', 'eau-froide', 'engelure'], DE_CHAUD = ['coup-chaleur', 'deshydratation'];
+/** Toutes les urgences, quelle que soit la saison : seul l'ordre change. */
+export const guidesUrgents = (s: Saison) => {
+  const [avant, apres] = s === 'chaud' ? [DE_CHAUD, DE_FROID] : [DE_FROID, DE_CHAUD];
+  return [...URGENTS.slice(0, 4), ...avant, ...URGENTS.slice(4), ...apres];
+};
 
 export const guide = (id: string) => GUIDES.find((g) => g.id === id);

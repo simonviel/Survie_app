@@ -5,7 +5,7 @@ import { pref, setPref } from './prefs';
 const API = 'https://api.weather.gc.ca/collections';
 export interface Prevision { periode: string; texte: string }
 export interface Alerte { titre: string; texte: string; expire: number }
-export interface Meteo { nom: string; emis: number; recu: number; actuel: string; previsions: Prevision[]; alertes: Alerte[]; lever: number; coucher: number; lieu: Pos }
+export interface Meteo { nom: string; emis: number; recu: number; actuel: string; temp?: number; previsions: Prevision[]; alertes: Alerte[]; lever: number; coucher: number; lieu: Pos }
 export type Lieu = 'ici' | 'destination';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -17,6 +17,7 @@ export function resumer(f: any, alertes: any[], lieu: Pos, recu: number): Meteo 
   const heure = (x: any) => Date.parse(fr(x) ?? '') || 0;
   return {
     nom: fr(p.name), lieu, recu, emis: heure(p.forecastGroup?.timestamp) || Date.parse(p.lastUpdated),
+    temp: typeof t === 'number' ? t : undefined,
     actuel: [fr(a.condition), t === undefined ? '' : `${String(Math.round(t)).replace('-', '−')} °C`, r === undefined ? '' : `ressenti ${String(r).replace('-', '−')}`, v === undefined ? '' : `vent ${fr(a.wind.direction?.value) ?? ''} ${v} km/h`].filter(Boolean).join(', '),
     previsions: (p.forecastGroup?.forecasts ?? []).map((x: any) => ({ periode: fr(x.period?.textForecastName) ?? '', texte: fr(x.textSummary) ?? '' })),
     alertes: alertes.map((x) => x.properties).filter((x) => x.status_en !== 'ended').map((x) => ({ titre: x.alert_name_fr, texte: x.alert_text_fr, expire: Date.parse(x.expiration_datetime) || 0 })),
