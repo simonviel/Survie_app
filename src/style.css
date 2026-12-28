@@ -269,3 +269,8 @@ form .case, .case { display: flex; align-items: center; gap: .75rem; min-height:
 /* Fiche d'un sac */
 .fiche-sac { display: grid; gap: .35rem; } .fiche-sac .bouton { margin-top: .4rem; }
 .fiche-sac .ou { font: 600 1.5rem/1.15 var(--condense); }
+
+/* Ajout d'un aliment */
+.trois { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; align-items: end; }
+#aliment fieldset { border: 0; padding: 0; margin: .25rem 0; } #aliment legend { font: 600 1.15rem/1.2 var(--condense); padding: 0; }
+.total { min-height: 3.4rem; line-height: 1.35; } .total b { display: block; font: 600 1.6rem/1.15 var(--condense); }

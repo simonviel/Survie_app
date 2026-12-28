@@ -20,7 +20,7 @@ test('eau pour 2 personnes et 3 jours', () => {
 });
 test('le périmé ne compte plus, le jour même compte encore', () => {
   const b = bilan([art('nourriture', 6, '2026-12-27'), art('nourriture', 12, '2026-12-28'), art('nourriture', 1, '2027-06-01')], r, auj);
-  expect(de(b, 'nourriture').a).toBe(13);
+  expect(de(b, 'nourriture').a).toBeCloseTo(13 * 2200 / 3);
   expect(b.bientot.map((a) => a.expire)).toEqual(['2026-12-27', '2026-12-28']);
 });
 test('un essentiel écarté n’est plus signalé', () => {
@@ -39,7 +39,7 @@ const foyer = (): Foyer => { const s = resumer(fam, auj.getTime()); return { per
 test('famille : eau pareille à tout âge, nourriture selon l’âge, bébé au lait', () => {
   const b = bilan([], foyer(), auj);
   expect(de(b, 'eau').besoin).toBe((4 * 4 + 1) * 3);
-  expect(de(b, 'nourriture').besoin).toBe(Math.ceil((1 + 1 + 0.65) * 3 * 3));
+  expect(de(b, 'nourriture').besoin).toBe((1 + 1 + 0.65) * 2200 * 3);
   expect(de(b, 'lait').besoin).toBe(3);
   expect(bilan([], r, auj).lignes.some((l) => l.e.id === 'lait')).toBe(false);
 });
@@ -51,6 +51,6 @@ test('besoins particuliers additionnés, sans nom ni note', () => {
 });
 test('un repas végétarien compte aussi dans la nourriture', () => {
   const b = bilan([art('repas-vegetarien', 6)], foyer(), auj);
-  expect(de(b, 'repas-vegetarien')).toMatchObject({ besoin: 6, etat: 'ok' });
-  expect(de(b, 'nourriture').a).toBe(6);
+  expect(de(b, 'repas-vegetarien')).toMatchObject({ besoin: 0.65 * 2200 * 3, etat: 'ok' });
+  expect(de(b, 'nourriture').a).toBeCloseTo(4400);
 });

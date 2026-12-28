@@ -39,7 +39,7 @@ try {
   await p.$eval('#besoins [value=diabete-insuline]', (e) => { e.checked = true; }); await p.$eval('#besoins [value=vegetarien]', (e) => { e.checked = true; }); await photo('f2-besoins');
   await remplir('besoins', { medicaments: 'Fauxmédic', notes: 'NOTE-PRIVÉE' });
   await page('#/inventaire'); const inv = await texte(); await photo('f3-inventaire');
-  verifier('inventaire selon la famille', /Insuline[^\n]*\s*Il t’en faut 14 jours/.test(inv) && /Repas végétariens\s*Il t’en faut 6 repas/.test(inv) && /Eau potable\s*Il t’en faut 36 L/.test(inv) && /Lait maternisé/.test(inv) && /Fauxmédic/.test(inv) && /1 adulte, 1 enfant, 1 bébé/.test(inv));
+  verifier('inventaire selon la famille', /Insuline[^\n]*\s*Il t’en faut 14 jours/.test(inv) && /Repas végétariens\s*Il t’en faut 4\s290 kcal/.test(inv) && /Eau potable\s*Il t’en faut 36 L/.test(inv) && /Lait maternisé/.test(inv) && /Fauxmédic/.test(inv) && /1 adulte, 1 enfant, 1 bébé/.test(inv));
   verifier('aucune note ni nom lié aux besoins en clair', await p.evaluate(() => !JSON.stringify(localStorage).includes('NOTE-PRIV') && !/Tom|Zoé|Léa/.test(localStorage['survie.familleSpecial'])));
   // Sac de Tom : ses besoins paraissent coffre ouvert, jamais coffre fermé.
   await page('#/sacs'); await p.click('[data-a="contenant"]'); await p.evaluate(() => { const s = document.querySelector('#contenant [name=a]'); s.value = [...s.options].find((o) => o.textContent === 'Tom').value; }); await remplir('contenant', { nom: 'Sac bleu', ou: 'Entrée' });

@@ -31,4 +31,6 @@ Le même code, sans Bluetooth ni livres Kiwix, gardé sur l'appareil par `src/sw
 
 ## Licence
 
+Calories des aliments : Fichier canadien sur les éléments nutritifs, 2015, Santé Canada. Reproduction non officielle.
+
 GPL-3.0, à cause de [libkiwix](https://github.com/kiwix/java-libkiwix). `android/bitchat-mesh` et `android/bitchat-domain` viennent de [bitchat-android](https://github.com/permissionlesstech/bitchat-android) sous licence MIT (voir `android/BITCHAT.md`). Cartes : OpenFreeMap, © OpenMapTiles, © OpenStreetMap.

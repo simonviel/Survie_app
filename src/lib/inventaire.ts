@@ -6,7 +6,10 @@ import { pref, setPref } from './prefs';
 export interface Foyer { personnes: number; ages: number[]; jours: number; animaux: boolean; eauEnPlus: number; special: Special[] }
 /** Ce qu'une maison devrait avoir. */
 export interface Essentiel { id: string; nom: string; unite: string; besoin: (f: Foyer) => number; note?: string; si?: (f: Foyer) => boolean; /** Compte aussi dans la nourriture. */ repas?: boolean }
-export interface Article { id: string; type: string; nom: string; qte: number; /** AAAA-MM-JJ */ expire?: string; /** Contenant où c'est rangé. Absent : à la maison. */ dans?: string }
+export interface Article { id: string; type: string; nom: string; qte: number; /** AAAA-MM-JJ */ expire?: string; /** Contenant où c'est rangé. Absent : à la maison. */ dans?: string;
+  /** Nourriture : calories d'un emballage. Absent : noté en repas avant la 0.9. */ kcal?: number;
+  /** Ce qui a été saisi, pour le corriger : calories, pour combien de grammes, grammes par emballage. */ etiquette?: { kcal: number; pour?: number; poids?: number };
+  /** Demande de l'eau et une cuisson. */ cuire?: boolean }
 /** Un sac ou un endroit où des choses sont rangées. */
 export interface Contenant {
   id: string; genre: 'sac' | 'lieu'; nom: string;
@@ -20,13 +23,20 @@ export interface Reglages { personnes: number; jours: number; /** Essentiels que
 
 /** L'eau ne diminue pas avec l'âge : 4 L chacun (Canada.ca), pour boire, cuisiner et se laver. */
 export const eauParJour = (f: Foyer) => f.personnes * EAU_PAR_JOUR + f.eauEnPlus;
-/** En repas d'adulte. */
-export const repasParJour = (f: Foyer) => REPAS_PAR_JOUR * (f.ages.length ? f.ages.reduce((s, a) => s + part(a), 0) : f.personnes);
+/** Un adulte peu actif ou modérément actif. Marcher dans le froid en demande davantage. */
+export const KCAL_ADULTE = 2200;
+export const KCAL_REPAS = KCAL_ADULTE / REPAS_PAR_JOUR;
+export const kcalParJour = (f: Foyer) => KCAL_ADULTE * (f.ages.length ? f.ages.reduce((s, a) => s + part(a), 0) : f.personnes);
+export const estNourriture = (type: string) => type === 'nourriture' || type.startsWith('repas-');
+/** Ce qu'un article apporte, dans l'unité de son besoin : des calories pour la nourriture. */
+export const apport = (a: Article) => (estNourriture(a.type) ? a.qte * (a.kcal ?? KCAL_REPAS) : a.qte);
+/** Calories d'un emballage. L'étiquette les donne par portion : sans portion ni poids, le chiffre vaut pour l'emballage. */
+export const kcalEmballage = (e: { kcal: number; pour?: number; poids?: number }) => Math.round(e.pour && e.poids ? (e.kcal / e.pour) * e.poids : e.kcal);
 
 const un = () => 1, arrondi = (n: number) => Math.ceil(Math.round(n * 100) / 100);
 const ESSENTIELS: Essentiel[] = [
   { id: 'eau', nom: 'Eau potable', unite: 'L', besoin: (f) => arrondi(eauParJour(f) * f.jours) },
-  { id: 'nourriture', nom: 'Nourriture qui se garde', unite: 'repas', besoin: (f) => arrondi(repasParJour(f) * f.jours) },
+  { id: 'nourriture', nom: 'Nourriture qui se garde', unite: 'kcal', besoin: (f) => arrondi(kcalParJour(f) * f.jours) },
   { id: 'lait', nom: 'Lait maternisé prêt à servir', unite: 'jours', si: (f) => f.ages.some((a) => a < 1), besoin: (f) => f.jours * f.ages.filter((a) => a < 1).length },
   { id: 'couches', nom: 'Couches et lingettes', unite: 'jours', si: (f) => f.ages.some((a) => a < 3), besoin: (f) => f.jours * f.ages.filter((a) => a < 3).length },
   { id: 'animaux', nom: 'Nourriture pour les animaux', unite: 'jours', si: (f) => f.animaux, besoin: (f) => f.jours },
@@ -46,7 +56,7 @@ const ESSENTIELS: Essentiel[] = [
 ];
 /** La liste qui vaut pour cette maison, besoins particuliers compris. */
 export const essentielsDe = (f: Foyer): Essentiel[] => [
-  ...f.special.map((s): Essentiel => ({ id: s.id, nom: s.nom, unite: s.unite, note: s.note, repas: !!s.repas, besoin: (x) => (s.repas ? arrondi(s.repas * x.jours) : s.unite === 'jours' ? Math.max(s.fixe!, x.jours) : s.fixe!) })),
+  ...f.special.map((s): Essentiel => ({ id: s.id, nom: s.nom, unite: s.repas ? 'kcal' : s.unite, note: s.note, repas: !!s.repas, besoin: (x) => (s.repas ? arrondi(s.repas * KCAL_REPAS * x.jours) : s.unite === 'jours' ? Math.max(s.fixe!, x.jours) : s.fixe!) })),
   ...ESSENTIELS.filter((e) => !e.si || e.si(f)),
 ];
 
@@ -56,7 +66,7 @@ export const JOURS_SAC = 3;
 export const EAU_A_BOIRE = 2;
 const DU_SAC: Essentiel[] = [
   { id: 'eau', nom: 'Eau potable', unite: 'L', besoin: (f) => (f.personnes * EAU_A_BOIRE + f.eauEnPlus) * JOURS_SAC, note: 'Pour boire seulement. Moins si tu connais l’eau sur ta route et que tu as un filtre' },
-  { id: 'nourriture', nom: 'Nourriture qui se garde', unite: 'repas', besoin: (f) => arrondi(repasParJour(f) * JOURS_SAC), note: 'Sans cuisson' },
+  { id: 'nourriture', nom: 'Nourriture qui se garde', unite: 'kcal', besoin: (f) => arrondi(kcalParJour(f) * JOURS_SAC), note: 'Sans cuisson' },
   ...ESSENTIELS.filter((e) => ['lait', 'couches'].includes(e.id)).map((e) => ({ ...e, besoin: (f: Foyer) => e.besoin({ ...f, jours: JOURS_SAC }) })),
   ...ESSENTIELS.filter((e) => ['traitement', 'soins', 'lampe', 'piles', 'batterie', 'feu', 'couverture'].includes(e.id)),
   ...ESSENTIELS.filter((e) => e.id === 'medicaments'),
@@ -68,7 +78,7 @@ const DU_SAC: Essentiel[] = [
 ];
 /** Ce qu'il faut dans un sac. `special` : besoins de santé de la personne, connus seulement quand le coffre est ouvert. */
 export const essentielsSac = (f: Foyer, special: Special[] = []): Essentiel[] => [
-  ...special.map((s): Essentiel => ({ id: s.id, nom: s.nom, unite: s.unite, repas: !!s.repas, besoin: () => (s.repas ? arrondi(s.repas * JOURS_SAC) : s.fixe!), note: s.note })),
+  ...special.map((s): Essentiel => ({ id: s.id, nom: s.nom, unite: s.repas ? 'kcal' : s.unite, repas: !!s.repas, besoin: () => (s.repas ? arrondi(s.repas * KCAL_REPAS * JOURS_SAC) : s.fixe!), note: s.note })),
   ...DU_SAC.filter((e) => !e.si || e.si(f)),
 ];
 
@@ -86,15 +96,15 @@ export interface Bilan { lignes: Ligne[]; manquants: Ligne[]; eau: number; nourr
 /** Ce qui est périmé ne compte pas dans les réserves. */
 export function bilan(articles: Article[], f: Foyer, ignores: string[] = [], maintenant = new Date(), liste = essentielsDe(f)): Bilan {
   const compte = (a: Article, type: string) => a.type === type || (type === 'nourriture' && a.type.startsWith('repas-'));
-  const total = (type: string) => articles.filter((a) => compte(a, type) && !perime(a, maintenant)).reduce((s, a) => s + a.qte, 0);
+  const total = (type: string) => articles.filter((a) => compte(a, type) && !perime(a, maintenant)).reduce((s, a) => s + apport(a), 0);
   const lignes = liste.filter((e) => !ignores.includes(e.id)).map((e): Ligne => {
     const a = total(e.id), besoin = e.besoin(f);
-    return { e, a, besoin, etat: a >= besoin ? 'ok' : a > 0 ? 'partiel' : 'manque' };
+    return { e, a, besoin, etat: a >= besoin - 1e-6 ? 'ok' : a > 0 ? 'partiel' : 'manque' };
   });
   return {
     lignes, manquants: lignes.filter((l) => l.etat !== 'ok'),
     eau: Math.floor(total('eau') / eauParJour(f)),
-    nourriture: repasParJour(f) ? Math.floor(total('nourriture') / repasParJour(f) + 1e-9) : 0,
+    nourriture: kcalParJour(f) ? Math.floor(total('nourriture') / kcalParJour(f) + 1e-6) : 0,
     bientot: articles.filter((a) => a.qte > 0 && a.expire && joursAvant(a.expire, maintenant) <= 60).sort((a, b) => a.expire!.localeCompare(b.expire!)),
   };
 }
@@ -102,7 +112,7 @@ export function bilan(articles: Article[], f: Foyer, ignores: string[] = [], mai
 /** Jours tenus dehors avec les sacs seuls. L'eau compte pour boire seulement. */
 export function tenirAvecSacs(articles: Article[], f: Foyer, maintenant = new Date()) {
   const b = bilan(articles, f, [], maintenant), eau = b.lignes.find((l) => l.e.id === 'eau')!.a;
-  return { eau: Math.floor(eau / (f.personnes * EAU_A_BOIRE + f.eauEnPlus) + 1e-9), nourriture: b.nourriture };
+  return { eau: Math.floor(eau / (f.personnes * EAU_A_BOIRE + f.eauEnPlus) + 1e-9), nourriture: b.nourriture, sansCuisson: bilan(articles.filter((a) => !a.cuire), f, [], maintenant).nourriture };
 }
 
 /** Vérifier un sac tous les 6 mois : piles, dates, vêtements de saison. */
@@ -112,7 +122,7 @@ export function prochaineVerif(c: Contenant): number { const d = new Date(c.veri
 export function deplacer(l: Article[], id: string, vers: string, qte: number, neuf = () => crypto.randomUUID() as string): Article[] {
   const a = l.find((x) => x.id === id);
   if (!a || endroit(a) === vers || qte <= 0) return l;
-  const n = Math.min(qte, a.qte), jumeau = l.find((x) => endroit(x) === vers && x.type === a.type && x.nom === a.nom && x.expire === a.expire);
+  const n = Math.min(qte, a.qte), jumeau = l.find((x) => endroit(x) === vers && x.type === a.type && x.nom === a.nom && x.expire === a.expire && x.kcal === a.kcal);
   const arrondir = (x: number) => Math.round(x * 100) / 100, reste = arrondir(a.qte - n);
   const r = reste > 0 ? l.map((x) => (x === a ? { ...a, qte: reste } : x)) : l.filter((x) => x !== a);
   return jumeau ? r.map((x) => (x === jumeau ? { ...x, qte: arrondir(x.qte + n) } : x)) : [...r, { ...a, id: reste > 0 ? neuf() : a.id, qte: n, dans: vers }];
