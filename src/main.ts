@@ -81,26 +81,26 @@ const RACCOURCIS: Record<Mode, [string, string, string][]> = {
   panne: [['goutte', 'Eau', '#/guides/eau'], ['manger', 'Manger', '#/guides/nourriture'], ['flamme', 'Chaleur', '#/guides/chaleur'], ['eclair', 'Énergie', '#/guides/energie']],
   bugout: [['goutte', 'Eau', '#/guides/eau'], ['flamme', 'Feu', '#/guide/feu'], ['abri', 'Abri', '#/guide/abri'], ['boussole', 'Perdu', '#/guide/perdu']],
 };
-/** Rien que du rapide à lire ou à toucher : les listes ont leur page. */
+/** En panne, on a le temps : les listes suivent l'essentiel. En bugout, non : elles ont leur page, sans rappel ici. */
 function vueAccueil(): Brut {
-  const manque = aPreparer().filter((x) => !x[0]).length;
-  return html`<div id="maj">${blocMaj()}</div>${blocInstaller()}${teteIci()}${mode === 'panne' ? tetePanne() : ''}
+  const panne = mode === 'panne';
+  return html`<div id="maj">${blocMaj()}</div>${blocInstaller()}${teteIci()}${panne ? tetePanne() : ''}
     <nav class="ronds" aria-label="Guides rapides">${RACCOURCIS[mode].map(([i, t, h]) => html`<a href="${h}"><i>${ico(i)}</i>${t}</a>`)}</nav>
-    <div class="tuiles">${tuileMeteo()}${tuileInventaire()}
-      <a href="#/listes"><b>Listes${manque ? html`<i class="pastille" aria-label="${manque} à préparer">${manque}</i>` : ''}</b><small>${mode === 'panne' ? 'Quoi faire, dans l’ordre' : 'Sac, départ, route'}</small></a>
-      ${tuile('#/famille', 'Ma famille', famille.personnes.length ? resumeFamille() : 'Âges et besoins')}${tuile('#/coffre', 'Coffre', 'Papiers et numéros')}${tuile('#/fiche', 'Fiche médicale', pref('fiche', '') ? 'Remplie' : 'À remplir')}</div>
+    <div class="tuiles">${tuileMeteo()}${panne ? html`${tuileInventaire()}${tuile('#/famille', 'Ma famille', famille.personnes.length ? resumeFamille() : 'Âges et besoins')}` : tuile('#/listes', 'Sac et départ', 'Quoi emporter')}
+      ${tuile('#/coffre', 'Coffre', 'Papiers et numéros')}${tuile('#/fiche', 'Fiche médicale', pref('fiche', '') ? 'Remplie' : 'À remplir')}</div>
+    ${panne ? blocListes() : ''}
     <button class="discret" data-a="chercher-maj">Chercher une mise à jour</button>`;
 }
-function vueListes(): Brut {
+const vueListes = () => html`${entete(mode === 'panne' ? 'Listes de panne' : 'Sac et départ', true)}${blocListes()}`;
+function blocListes(): Brut {
   const faites = (p: (typeof PHASES)[Mode][number]) => p.taches.filter((t) => coches.has(t.id)).length;
   const encours = PHASES[mode].find((p) => faites(p) < p.taches.length);
-  return html`${entete(mode === 'panne' ? 'Listes de panne' : 'Listes de départ', true)}
-    ${PHASES[mode].map((p) => html`<details class="phase" data-phase="${mode + p.nom}" ${phasesTouchees.get(mode + p.nom) ?? p === encours ? 'open' : ''}><summary>${p.nom}<small>${faites(p)} sur ${p.taches.length}</small></summary><ul class="taches">
+  return html`${PHASES[mode].map((p) => html`<details class="phase" data-phase="${mode + p.nom}" ${phasesTouchees.get(mode + p.nom) ?? p === encours ? 'open' : ''}><summary>${p.nom}<small>${faites(p)} sur ${p.taches.length}</small></summary><ul class="taches">
         ${p.taches.map((t) => html`<li><label><input type="checkbox" data-a="coche" data-v="${t.id}" ${coches.has(t.id) ? 'checked' : ''}><span>${t.t}</span></label>
           ${t.guide ? html`<a class="rond" href="#/guide/${t.guide}" aria-label="Guide : ${guide(t.guide)!.titre}">${ico('guides')}</a>` : t.lien ? html`<a class="rond" href="${t.lien}" aria-label="Ouvrir">${ico(t.lien.includes('carte') ? 'carte' : 'messages')}</a>` : ''}</li>`)}
       </ul></details>`)}
     ${PHASES[mode].some((p) => faites(p)) ? html`<button class="discret" data-a="decocher">Décocher toute la liste ${mode === 'panne' ? 'Panne' : 'Bugout'}</button>` : ''}
-    ${preparation()}`;
+    ${mode === 'panne' ? preparation() : ''}`;
 }
 const tuile = (h: string, titre: string, sous: string, alerte = false) => html`<a href="${h}"><b>${titre}</b><small class="${alerte ? 'alerte' : ''}">${sous}</small></a>`;
 

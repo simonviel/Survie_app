@@ -92,7 +92,7 @@ button:disabled { opacity: .55; }
 .bulles-urgence { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem .5rem; }
 .bulles-urgence a { display: grid; justify-items: center; align-content: start; gap: .45rem; font: 600 1.25rem/1.1 var(--condense); text-align: center; text-decoration: none; }
 .bulles-urgence i { display: grid; place-items: center; width: 5.5rem; height: 5.5rem; border-radius: 50%; background: var(--urgent); color: var(--sur-urgent); } .bulles-urgence .ico { width: 2.9rem; height: 2.9rem; }
-.tuiles .pastille { margin-left: .4rem; font-style: normal; vertical-align: .1em; }
+.tuiles > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 
 .phase h2, .guide h2 { display: flex; justify-content: space-between; align-items: baseline; }
 .phase summary { font: 600 1.4rem/1.1 var(--condense); } .phase summary small { margin-left: auto; font: 400 .95rem Barlow, sans-serif; }

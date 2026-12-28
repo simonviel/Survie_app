@@ -81,8 +81,10 @@ try {
     return vus;
   });
   const guides = Object.keys(prof).filter((h) => h.startsWith('#/guide/'));
-  verifier(`tout à 3 touchers au plus (${guides.length} guides)`, guides.length === 44 && Object.values(prof).every((n) => n <= 3) && prof['#/listes'] === 1);
-  await va('#/'); verifier('aucune liste à cocher sur l’accueil', (await p.$$('#vue input[type=checkbox]')).length === 0);
+  verifier(`tout à 3 touchers au plus (${guides.length} guides)`, guides.length === 44 && Object.values(prof).every((n) => n <= 3));
+  await va('#/'); verifier('panne : listes sur l’accueil', (await p.$$('#vue input[type=checkbox]')).length > 0 && /À préparer/.test(await texte()));
+  await clic('[data-v="bugout"]'); verifier('bugout : aucune liste ni pastille sur l’accueil', (await p.$$('#vue input[type=checkbox], #vue .pastille')).length === 0 && !/À préparer/.test(await texte()));
+  await clic('#vue a[href="#/listes"]'); verifier('bugout : le sac à un toucher', /Dans le sac/.test(await texte())); await va('#/'); await clic('[data-v="panne"]');
   await clic('.urgence'); verifier('six bulles', (await p.$$('.bulles-urgence a')).length === 6); await photo('4b-bulles');
   await clic('.bulles-urgence a:last-child'); verifier('déshydratation en images', (await p.$$('.dessin')).length === 6 && /6 c\. à thé rases/.test(await texte()));
   await clic('.urgence'); await clic('.bulles-urgence a:last-child'); verifier('feuille fermée même si on y est déjà', await p.$eval('#feuille', (e) => e.hidden));

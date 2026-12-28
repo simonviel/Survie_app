@@ -15,15 +15,15 @@ const servir = () => new Promise((ok) => {
     const f = c.slice(12) || 'index.html';
     let d; try { d = readFileSync(join(site, f)); } catch { r.writeHead(404).end(); return; }
     r.writeHead(200, { 'content-type': TYPES[f.split('.').pop()] ?? 'text/plain' }).end(d);
-  }).listen(4181, () => ok(s));
+  }).listen(4183, () => ok(s));
 });
 const arreter = (s) => new Promise((ok) => { s.close(ok); s.closeAllConnections(); });
 let s = await servir();
 const nav = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--proxy-server=direct://'] });
-const U = 'http://localhost:4181/Survie_app/', PHRASE = 'tasse orange nuage vélo', erreurs = [], partages = [];
+const U = 'http://localhost:4183/Survie_app/', PHRASE = 'tasse orange nuage vélo', erreurs = [], partages = [];
 const att = (ms) => new Promise((r) => setTimeout(r, ms));
 const verifier = (nom, ok) => { console.log(ok ? 'ok ' : 'ÉCHEC', nom); if (!ok) process.exitCode = 1; };
-await nav.defaultBrowserContext().overridePermissions('http://localhost:4181', ['geolocation']);
+await nav.defaultBrowserContext().overridePermissions('http://localhost:4183', ['geolocation']);
 const ouvrir = async (icone) => {
   const p = await nav.newPage();
   p.on('pageerror', (e) => erreurs.push(String(e)));
