@@ -4,6 +4,7 @@ App Android personnelle pour les pannes prolongées et les évacuations. Tout ma
 
 - Guides de premiers soins, d'eau, de chaleur, d'énergie et de réparation, dont certains illustrés.
 - Carte et GPS hors ligne, avec les trous entre les zones téléchargées.
+- Coffre chiffré (AES-256-GCM, phrase secrète) pour les papiers importants, avec copie de secours chiffrée.
 - Inventaire : ce qu'il y a, combien de jours ça dure, ce qui manque.
 - Messages par radio MeshCore (Bluetooth) et de proche en proche avec bitchat.
 - Livres Kiwix, fréquences radio et prévisions gardées.

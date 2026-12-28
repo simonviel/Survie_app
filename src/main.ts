@@ -12,6 +12,8 @@ import { CATEGORIES, type Guide } from './content/types';
 import { ConnexionBle } from './lib/ble';
 import { cap, direction, distance, extrairePosition, fmtDistance, fmtPos, textePosition, type Pos } from './lib/geo';
 import { detaillee, trous } from './lib/trous';
+import { coffre } from './lib/coffre';
+import { defautPhrase } from './lib/coffre-chiffre';
 import { ESSENTIELS, essentiel, inventaire, joursAvant, lireQuantite, perime, type Article, type Ligne } from './lib/inventaire';
 import { capActuel, demarrerGps, arreterGps, estRecent, gps, surGps } from './lib/gps';
 import { CATALOGUE, livres, taille, type Trouvaille } from './lib/livres';
@@ -63,7 +65,7 @@ function dessinerCadre() {
     <a class="urgence" href="#/urgence">${ico('urgence', true)}Urgence</a>`.s;
   const n = radio.nonLus();
   const onglets: [string, string, string][] = [['', 'accueil', 'Accueil'], ['guides', 'guides', 'Guides'], ['carte', 'carte', 'Carte'], ['messages', 'messages', 'Messages']];
-  const actif = r === 'guide' || r === 'livres' ? 'guides' : r === 'radio' || r === 'inventaire' ? '' : r;
+  const actif = r === 'guide' || r === 'livres' ? 'guides' : r === 'radio' || r === 'inventaire' || r === 'coffre' ? '' : r;
   $('#nav').innerHTML = onglets.map(([h, i, t]) => html`<a href="#/${h}" ${actif === h ? html`aria-current="page"` : ''}>${ico(i)}<span>${t}</span>${i === 'messages' && n ? html`<b class="pastille">${n}</b>` : ''}</a>`.s).join('');
 }
 
@@ -73,7 +75,7 @@ const lienGuide = (g: Guide) => html`<li><a class="ligne" href="#/guide/${g.id}"
 // ------------------------------------------------------------------ Accueil
 function vueAccueil(): Brut {
   return html`<div id="maj">${blocMaj()}</div>${mode === 'panne' ? tetePanne() : teteBugout()}
-    ${lienMeteo()}${lienInventaire()}
+    ${lienMeteo()}${lienInventaire()}<a class="ligne seule" href="#/coffre"><span><b>Coffre</b><small>Papiers, photos et numéros importants, chiffrés</small></span>${ico('suite')}</a>
     ${PHASES[mode].map((p) => {
       const faites = p.taches.filter((t) => coches.has(t.id)).length;
       return html`<section class="phase"><h2>${p.nom}<small>${faites} sur ${p.taches.length}</small></h2><ul class="taches">
@@ -295,6 +297,60 @@ function vueFiche(): Brut {
     <form id="fiche">${CHAMPS.map(([k, t]) => html`<label>${t}<textarea name="${k}" rows="${k === 'contacts' || k === 'meds' ? 3 : 1}">${v[k] ?? ''}</textarea></label>`)}<button class="principal">Enregistrer</button></form>`;
 }
 
+// ------------------------------------------------------------------ Coffre
+const champPhrase = (nom: string, t: string, neuve = false) => html`<label>${t}<input name="${nom}" type="password" required autocapitalize="none" spellcheck="false" autocomplete="${neuve ? 'new-password' : 'current-password'}"></label>`;
+const restauration = () => html`<details><summary>Restaurer une sauvegarde</summary><form id="coffre-restaurer"><label>Fichier .coffre<input name="f" type="file" required data-choix></label>${champPhrase('phrase', 'Phrase secrète de cette sauvegarde')}<button>Restaurer</button></form></details>`;
+const poids = (n: number) => (n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} Ko` : `${(n / 1048576).toFixed(1).replace('.', ',')} Mo`);
+const sorte = (t: string) => (t === 'text/plain' ? 'Note' : t === 'application/pdf' ? 'PDF' : 'Photo');
+function vueCoffre(id?: string): Brut {
+  if (!coffre.existe) return html`${entete('Coffre', true)}
+    <p class="alerte">Si tu oublies ta phrase secrète, personne ne peut récupérer tes documents. Moi non plus.</p>
+    <p class="note">Tout est chiffré sur ce téléphone et n’est jamais envoyé. Choisis quatre mots sans lien entre eux, faciles à retenir pour toi. Garde-les aussi sur papier, en lieu sûr.</p>
+    <form id="coffre-creer">${champPhrase('phrase', 'Phrase secrète', true)}${champPhrase('encore', 'Encore une fois', true)}<button class="principal">Créer le coffre</button></form>${restauration()}`;
+  if (!coffre.ouvert) return html`${entete('Coffre', true)}<form id="coffre-ouvrir">${champPhrase('phrase', 'Phrase secrète')}<button class="principal">Ouvrir</button></form><p class="note">Le coffre se referme seul après 3 minutes sans toucher l’écran.</p>`;
+  const d = id ? coffre.documents.find((x) => x.id === id) : null;
+  if (d) return html`${entete(d.nom, true)}<div id="piece"><p class="note">Ouverture…</p></div><button class="discret" data-a="effacer-piece" data-v="${d.id}">Effacer ce document</button>`;
+  const l = coffre.documents, sauve = pref('coffreSauve', 0);
+  return html`${entete('Coffre', true)}
+    <div class="deux"><button class="principal" data-a="coffre-photo">Prendre une photo</button><button data-a="coffre-fichier">Choisir un fichier</button></div><button class="large" data-a="coffre-note">Écrire une note</button>
+    ${l.length ? html`<ul class="liste">${l.map((x) => html`<li><a class="ligne" href="#/coffre/${x.id}"><span><b>${x.nom}</b><small>${sorte(x.type)}, ${poids(x.taille)}</small></span>${ico('suite')}</a></li>`)}</ul>` : html`<p class="note">Passeport, permis, carte d’assurance maladie, assurances, ordonnances, bail, numéros importants.</p>`}
+    <p class="note">Si tu choisis une photo de ta galerie, l’original y reste en clair. Efface-le de la galerie et de sa corbeille.</p>
+    <h2>Sauvegarde</h2><p class="${sauve ? 'note' : 'alerte'}">${sauve ? `Dernière copie : ${new Date(sauve).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' })}.` : 'Aucune copie. Si tu perds ce téléphone, tu perds tout.'}</p>
+    <button class="large" data-a="coffre-sauver" ${l.length ? '' : 'disabled'}>Enregistrer une copie chiffrée</button>
+    ${restauration()}
+    <details><summary>Changer la phrase secrète</summary><form id="coffre-changer">${champPhrase('ancienne', 'Phrase actuelle')}${champPhrase('phrase', 'Nouvelle phrase', true)}${champPhrase('encore', 'Encore une fois', true)}<button>Changer</button></form><p class="note">Tes anciennes copies garderont l’ancienne phrase.</p></details>
+    <button class="large" data-a="coffre-fermer">Verrouiller maintenant</button>`;
+}
+let urlPiece = '';
+function libererPiece() { if (urlPiece) URL.revokeObjectURL(urlPiece); urlPiece = ''; }
+async function montrerPiece(id: string) {
+  const d = coffre.documents.find((x) => x.id === id), c = $('#piece'); if (!d || !c) return;
+  try {
+    const o = await coffre.contenu(id);
+    if (!c.isConnected) return;
+    if (d.type === 'text/plain') c.innerHTML = html`<p class="texte-piece">${new TextDecoder().decode(o)}</p>`.s;
+    else if (d.type === 'application/pdf') { c.innerHTML = ''; await (await import('./ui/pdf')).dessinerPdf(o, c); }
+    else { libererPiece(); urlPiece = URL.createObjectURL(new Blob([o], { type: 'image/jpeg' })); c.innerHTML = html`<img src="${urlPiece}" alt="${d.nom}">`.s; }
+  } catch (e) { if (c.isConnected) c.innerHTML = html`<p class="alerte">Ce document ne s’ouvre pas. ${(e as Error).message}</p>`.s; }
+}
+let aGarder: File | null = null;
+/** Le sélecteur reste hors de la page : elle peut se redessiner pendant que l'appareil photo est ouvert. */
+function choisirPiece(photo: boolean) {
+  const i = document.createElement('input');
+  i.type = 'file'; i.accept = photo ? 'image/*' : 'image/*,application/pdf'; if (photo) i.setAttribute('capture', 'environment');
+  i.addEventListener('change', () => { if (!i.files?.[0]) return; aGarder = i.files[0]; feuille(html`<h2>Donner un nom</h2><form id="piece-nom"><label>Nom<input name="nom" required maxlength="60" placeholder="Passeport"></label><button class="principal">Mettre au coffre</button></form>`); });
+  i.addEventListener('cancel', () => void coffre.nettoyer());
+  coffre.vaChoisir(); i.click();
+}
+coffre.surFermeture = () => { aGarder = null; if (route()[0] === 'coffre') dessiner(); };
+/** Montre une erreur au lieu de la laisser se perdre, et empêche un double envoi. */
+async function essayer(f: HTMLFormElement | HTMLElement, action: () => Promise<void>) {
+  const b = f instanceof HTMLFormElement ? f.querySelector('button')! : f, t = b.textContent;
+  b.setAttribute('disabled', ''); b.textContent = 'Un instant…';
+  try { await action(); } catch (e) { avis((e as Error).message); } finally { b.removeAttribute('disabled'); b.textContent = t; }
+}
+const nouvellePhrase = (d: Record<string, string>) => { const x = defautPhrase(d.phrase) || (d.phrase === d.encore ? '' : 'Les deux phrases ne sont pas pareilles.'); if (x) throw new Error(x); };
+
 // ------------------------------------------------------------------ Messages
 const ETATS: Record<EtatMsg, string> = { envoi: 'Envoi…', envoye: 'Envoyé', 'recu-par': 'Reçu', 'sans-reponse': 'Aucun accusé de réception', echec: 'Pas envoyé', entrant: '' };
 function vueMessages(onglet: string, fil?: string): Brut {
@@ -445,9 +501,12 @@ function dessiner(garderDefil = false) {
   if (r === 'carte') { void montrerCarte(a, b); return; }
   $('#carte').hidden = true;
   if (!garderDefil) fermer();
-  const vues: Record<string, () => Brut> = { '': vueAccueil, guides: () => vueGuides(a), guide: () => vueGuide(a), urgence: vueUrgence, fiche: vueFiche, livres: vueLivres, radio: vueRadio, inventaire: vueInventaire, messages: () => vueMessages(a ?? 'loin', b) };
+  const vues: Record<string, () => Brut> = { '': vueAccueil, guides: () => vueGuides(a), guide: () => vueGuide(a), urgence: vueUrgence, fiche: vueFiche, livres: vueLivres, radio: vueRadio, inventaire: vueInventaire, coffre: () => vueCoffre(a), messages: () => vueMessages(a ?? 'loin', b) };
   v.innerHTML = (vues[r] ?? vueAccueil)().s;
   v.scrollTop = garderDefil ? y : 0;
+  coffre.secret(r === 'coffre');
+  libererPiece();
+  if (r === 'coffre' && a && coffre.ouvert) void montrerPiece(a);
   if (r === 'messages' && b) { const l = $('#bulles'); l.scrollTop = l.scrollHeight; compterReste(); if (a === 'loin') void radio.marquerLu(b); }
 }
 let dessinPrevu = false;
@@ -533,6 +592,12 @@ const ACTIONS: Record<string, Action> = {
   ecarter: (v) => { inventaire.regler({ ignores: [...inventaire.reglages.ignores, v] }); fermer(); dessiner(true); },
   reprendre: (v) => { inventaire.regler({ ignores: inventaire.reglages.ignores.filter((x) => x !== v) }); dessiner(true); },
   'effacer-article': (v, e) => { if (!confirmer(e)) return; inventaire.effacer(v); fermer(); dessiner(true); },
+  'coffre-photo': () => choisirPiece(true),
+  'coffre-fichier': () => choisirPiece(false),
+  'coffre-note': () => feuille(html`<h2>Nouvelle note</h2><form id="piece-note"><label>Titre<input name="nom" required maxlength="60" placeholder="Numéros d’assurance"></label><label>Texte<textarea name="t" rows="6" required></textarea></label><button class="principal">Mettre au coffre</button></form>`),
+  'coffre-fermer': () => coffre.fermer(),
+  'coffre-sauver': (_, e) => essayer(e, async () => { if (!(await coffre.sauvegarder())) return; setPref('coffreSauve', Date.now()); avis('Copie chiffrée enregistrée. Garde-la ailleurs que sur ce téléphone.'); dessiner(true); }),
+  'effacer-piece': async (v, e) => { if (!confirmer(e)) return; await coffre.effacer(v); aller('#/coffre'); },
   meteo: () => majMeteo(true),
   maj: () => maj.installer(),
   'chercher-maj': async () => { avis('Recherche…'); avis(await maj.demander()); if (maj.version?.offerte) $('#vue').scrollTop = 0; },
@@ -570,6 +635,12 @@ document.addEventListener('submit', async (ev) => {
     inventaire.enregistrer({ type: d.type, nom: d.nom.trim() || essentiel(d.type)?.nom || 'Sans nom', qte, expire: d.expire || undefined }, f.dataset.id);
     fermer(); dessiner(true);
   }
+  else if (f.id === 'coffre-creer') await essayer(f, async () => { nouvellePhrase(d); await coffre.creer(d.phrase); dessiner(); });
+  else if (f.id === 'coffre-ouvrir') await essayer(f, async () => { await coffre.ouvrir(d.phrase); dessiner(); });
+  else if (f.id === 'coffre-changer') await essayer(f, async () => { nouvellePhrase(d); await coffre.changer(d.ancienne, d.phrase); f.reset(); avis('Phrase changée. Fais une nouvelle copie chiffrée.'); });
+  else if (f.id === 'coffre-restaurer') await essayer(f, async () => { const n = await coffre.restaurer(new FormData(f).get('f') as File, d.phrase); dessiner(); avis(`${n} ${n > 1 ? 'documents restaurés' : 'document restauré'}.`); });
+  else if (f.id === 'piece-note') await essayer(f, async () => { await coffre.garder(d.nom.trim(), 'text/plain', new TextEncoder().encode(d.t)); fermer(); dessiner(); });
+  else if (f.id === 'piece-nom') await essayer(f, async () => { if (!aGarder) return; await coffre.ajouterFichier(d.nom.trim(), aGarder); aGarder = null; fermer(); dessiner(); avis('Rangé dans le coffre.'); });
   else if (f.id === 'zone') await lancerZone({ id: crypto.randomUUID(), nom: d.nom.trim(), bbox: ui!.visible() });
   else if (f.id === 'demarrer-proches') { await proches.demarrer(d.nom.trim()); dessiner(true); }
   else if (f.id === 'point') {
@@ -585,6 +656,9 @@ document.addEventListener('submit', async (ev) => {
   }
 });
 window.addEventListener('hashchange', () => { if (metronome && route()[0] !== 'guide') rythme(); dessiner(); });
+for (const n of ['pointerdown', 'keydown', 'scroll']) document.addEventListener(n, () => coffre.activite(), { capture: true, passive: true });
+document.addEventListener('click', (e) => { if ((e.target as Element).closest('[data-choix]')) coffre.vaChoisir(); }, true);
+document.addEventListener('visibilitychange', () => coffre.cache(document.hidden));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { void maj.verifier(); void majMeteo(false); void livres.rafraichir(); void radio.connecter(); if (radio.statut === 'connecte') void radio.recevoir(); if (!route()[0]) dessiner(true); } });
 void App.addListener('backButton', () => { if (!$('#feuille').hidden) fermer(); else if (route()[0]) history.back(); else void App.minimizeApp(); });
 
@@ -598,7 +672,7 @@ livres.abonnes.add(() => { if (route()[0] === 'livres' && !document.querySelecto
 
 dessiner();
 void (async () => {
-  await Promise.all([chargerPoints(), radio.charger(), zones().then((z) => { listeZones = z; })]);
+  await Promise.all([coffre.charger(), chargerPoints(), radio.charger(), zones().then((z) => { listeZones = z; })]);
   if (route()[0] !== 'carte') dessiner(true); else marquer();
   void radio.connecter();
   void maj.verifier();
