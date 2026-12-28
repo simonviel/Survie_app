@@ -26,6 +26,7 @@ import { proches } from './lib/proches';
 import { octets, Radio, type EtatMsg, type Message } from './lib/radio';
 import { chercher } from './lib/recherche';
 import { couvre, detail, planifier, supprimerZone, telecharger, zones, type Avancement, type Bbox, type Zone } from './lib/tuiles';
+import { bluetooth, horsLigne, installee, iphone, surWeb } from './lib/web';
 import { Brut, html, ico } from './ui/html';
 import type * as CarteUI from './ui/carte';
 
@@ -75,7 +76,7 @@ const lienGuide = (g: Guide) => html`<li><a class="ligne" href="#/guide/${g.id}"
 
 // ------------------------------------------------------------------ Accueil
 function vueAccueil(): Brut {
-  return html`<div id="maj">${blocMaj()}</div>${mode === 'panne' ? tetePanne() : teteBugout()}
+  return html`<div id="maj">${blocMaj()}</div>${blocInstaller()}${mode === 'panne' ? tetePanne() : teteBugout()}
     ${lienMeteo()}${lienInventaire()}<a class="ligne seule" href="#/coffre"><span><b>Coffre</b><small>Papiers, photos et numéros importants, chiffrés</small></span>${ico('suite')}</a>
     ${PHASES[mode].map((p) => {
       const faites = p.taches.filter((t) => coches.has(t.id)).length;
@@ -89,10 +90,16 @@ function vueAccueil(): Brut {
     <button class="discret" data-a="chercher-maj">Chercher une mise à jour</button>`;
 }
 
+/** Sur iPhone, Safari et l'icône ont chacun leurs données : ce qui est noté avant l'installation ne suit pas. */
+function blocInstaller(): Brut {
+  if (installee || !iphone) return html``;
+  return html`<section class="maj"><p><b>Mets l’app sur ton écran d’accueil avant de t’en servir</b></p><p>Touche Partager (parfois caché dans le menu « … »), puis « Sur l’écran d’accueil ». Ouvre ensuite Survie par son icône, avec du réseau la première fois.</p><p>Ce que tu notes ici, dans Safari, ne suivra pas dans l’app.</p></section>`;
+}
+
 function blocMaj(): Brut {
   const v = maj.version;
   if (!v?.offerte) return html``;
-  return html`<section class="maj"><p><b>Version ${v.nom} prête</b>${v.mo ? ` (${v.mo} Mo)` : ''}. ${v.notes}</p>${maj.erreur ? html`<p class="alerte">${maj.erreur}</p>` : ''}
+  return html`<section class="maj"><p><b>${v.nom ? `Version ${v.nom} prête` : 'Nouvelle version prête'}</b>${v.mo ? ` (${v.mo} Mo)` : ''}. ${v.notes}</p>${maj.erreur ? html`<p class="alerte">${maj.erreur}</p>` : ''}
     ${maj.pct === null ? html`${maj.prete ? html`<p>Elle s’installera toute seule quand tu quitteras l’app.</p>` : ''}<button data-a="maj">Mettre à jour maintenant</button>` : maj.pct < 100 ? html`<progress value="${maj.pct}" max="100"></progress>` : html`<p>Installation…</p>`}</section>`;
 }
 
@@ -113,8 +120,8 @@ function tetePanne(): Brut {
 /** « 3,2 km au nord », ou « tu y es » quand la distance se perd dans l'erreur du GPS. */
 const ou = (a: Pos & { precision?: number }, b: Pos) => { const d = distance(a, b); return d < Math.max(20, a.precision ?? 0) ? 'tu y es' : `${fmtDistance(d)} au ${direction(cap(a, b))}`; };
 /** Le calcul d'itinéraire se fait dans l'app de navigation installée (CoMaps, Organic Maps…), même sans réseau. */
-const lienItineraire = (p: Pos, nom = '') => { const c = `${p.lat.toFixed(6)},${p.lon.toFixed(6)}`; return `geo:${c}?q=${c}${nom ? `(${encodeURIComponent(nom)})` : ''}`; };
-const boutonItineraire = (p: Pos, nom?: string) => html`<a class="bouton" href="${lienItineraire(p, nom)}">${ico('fleche')}Itinéraire dans CoMaps</a>`;
+const lienItineraire = (p: Pos, nom = '') => { if (iphone) return `https://maps.apple.com/?daddr=${p.lat.toFixed(6)},${p.lon.toFixed(6)}`; const c = `${p.lat.toFixed(6)},${p.lon.toFixed(6)}`; return `geo:${c}?q=${c}${nom ? `(${encodeURIComponent(nom)})` : ''}`; };
+const boutonItineraire = (p: Pos, nom?: string) => html`<a class="bouton" href="${lienItineraire(p, nom)}">${ico('fleche')}Itinéraire dans ${iphone ? 'Plans' : 'CoMaps'}</a>`;
 const dest = () => points.find((p) => p.id === destination) ?? points.find((p) => p.genre === 'ralliement') ?? null;
 function teteBugout(): Brut {
   const d = dest(), f = gps.fix;
@@ -137,11 +144,12 @@ function preparation(): Brut {
   const l: [boolean, string, string][] = [
     [f ? couvre(listeZones, f) : listeZones.some((z) => z.zoom >= 12), f && listeZones.length && !couvre(listeZones, f) ? 'Télécharger la carte d’ici' : 'Télécharger la carte de ta région', '#/carte/zones'],
     [points.some((p) => p.genre === 'ralliement'), 'Placer un point de ralliement', '#/carte/ajouter'],
-    [!!radio.appareil, 'Jumeler ton companion MeshCore', '#/messages'],
+    ...(bluetooth ? [[!!radio.appareil, 'Jumeler ton companion MeshCore', '#/messages'] as [boolean, string, string]] : []),
     [!!pref('fiche', ''), 'Remplir ta fiche médicale', '#/fiche'],
   ];
+  if (surWeb) l.unshift([horsLigne.pret, horsLigne.pret ? 'App gardée sur ce téléphone' : horsLigne.erreur ? 'App pas gardée : rouvre-la avec du réseau' : 'App en train de se garder sur ce téléphone…', '#/']);
   const n = l.filter((x) => x[0]).length;
-  if (n === l.length) return html`<p class="note">Prêt pour le hors-ligne : carte, ralliement, radio et fiche sont en place.</p>`;
+  if (n === l.length) return html`<p class="note">Prêt pour le hors-ligne : ${bluetooth ? 'carte, ralliement, radio et fiche' : 'carte, ralliement et fiche'} sont en place.</p>`;
   return html`<section class="phase"><h2>À préparer quand tu as du réseau<small>${n} sur ${l.length}</small></h2><ul class="liste">${l.map(([ok, t, h]) => html`<li><a class="ligne ${ok ? 'ok' : ''}" href="${h}"><span>${t}</span>${ico(ok ? 'coche' : 'suite')}</a></li>`)}</ul></section>`;
 }
 
@@ -152,7 +160,7 @@ function vueGuides(cat?: string): Brut {
   return html`${entete('Guides')}<input id="q" type="search" placeholder="Garrot, eau, tuyau gelé…" aria-label="Chercher dans les guides" value="${recherche}" autocomplete="off"><div id="resultats">${resultats()}</div>`;
 }
 function resultats(): Brut {
-  if (!recherche.trim()) return html`<ul class="liste cats">${CATEGORIES.map((c) => html`<li><a class="ligne" href="#/guides/${c.id}"><span><b>${c.nom}</b><small>${c.desc}</small></span>${ico('suite')}</a></li>`)}<li><a class="ligne" href="#/livres"><span><b>Livres pour approfondir</b><small>Wikipédia médecine, manuels, réparations</small></span>${ico('suite')}</a></li></ul>`;
+  if (!recherche.trim()) return html`<ul class="liste cats">${CATEGORIES.map((c) => html`<li><a class="ligne" href="#/guides/${c.id}"><span><b>${c.nom}</b><small>${c.desc}</small></span>${ico('suite')}</a></li>`)}${livres.disponible ? html`<li><a class="ligne" href="#/livres"><span><b>Livres pour approfondir</b><small>Wikipédia médecine, manuels, réparations</small></span>${ico('suite')}</a></li>` : ''}</ul>`;
   const r = chercher(GUIDES, recherche);
   const l = dansLivres?.q === recherche ? dansLivres.l : [];
   const autres = l.length ? html`<h2>Dans tes livres</h2><ul class="liste">${l.map((x) => html`<li><button class="ligne" data-a="ouvrir-livre" data-v="${x.livre}" data-c="${x.chemin}"><span>${x.titre}<small>${livres.liste.find((y) => y.id === x.livre)?.titre}</small></span>${ico('suite')}</button></li>`)}</ul>` : '';
@@ -389,6 +397,10 @@ const nouvellePhrase = (d: Record<string, string>) => { const x = defautPhrase(d
 const ETATS: Record<EtatMsg, string> = { envoi: 'Envoi…', envoye: 'Envoyé', 'recu-par': 'Reçu', 'sans-reponse': 'Aucun accusé de réception', echec: 'Pas envoyé', entrant: '' };
 function vueMessages(onglet: string, fil?: string): Brut {
   if (fil) return vueFil(onglet, fil);
+  if (!bluetooth) return html`${entete('Messages')}<p class="note">Cette version ne peut pas utiliser le Bluetooth. Installe ces deux apps gratuites pendant que tu as du réseau : elles écrivent sans réseau.</p>
+    <ul class="liste"><li><a class="ligne" href="https://apps.apple.com/app/id6748219622" target="_blank" rel="noopener"><span><b>bitchat</b><small>Aux cells proches, par Bluetooth</small></span>${ico('suite')}</a></li>
+    <li><a class="ligne" href="https://apps.apple.com/app/id6742354151" target="_blank" rel="noopener"><span><b>MeshCore</b><small>Au loin, avec une petite radio MeshCore à toi</small></span>${ico('suite')}</a></li></ul>
+    <button class="principal large" data-a="envoyer-position">${ico('envoyer')}Partager ma position</button><p class="note">Ouvre le partage du téléphone : texto, courriel ou copie à coller dans bitchat.</p>`;
   const loin = onglet !== 'proches';
   return html`${entete('Messages')}<div class="onglets" role="group" aria-label="Réseau"><a href="#/messages" ${loin ? html`aria-current="true"` : ''}><b>Au loin</b><small>Radio MeshCore</small></a><a href="#/messages/proches" ${!loin ? html`aria-current="true"` : ''}><b>Proches</b><small>Bluetooth, bitchat</small></a></div>
     ${aEnvoyer ? html`<p class="appel">Choisis à qui envoyer ta position.<button data-a="annuler-envoi">Annuler</button></p>` : ''}
@@ -568,6 +580,8 @@ function rafraichir() {
 
 function rythme() {
   if (metronome) { clearInterval(metronome); metronome = null; return; }
+  // Sans ça, le bouton silencieux de l'iPhone coupe le rythme.
+  const session = (navigator as { audioSession?: { type: string } }).audioSession; if (session) session.type = 'playback';
   const ctx = new AudioContext(); let n = 0;
   const coup = () => {
     const o = ctx.createOscillator(), g = ctx.createGain();
@@ -605,7 +619,7 @@ const ACTIONS: Record<string, Action> = {
   'effacer-zone': async (v, e) => { if (!confirmer(e)) return; await supprimerZone(v); listeZones = await zones(); poserZones(); feuilleZones(); },
   'effacer-point': async (v, e) => { if (!confirmer(e)) return; await effacerPoint(v); fermer(); marquer(); majBarre(); },
   destination: (v) => { destination = v; setPref('destination', v); fermer(); majBarre(); avis('Destination enregistrée. Elle s’affiche en mode Bugout.'); },
-  'envoyer-position': async () => { if (!gps.fix) { await demarrerGps(); avis('Attends que ta position s’affiche, puis réessaie.'); return; } aEnvoyer = textePosition(gps.fix, gps.fix.precision); aller('#/messages'); },
+  'envoyer-position': async () => { if (!gps.fix) { await demarrerGps(); avis('Attends que ta position s’affiche, puis réessaie.'); return; } const t = textePosition(gps.fix, gps.fix.precision); if (!bluetooth && navigator.share) { await navigator.share({ text: t }).catch(() => {}); return; } aEnvoyer = t; aller('#/messages'); },
   'annuler-envoi': () => { aEnvoyer = ''; dessiner(true); },
   'inserer-position': async () => { if (!gps.fix) { await demarrerGps(); avis('Attends le signal GPS, puis réessaie.'); return; } const t = $<HTMLTextAreaElement>('#composer textarea'); t.value = (t.value + ' ' + textePosition(gps.fix, gps.fix.precision)).trim(); compterReste(); },
   voir: (v) => aller(`#/carte/voir/${v}`),
@@ -723,6 +737,7 @@ surGps(() => { if (Date.now() - tGps < 500) return; tGps = Date.now(); if (route
 setInterval(() => { if (!route()[0] && mode === 'panne' && debutPanne && !document.hidden) { const s = $('.chrono'); if (s) s.outerHTML = tetePanne().s; } }, 30000);
 radio.surChangement(rafraichir);
 proches.abonnes.add(rafraichir);
+horsLigne.surChangement = () => { if (!route()[0]) dessiner(true); };
 maj.surNouvelle = (v) => avis(`Survie est à jour : version ${v}.`);
 maj.surChangement = () => { const b = $('#maj'); if (b) b.innerHTML = blocMaj().s; };
 livres.abonnes.add(() => { if (route()[0] === 'livres' && !document.querySelector('[data-sur]')) dessiner(true); });
@@ -732,6 +747,7 @@ void (async () => {
   await Promise.all([coffre.charger(), chargerPoints(), radio.charger(), zones().then((z) => { listeZones = z; })]);
   if (route()[0] !== 'carte') dessiner(true); else marquer();
   void radio.connecter();
+  void horsLigne.preparer();
   void maj.verifier();
   void majMeteo(false);
   void livres.rafraichir();

@@ -1,6 +1,22 @@
-import { cpSync } from 'node:fs';
-import { defineConfig } from 'vite';
+import { createHash } from 'node:crypto';
+import { cpSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { defineConfig, type Plugin } from 'vite';
 
 // Décodeurs des images de scans dans les PDF (JBIG2, JPEG 2000).
 cpSync('node_modules/pdfjs-dist/wasm', 'public/pdf-wasm', { recursive: true });
-export default defineConfig({ build: { target: 'chrome111', chunkSizeWarningLimit: 3000 }, worker: { format: 'es' } });
+
+/** Écrit la liste des fichiers à garder hors ligne. Son empreinte change dès qu'un fichier change. */
+const horsLigne = (): Plugin => ({
+  name: 'hors-ligne', apply: 'build',
+  closeBundle() {
+    const l = (readdirSync('dist', { recursive: true, withFileTypes: true })).filter((f) => f.isFile() && f.name !== 'sw.js')
+      .map((f) => `${f.parentPath}/${f.name}`.replaceAll('\\', '/').replace(/^.*?dist\//, '')).sort();
+    const h = createHash('sha256');
+    for (const f of l) h.update(f).update(readFileSync(`dist/${f}`));
+    const modele = readFileSync('src/sw.js', 'utf8'), ligne = "const FICHIERS = [], VERSION = '';";
+    if (!modele.includes(ligne)) throw new Error('src/sw.js : la ligne à remplir a changé.');
+    writeFileSync('dist/sw.js', modele.replace(ligne, `const FICHIERS = ${JSON.stringify(l.map((f) => (f === 'index.html' ? './' : f)))}, VERSION = '${h.digest('hex').slice(0, 12)}';`));
+  },
+});
+// Chemins relatifs : la version web vit dans un sous-dossier de github.io.
+export default defineConfig({ base: './', plugins: [horsLigne()], build: { target: ['chrome111', 'safari16.4'], chunkSizeWarningLimit: 3000 }, worker: { format: 'es' } });

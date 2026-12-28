@@ -3,6 +3,7 @@ import { changerPhrase, creer, deverrouiller, fermerPiece, ligneFin, lignePiece,
 import { famille, type Besoins } from './famille';
 import { maj } from './maj';
 import { cles, ecrire, effacer, lire } from './db';
+import { iphone } from './web';
 
 interface PluginCoffre {
   /** Empêche les captures d'écran et masque l'app dans les applications récentes. */
@@ -96,7 +97,7 @@ export const coffre = {
       await ajouter(ligneFin(ids.length));
     } catch (e) { if (surCell) await natif.fin({ garder: false }); throw e; }
     if (surCell) await natif.fin({ garder: true });
-    else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(morceaux)); a.download = nom; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+    else if (!(await remettre(new File(morceaux, nom, { type: 'application/octet-stream' })))) { choixJusque = 0; return false; }
     choixJusque = 0;
     return true;
   },
@@ -119,6 +120,17 @@ export const coffre = {
   secret(actif: boolean) { if (surCell) void natif.secret({ actif }).catch(() => {}); },
   async nettoyer() { if (surCell) await natif.nettoyer().catch(() => {}); },
 };
+
+/** Version web : feuille de partage sur iPhone (« Enregistrer dans Fichiers »), téléchargement ailleurs. Faux si la personne annule. */
+async function remettre(f: File): Promise<boolean> {
+  if (iphone && navigator.canShare?.({ files: [f] })) {
+    try { await navigator.share({ files: [f] }); return true; } catch (e) { if ((e as Error).name === 'AbortError') return false; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(f); a.download = f.name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+  return true;
+}
 
 /** Ramène une photo à une taille raisonnable. La recréer enlève aussi la position GPS qu'elle contient. */
 async function reduire(f: File): Promise<Uint8Array> {

@@ -23,6 +23,10 @@ SURVIE_CLE=cle.jks SURVIE_CLE_MDP=… ./construire-apk.sh -Pdepot=simonviel/Surv
 
 L'app cherche ses mises à jour dans la branche `apk` : `version.json` et l'APK qu'il nomme. `./publier.sh "Ce qui change"` la remplace. La clé de signature ne doit jamais entrer dans ce dépôt.
 
+## Version web (iPhone)
+
+Le même code, sans Bluetooth ni livres Kiwix, gardé sur l'appareil par `src/sw.js`. `./publier-web.sh "Ce qui change"` la met dans la branche `web`, que GitHub Pages sert (Settings, Pages, Deploy from a branch, `web`, `/ (root)`). `node test/web.mjs` l'essaie après `npx vite build`, dans Chrome et non dans Safari.
+
 ## Licence
 
 GPL-3.0, à cause de [libkiwix](https://github.com/kiwix/java-libkiwix). `android/bitchat-mesh` et `android/bitchat-domain` viennent de [bitchat-android](https://github.com/permissionlesstech/bitchat-android) sous licence MIT (voir `android/BITCHAT.md`). Cartes : OpenFreeMap, © OpenMapTiles, © OpenStreetMap.

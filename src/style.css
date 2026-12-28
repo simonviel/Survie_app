@@ -12,7 +12,8 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html, body { height: 100%; margin: 0; }
+html, body { height: 100%; margin: 0; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+#carte { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 body { display: grid; grid-template-rows: auto 1fr auto; background: var(--fond); color: var(--texte); font: 400 1.0625rem/1.45 Barlow, sans-serif; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
 h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
 ul { list-style: none; }

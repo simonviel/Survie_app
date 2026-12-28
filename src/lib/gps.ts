@@ -18,6 +18,8 @@ let declinaison = 0;
 export async function demarrerGps(): Promise<void> {
   if (gps.actif) return;
   gps.actif = true; gps.erreur = null;
+  // L'iPhone ne donne la boussole que si on la demande pendant un toucher, avant toute attente.
+  void (window.DeviceOrientationEvent as { requestPermission?: () => Promise<string> } | undefined)?.requestPermission?.().catch(() => {});
   try {
     if (Capacitor.isNativePlatform()) {
       const p = await Geolocation.requestPermissions({ permissions: ['location'] });
@@ -30,7 +32,7 @@ export async function demarrerGps(): Promise<void> {
         gps.erreur = null;
         declinaison = geomagnetism.model(new Date(), { allowOutOfBoundsModel: true }).point([c.latitude, c.longitude]).decl;
         setPref('dernierePosition', gps.fix);
-      } else if (e) gps.erreur = 'Pas encore de signal GPS. Va dehors, loin des murs, et attends quelques minutes.';
+      } else if (e) gps.erreur = (e as { code?: unknown }).code === 1 ? 'Position refusée. Autorise-la dans les réglages du téléphone (sur iPhone : Confidentialité, Service de localisation), puis rouvre l’app.' : 'Pas encore de signal GPS. Va dehors, loin des murs, et attends quelques minutes.';
       avertir();
     });
   } catch (e) {
@@ -60,5 +62,13 @@ window.addEventListener('deviceorientationabsolute' as 'deviceorientation', (e) 
   dernier = Date.now();
   const ecran = screen.orientation?.angle ?? 0;
   gps.boussole = (360 - e.alpha + declinaison + ecran + 720) % 360;
+  avertir();
+});
+// Safari donne directement un cap magnétique, dans le sens des aiguilles d'une montre.
+window.addEventListener('deviceorientation', (e) => {
+  const m = (e as { webkitCompassHeading?: number }).webkitCompassHeading;
+  if (typeof m !== 'number' || m < 0 || Date.now() - dernier < 200) return;
+  dernier = Date.now();
+  gps.boussole = (m + declinaison + (screen.orientation?.angle ?? 0) + 720) % 360;
   avertir();
 });
