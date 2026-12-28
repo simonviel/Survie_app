@@ -27,9 +27,12 @@ p.on('console', (m) => { if (m.type() === 'error' && !/ERR_FAILED|ERR_INTERNET/.
 await p.setViewport({ width: 390, height: 800, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
 await nav.defaultBrowserContext().overridePermissions('http://localhost:4179', ['geolocation']);
 await p.setGeolocation({ latitude: 45.5017, longitude: -73.5673, accuracy: 8 });
+// Relief d'essai : une pente de 0 à 255 m, au format terrarium.
+const PENTE = Buffer.from((await p.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), i = x.createImageData(256, 256); for (let n = 0; n < 65536; n++) i.data.set([128, n >> 8, 0, 255], n * 4); x.putImageData(i, 0, 0); return c.toDataURL(); })).split(',')[1], 'base64');
 await p.setRequestInterception(true);
 p.on('request', (r) => {
   const u = new URL(r.url()), h = { 'access-control-allow-origin': '*' };
+  if (u.hostname === 'elevation-tiles-prod.s3.amazonaws.com') return horsLigne ? r.abort() : r.respond({ headers: h, contentType: 'image/png', body: PENTE });
   if (u.hostname !== 'tiles.openfreemap.org') return r.continue();
   externes++;
   if (horsLigne) return r.abort();

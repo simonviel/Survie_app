@@ -1,11 +1,12 @@
 import { addProtocol, type GeoJSONSource, LngLatBounds, Map as Carte, Marker, setWorkerUrl, type MapMouseEvent } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import courbes from 'maplibre-contour';
 import type { Pos } from '../lib/geo';
 import { capActuel, estRecent, gps, surGps } from '../lib/gps';
 import type { Contact } from '../lib/radio';
 import { pref, setPref } from '../lib/prefs';
-import { chargerTuile, planifier, ZOOM_MAX, type Bbox, type Zone } from '../lib/tuiles';
+import { chargerTuile, planifier, RELIEF_MAX, ZOOM_MAX, type Bbox, type Zone } from '../lib/tuiles';
 import type { PointTrace } from '../lib/trace';
 import { contours, ligneTrace, styleCarte, traitsTrous } from './style-carte';
 import { fmtDistance } from '../lib/geo';
@@ -14,7 +15,14 @@ import type { Point } from '../lib/points';
 
 setWorkerUrl(workerUrl);
 addProtocol('hors', async (p, a) => ({ data: await chargerTuile(p.url, a.signal) }));
+// Courbes de niveau calculées sur le téléphone à partir du relief gardé avec les zones.
+const relief = new courbes.DemSource({ url: 'relief://{z}/{x}/{y}', encoding: 'terrarium', maxzoom: RELIEF_MAX, minzoom: 7, sparse: true, worker: false, timeoutMs: 20000 });
+(relief.manager as unknown as { getTile: GetTileFunction }).getTile = async (url, a) => ({ data: new Blob([await chargerTuile(url, a.signal, true)], { type: 'image/png' }) });
+relief.setupMaplibre({ addProtocol: addProtocol as never });
+const COURBES = relief.contourProtocolUrl({ thresholds: { 10: [100, 200], 11: [50, 200], 12: [20, 100], 13: [10, 50] } });
+const sources = { ombre: relief.sharedDemProtocolUrl, courbes: COURBES };
 
+type GetTileFunction = (url: string, a: AbortController) => Promise<{ data: Blob }>;
 let carte: Carte | null = null;
 let moi: Marker | null = null;
 let suivre = false;
@@ -29,13 +37,13 @@ let marquesTrous: Marker[] = [];
 const el = (classe: string, texte = '') => { const d = document.createElement('div'); d.className = classe; d.textContent = texte; return d; };
 
 export async function creerCarte(cont: HTMLElement, nuit: boolean, surAppui: (p: Pos) => void, surBouge: () => void): Promise<Carte> {
-  if (carte) { if (sombre !== nuit) { sombre = nuit; carte.setStyle(styleCarte(nuit, gardees, lesTrous, chemin)); } carte.resize(); return carte; }
+  if (carte) { if (sombre !== nuit) { sombre = nuit; carte.setStyle(styleCarte(nuit, sources, gardees, lesTrous, chemin)); } carte.resize(); return carte; }
   // Sans adresse de polices, MapLibre dessine le texte avec celles de l'app : il faut les charger avant.
   await Promise.all([document.fonts.load('400 24px Barlow'), document.fonts.load('600 24px Barlow')]);
   sombre = nuit;
   const f = gps.fix;
   const vue = pref<{ c: [number, number]; z: number }>('vueCarte', f ? { c: [f.lon, f.lat], z: 12 } : { c: [-72.5, 46.8], z: 5 });
-  carte = new Carte({ container: cont, style: styleCarte(nuit, gardees, lesTrous, chemin), center: vue.c, zoom: vue.z, maxZoom: 18, attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false });
+  carte = new Carte({ container: cont, style: styleCarte(nuit, sources, gardees, lesTrous, chemin), center: vue.c, zoom: vue.z, maxZoom: 18, attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false });
   carte.touchZoomRotate.disableRotation();
   carte.on('error', () => { /* tuile absente hors ligne : la carte garde le niveau inférieur */ });
   carte.on('dragstart', () => { suivre = false; });

@@ -9,7 +9,7 @@ export const ZOOM_MAX = 14;
 const TILEJSON = 'https://tiles.openfreemap.org/planet';
 
 export type Bbox = [ouest: number, sud: number, est: number, nord: number];
-export interface Zone { id: string; nom: string; bbox: Bbox; zoom: number; octets: number; manquantes: number; date: number }
+export interface Zone { id: string; nom: string; bbox: Bbox; zoom: number; octets: number; manquantes: number; date: number; /** Niveau du relief gardé avec la zone. */ relief?: number }
 type Tuile = [z: number, x: number, y: number];
 
 const borne = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -45,6 +45,15 @@ export function lister(b: Bbox, zoom: number): Tuile[] {
   }
   return l;
 }
+
+// Relief : Terrain Tiles, données ouvertes sur AWS. Au-delà du niveau 12, le détail au Québec n'augmente plus vraiment.
+export const RELIEF_MAX = 12;
+const RELIEF_MIN = 7, MAX_RELIEF = 400, URL_RELIEF = 'https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png';
+export function listerRelief(b: Bbox, zoom: number): Tuile[] {
+  let z = Math.min(RELIEF_MAX, zoom), l = lister(b, z).filter((t) => t[0] >= RELIEF_MIN);
+  while (l.length > MAX_RELIEF) { z--; l = l.filter((t) => t[0] <= z); }
+  return l;
+}
 export function detail(zoom: number): string {
   if (zoom >= 14) return 'rues, sentiers et bâtiments';
   if (zoom >= 12) return 'rues principales et plans d’eau';
@@ -52,7 +61,8 @@ export function detail(zoom: number): string {
   return 'vue d’ensemble seulement';
 }
 
-const cle = (t: Tuile) => t.join('/');
+const cle = (t: Tuile) => t.join('/'), cleRelief = (t: Tuile) => 'relief/' + t.join('/');
+const clesZone = (z: Pick<Zone, 'bbox' | 'zoom'>) => [...lister(z.bbox, z.zoom).map(cle), ...listerRelief(z.bbox, z.zoom).map(cleRelief)];
 let gabarit: Promise<string> | null = null;
 function urlTuiles(f: typeof fetch): Promise<string> {
   gabarit ??= f(TILEJSON).then(async (r) => {
@@ -87,19 +97,21 @@ export async function telecharger(
 ): Promise<Zone> {
   const f = opts.fetch ?? fetch.bind(globalThis);
   const { zoom } = planifier(zone.bbox);
-  const liste = lister(zone.bbox, zoom);
+  const relief = listerRelief(zone.bbox, zoom);
   const deja = new Set((await cles('tuiles')) as string[]);
   const g = await urlTuiles(f);
-  const reste = liste.filter((t) => !deja.has(cle(t)));
-  let faites = liste.length - reste.length, octets = 0, i = 0, manquantes = 0, suite = 0;
+  const liste = [...lister(zone.bbox, zoom).map((t) => ({ cle: cle(t), url: remplir(g, t), carte: true })), ...relief.map((t) => ({ cle: cleRelief(t), url: remplir(URL_RELIEF, t), carte: false }))];
+  const reste = liste.filter((t) => !deja.has(t.cle));
+  let faites = liste.length - reste.length, octets = 0, deCarte = 0, i = 0, manquantes = 0, suite = 0;
   await Promise.all(Array.from({ length: PARALLELE }, async () => {
     while (i < reste.length) {
-      if (opts.signal?.aborted || octets >= MAX_OCTETS || suite >= 12) return;
+      if (opts.signal?.aborted || suite >= 12) return;
       const t = reste[i++];
+      if (t.carte && deCarte >= MAX_OCTETS) continue;
       try {
-        const r = await chercher(f, remplir(g, t), opts.pause ?? 400, opts.signal);
-        await ecrire('tuiles', r.data, cle(t));
-        octets += r.poids; faites++; suite = 0;
+        const r = await chercher(f, t.url, opts.pause ?? 400, opts.signal);
+        await ecrire('tuiles', r.data, t.cle);
+        octets += r.poids; if (t.carte) deCarte += r.poids; faites++; suite = 0;
       } catch (e) {
         // Stockage plein : continuer ne ferait qu'échouer en silence.
         if ((e as Error)?.name === 'QuotaExceededError') throw new Error('Le téléphone n’a plus assez d’espace.');
@@ -110,7 +122,7 @@ export async function telecharger(
   }));
   manquantes = liste.length - faites;
   const avant = await lire<Zone>('zones', zone.id);
-  const z: Zone = { ...zone, zoom, octets: (avant?.octets ?? 0) + octets, manquantes, date: Date.now() };
+  const z: Zone = { ...zone, zoom, octets: (avant?.octets ?? 0) + octets, manquantes, date: Date.now(), relief: relief.at(-1)?.[0] };
   await ecrire('zones', z);
   return z;
 }
@@ -121,8 +133,8 @@ export async function supprimerZone(id: string) {
   const l = await zones();
   const z = l.find((q) => q.id === id);
   if (!z) return;
-  const garder = new Set(l.filter((q) => q.id !== id).flatMap((q) => lister(q.bbox, q.zoom).map(cle)));
-  await effacer('tuiles', lister(z.bbox, z.zoom).map(cle).filter((k) => !garder.has(k)));
+  const garder = new Set(l.filter((q) => q.id !== id).flatMap(clesZone));
+  await effacer('tuiles', clesZone(z).filter((k) => !garder.has(k)));
   await effacer('zones', [id]);
 }
 
@@ -130,16 +142,16 @@ export async function supprimerZone(id: string) {
 export const couvre = (l: Zone[], p: { lat: number; lon: number }) =>
   l.some((z) => z.zoom >= 12 && p.lon >= z.bbox[0] && p.lon <= z.bbox[2] && p.lat >= z.bbox[1] && p.lat <= z.bbox[3]);
 
-/** Source de tuiles de la carte : le téléphone d'abord, le réseau ensuite. */
-export async function chargerTuile(url: string, signal?: AbortSignal): Promise<ArrayBuffer> {
+/** Source de tuiles de la carte ou du relief : le téléphone d'abord, le réseau ensuite. */
+export async function chargerTuile(url: string, signal?: AbortSignal, relief = false): Promise<ArrayBuffer> {
   const t = url.replace(/^\w+:\/\//, '').split('/').map(Number) as Tuile;
-  const local = await lire<ArrayBuffer>('tuiles', cle(t));
-  if (local) return local;
+  const local = await lire<ArrayBuffer>('tuiles', relief ? cleRelief(t) : cle(t));
+  if (local && (local.byteLength || !relief)) return local;
   // Statut 404 et source « sparse » : MapLibre affiche alors le niveau moins détaillé, s'il est sur le téléphone.
   const absente = () => Object.assign(new Error('tuile absente'), { status: 404 });
   if (!navigator.onLine) throw absente();
   try {
-    const r = await fetch(remplir(await urlTuiles(fetch.bind(globalThis)), t), { signal });
+    const r = await fetch(remplir(relief ? URL_RELIEF : await urlTuiles(fetch.bind(globalThis)), t), { signal });
     if (r.ok) return await r.arrayBuffer();
   } catch (e) { if (signal?.aborted) throw e; }
   throw absente();

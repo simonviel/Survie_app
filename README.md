@@ -35,4 +35,8 @@ Calories des aliments : Fichier canadien sur les éléments nutritifs, 2015, San
 
 Lecture des étiquettes : Tesseract.js (Apache-2.0) et son modèle français. Rien ne sort du téléphone.
 
+Relief : Terrain Tiles sur AWS (Mapzen, USGS, Ressources naturelles Canada). Courbes : maplibre-contour (BSD-3).
+
+Images des guides : voir src/content/images-guides.ts pour les auteurs et les licences.
+
 GPL-3.0, à cause de [libkiwix](https://github.com/kiwix/java-libkiwix). `android/bitchat-mesh` et `android/bitchat-domain` viennent de [bitchat-android](https://github.com/permissionlesstech/bitchat-android) sous licence MIT (voir `android/BITCHAT.md`). Cartes : OpenFreeMap, © OpenMapTiles, © OpenStreetMap.

@@ -5,6 +5,7 @@ import './style.css';
 import { App } from '@capacitor/app';
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { DEFS, DESSINS } from './content/dessins';
+import { IMAGES, type ImageLibre } from './content/images-guides';
 import { BULLES, GUIDES, GUIDES_URGENTS, guide } from './content/guides';
 import { PHASES, type Mode } from './content/scenarios';
 import { DISPARUS, EMETTEURS, REGIONS, type Poste } from './content/radio';
@@ -215,17 +216,20 @@ function resultats(): Brut {
   if (r.length || l.length) return html`${r.length ? html`<ul class="liste">${r.map(lienGuide)}</ul>` : ''}${autres}`;
   return html`<p class="vide">Aucun guide pour « ${recherche} ». Essaie un mot plus simple, comme « brûlure » ou « eau ».</p>`;
 }
+const imageLibre = (i: ImageLibre) => html`<img class="photo-guide" src="${i.src}" alt="${i.alt}">`;
 function vueGuide(id: string): Brut {
   const g = guide(id);
+  const libres = IMAGES[id];
   if (!g) return html`${entete('Guide introuvable', true)}<a class="bouton" href="#/guides">Voir tous les guides</a>`;
   return html`<article class="guide">${entete(g.titre, true)}
     ${g.quand ? html`<p class="quand">${g.quand}</p>` : ''}${g.appel ? html`<p class="appel">${g.appel}</p>` : ''}
     ${g.outil ? html`<button class="principal metronome" data-a="metronome" aria-pressed="${!!metronome}">${metronome ? 'Arrêter le rythme' : 'Donner le rythme (110 par minute)'}</button>` : ''}
-    ${DESSINS[g.id] ? html`${new Brut(DEFS)}<ol class="etapes-dessin">${g.etapes.map((e, i) => html`<li><svg class="dessin" viewBox="0 0 320 240" aria-hidden="true">${new Brut(DESSINS[g.id][i].svg)}</svg><h3>${DESSINS[g.id][i].bref}</h3><p>${e}</p></li>`)}</ol>` : html`<ol>${g.etapes.map((e) => html`<li>${e}</li>`)}</ol>`}
+    ${DESSINS[g.id] ? html`${new Brut(DEFS)}<ol class="etapes-dessin">${g.etapes.map((e, i) => html`<li>${libres?.etapes[i] ? imageLibre(libres.etapes[i]) : html`<svg class="dessin" viewBox="0 0 320 240" aria-hidden="true">${new Brut(DESSINS[g.id][i].svg)}</svg>`}<h3>${DESSINS[g.id][i].bref}</h3><p>${e}</p></li>`)}</ol>` : html`<ol>${g.etapes.map((e) => html`<li>${e}</li>`)}</ol>`}
+    ${libres?.plus?.map((i) => html`<figure class="plus">${imageLibre(i)}<figcaption>${i.legende ?? ''}</figcaption></figure>`) ?? ''}
     <div id="mes-images" data-guide="${g.id}"></div>
     ${g.eviter ? html`<h2>À éviter</h2><ul class="eviter">${g.eviter.map((e) => html`<li>${e}</li>`)}</ul>` : ''}
     ${g.savoir ? html`<h2>Bon à savoir</h2><ul>${g.savoir.map((e) => html`<li>${e}</li>`)}</ul>` : ''}
-    <p class="source">${g.sources.length ? `D’après : ${g.sources.join('; ')}. Résumé, ne remplace pas une formation.` : 'Connaissances générales, sans source officielle. Fais valider ou pratique avant d’en dépendre.'}</p>
+    <p class="source">${g.sources.length ? `D’après : ${g.sources.join('; ')}. Résumé, ne remplace pas une formation.` : 'Connaissances générales, sans source officielle. Fais valider ou pratique avant d’en dépendre.'}${libres ? ` ${libres.credit}` : ''}</p>
     <button class="large" data-a="image-ajouter" data-v="${g.id}">Ajouter mes images à ce guide</button>
     ${g.cat === 'soins' && aCroixRouge ? html`<button class="large" data-a="croix-rouge">Ouvrir l’app de la Croix-Rouge</button><p class="note">Elle s’ouvre à son accueil, pas sur ce sujet.</p>` : ''}</article>`;
 }
@@ -793,22 +797,26 @@ function feuilleZones(nom = '') {
     choix = html`<p>La partie visible de la carte sera gardée sur ton cell. Détail obtenu : <b>${detail(p.zoom)}</b>.</p>${p.zoom < 14 ? html`<p class="alerte">Zone trop grande pour avoir les sentiers.</p><button data-a="rapprocher">Rapprocher pour avoir les sentiers</button>` : ''}
       <form id="zone"><label>Nom de la zone<input name="nom" required maxlength="40" value="${nom}" placeholder="Autour de la maison"></label><button class="principal" ${navigator.onLine ? '' : 'disabled'}>${navigator.onLine ? 'Télécharger cette zone' : 'Réseau requis pour télécharger'}</button></form>`;
   }
-  feuille(html`<h2>Cartes hors ligne</h2>${choix}${blocTrous()}${listeZones.length ? html`<p class="note">Le contour de tes zones est tracé sur la carte : ligne pleine si les sentiers y sont, pointillée sinon.</p><ul class="liste zones">${listeZones.map((z) => html`<li><button class="ligne" data-a="voir-zone" data-v="${z.id}"><span><b>${z.nom}</b><small>${detail(z.zoom)}, ${Math.max(1, Math.round(z.octets / 1048576))} Mo${z.manquantes ? `. Incomplète : ${z.manquantes} morceaux manquent` : ''}</small></span></button>${z.manquantes ? html`<button data-a="completer" data-v="${z.id}">Compléter</button>` : ''}<button data-a="effacer-zone" data-v="${z.id}">Effacer</button></li>`)}</ul>` : ''}`);
+  const plates = listeZones.filter((z) => !z.relief);
+  feuille(html`<h2>Cartes hors ligne</h2>${choix}${!dl && plates.length && navigator.onLine ? html`<button data-a="relief">Ajouter le relief à ${plates.length > 1 ? `mes ${plates.length} zones` : plates[0].nom}</button>` : ''}${blocTrous()}${listeZones.length ? html`<p class="note">Le contour de tes zones est tracé sur la carte : ligne pleine si les sentiers y sont, pointillée sinon.</p><ul class="liste zones">${listeZones.map((z) => html`<li><button class="ligne" data-a="voir-zone" data-v="${z.id}"><span><b>${z.nom}</b><small>${detail(z.zoom)}${z.relief ? ', relief' : ''}, ${Math.max(1, Math.round(z.octets / 1048576))} Mo${z.manquantes ? `. Incomplète : ${z.manquantes} morceaux manquent` : ''}</small></span></button>${z.manquantes ? html`<button data-a="completer" data-v="${z.id}">Compléter</button>` : ''}<button data-a="effacer-zone" data-v="${z.id}">Effacer</button></li>`)}</ul>` : ''}`);
 }
-async function lancerZone(z: { id: string; nom: string; bbox: Bbox }) {
-  if (dl) return;
-  dl = { nom: z.nom, a: { faites: 0, total: 1, octets: 0 }, stop: new AbortController() };
+/** Faux si le téléchargement a été arrêté ou a échoué. */
+async function lancerZone(z: { id: string; nom: string; bbox: Bbox }): Promise<boolean> {
+  if (dl) return false;
+  const stop = new AbortController(); let reussi = false;
+  dl = { nom: z.nom, a: { faites: 0, total: 1, octets: 0 }, stop };
   feuilleZones();
   let t = 0;
   try {
     void navigator.storage?.persist?.();
     const r = await telecharger(z, (a) => { dl!.a = a; if (Date.now() - t > 400 && $('#feuille progress')) { t = Date.now(); feuilleZones(); } }, { signal: dl.stop.signal });
-    avis(r.manquantes ? `${r.nom} est incomplète. Touche « Compléter » pour continuer.` : `${r.nom} est prête hors ligne.`);
+    avis(r.manquantes ? `${r.nom} est incomplète. Touche « Compléter » pour continuer.` : `${r.nom} est prête hors ligne.`); reussi = !r.manquantes && !stop.signal.aborted;
   } catch (e) { avis('Téléchargement impossible. ' + ((e as Error).message.includes('espace') ? (e as Error).message : 'Vérifie ta connexion et réessaie.')); }
   dl = null;
   listeZones = await zones();
   poserZones();
   if (route()[0] === 'carte' && !$('#feuille').hidden) feuilleZones();
+  return reussi;
 }
 
 // ------------------------------------------------------------------ Rendu
@@ -898,11 +906,12 @@ const ACTIONS: Record<string, Action> = {
   'stop-dl': () => dl?.stop.abort(),
   'voir-zone': (v) => { const z = listeZones.find((q) => q.id === v); if (z) { fermer(); ui?.cadrer(z.bbox); } },
   trou: (v) => { comblerTrou(+v); $('#feuille').scrollTop = 0; },
+  relief: async () => { for (const z of listeZones.filter((q) => !q.relief)) if (!await lancerZone(z)) break; },
   'voir-zones': () => {
     const b = listeZones.map((z) => z.bbox);
     fermer(); ui?.cadrer([Math.min(...b.map((x) => x[0])), Math.min(...b.map((x) => x[1])), Math.max(...b.map((x) => x[2])), Math.max(...b.map((x) => x[3]))]);
   },
-  completer: (v) => { const z = listeZones.find((q) => q.id === v); if (z) return lancerZone(z); },
+  completer: (v) => { const z = listeZones.find((q) => q.id === v); if (z) void lancerZone(z); },
   'effacer-zone': async (v, e) => { if (!confirmer(e)) return; await supprimerZone(v); listeZones = await zones(); poserZones(); feuilleZones(); },
   'effacer-point': async (v, e) => { if (!confirmer(e)) return; await effacerPoint(v); fermer(); marquer(); majBarre(); },
   destination: (v) => { destination = v; setPref('destination', v); fermer(); majBarre(); avis('Destination enregistrée. Elle s’affiche sur l’accueil.'); },

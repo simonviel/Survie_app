@@ -24,14 +24,14 @@ export const traitsTrous = (l: Trou[]): any => ({ type: 'FeatureCollection', fea
 export const ligneTrace = (l: PointTrace[]): any => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: l.length > 1 ? l.map(([, lat, lon]) => [lon, lat]) : [] } });
 
 /** Carte de terrain : l'eau, le bois et les chemins ressortent plus que les commerces. */
-export function styleCarte(sombre: boolean, zones: Zone[], lesTrous: Trou[], chemin: PointTrace[] = []): StyleSpecification {
+export function styleCarte(sombre: boolean, relief: { ombre: string; courbes: string }, zones: Zone[], lesTrous: Trou[], chemin: PointTrace[] = []): StyleSpecification {
   const c = sombre
-    ? { mer: '#1f4d6b', terre: '#18282c', bois: '#1d4034', bati: '#263c42', route: '#5a7178', route2: '#b99a4b', sentier: '#e0a45a', texte: '#dce8e4', halo: '#10201f', eau: '#7fb8d6', limite: '#54707a', secours: '#ff8a75' }
-    : { mer: '#a9d0e3', terre: '#f1f4ee', bois: '#cfe3c6', bati: '#d9d6cf', route: '#ffffff', route2: '#f3c04c', sentier: '#a1480c', texte: '#13231f', halo: '#ffffff', eau: '#1d5f8a', limite: '#7d8b8a', secours: '#b3261e' };
+    ? { mer: '#1f4d6b', terre: '#18282c', bois: '#1d4034', bati: '#263c42', route: '#5a7178', route2: '#b99a4b', sentier: '#e0a45a', texte: '#dce8e4', halo: '#10201f', eau: '#7fb8d6', limite: '#54707a', secours: '#ff8a75', courbe: '#a98b66', ombre: '#04090a', clair: '#48656b' }
+    : { mer: '#a9d0e3', terre: '#f1f4ee', bois: '#cfe3c6', bati: '#d9d6cf', route: '#ffffff', route2: '#f3c04c', sentier: '#a1480c', texte: '#13231f', halo: '#ffffff', eau: '#1d5f8a', limite: '#7d8b8a', secours: '#b3261e', courbe: '#a9805a', ombre: '#5c6b5f', clair: '#ffffff' };
   const ligne = (id: string, filter: any, color: string, w: any, plus: any = {}, layer = 'transportation'): LayerSpecification =>
     ({ id, type: 'line', source: 'tuiles', 'source-layer': layer, filter, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': color, 'line-width': w, ...plus } });
-  const texte = (id: string, layer: string, filter: any, size: any, color: string, plus: any = {}, minzoom = 0): LayerSpecification =>
-    ({ id, type: 'symbol', source: 'tuiles', 'source-layer': layer, minzoom, ...(filter ? { filter } : {}), layout: { 'text-field': nom, 'text-font': POLICE, 'text-size': size, 'text-max-width': 8, ...plus }, paint: { 'text-color': color, 'text-halo-color': c.halo, 'text-halo-width': 1.6 } });
+  const texte = (id: string, layer: string, filter: any, size: any, color: string, plus: any = {}, minzoom = 0, source = 'tuiles'): LayerSpecification =>
+    ({ id, type: 'symbol', source, 'source-layer': layer, minzoom, ...(filter ? { filter } : {}), layout: { 'text-field': nom, 'text-font': POLICE, 'text-size': size, 'text-max-width': 8, ...plus }, paint: { 'text-color': color, 'text-halo-color': c.halo, 'text-halo-width': 1.6 } });
   return {
     version: 8,
     sources: {
@@ -41,6 +41,8 @@ export function styleCarte(sombre: boolean, zones: Zone[], lesTrous: Trou[], che
       trous: { type: 'geojson', data: traitsTrous(lesTrous) },
       chemin: { type: 'geojson', data: ligneTrace(chemin) },
       tuiles: { type: 'vector', tiles: ['hors://{z}/{x}/{y}'], minzoom: 0, maxzoom: 14, sparse: true, attribution: '© OpenMapTiles © OpenStreetMap, OpenFreeMap' },
+      ombre: { type: 'raster-dem', tiles: [relief.ombre], encoding: 'terrarium', tileSize: 256, minzoom: 7, maxzoom: 12, attribution: 'Relief : Mapzen, USGS, Ressources naturelles Canada' },
+      courbes: { type: 'vector', tiles: [relief.courbes], minzoom: 10, maxzoom: 14, sparse: true },
     },
     layers: [
       { id: 'fond', type: 'background', paint: { 'background-color': c.mer } },
@@ -48,6 +50,8 @@ export function styleCarte(sombre: boolean, zones: Zone[], lesTrous: Trou[], che
       { id: 'frontieres', type: 'line', source: 'frontieres', maxzoom: 7, paint: { 'line-color': c.limite, 'line-width': 1 } },
       { id: 'bois', type: 'fill', source: 'tuiles', 'source-layer': 'landcover', filter: cl('wood', 'wetland'), paint: { 'fill-color': c.bois } },
       { id: 'parc', type: 'fill', source: 'tuiles', 'source-layer': 'park', paint: { 'fill-color': c.bois, 'fill-opacity': 0.5 } },
+      { id: 'ombre', type: 'hillshade', source: 'ombre', paint: { 'hillshade-exaggeration': 0.35, 'hillshade-shadow-color': c.ombre, 'hillshade-highlight-color': c.clair, 'hillshade-accent-color': c.ombre } },
+      { id: 'courbe', type: 'line', source: 'courbes', 'source-layer': 'contours', paint: { 'line-color': c.courbe, 'line-opacity': ['match', ['get', 'level'], 1, 0.9, 0.5], 'line-width': ['match', ['get', 'level'], 1, 1.4, 0.7] } },
       { id: 'eau', type: 'fill', source: 'tuiles', 'source-layer': 'water', paint: { 'fill-color': c.mer } },
       ligne('ruisseau', ['!=', ['get', 'brunnel'], 'tunnel'], c.eau, larg(1, 4), { 'line-opacity': 0.8 }, 'waterway'),
       { id: 'bati', type: 'fill', source: 'tuiles', 'source-layer': 'building', minzoom: 13, paint: { 'fill-color': c.bati } },
@@ -61,6 +65,7 @@ export function styleCarte(sombre: boolean, zones: Zone[], lesTrous: Trou[], che
       { id: 'zone-partielle', type: 'line', source: 'zones', filter: ['!', ['get', 'complet']], paint: { 'line-color': c.sentier, 'line-width': 2, 'line-dasharray': [3, 3] } },
       { id: 'chemin', type: 'line', source: 'chemin', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#2f7bff', 'line-width': 5, 'line-opacity': 0.85 } },
       texte('nom-rue', 'transportation_name', null, 12, c.texte, { 'symbol-placement': 'line' }, 13),
+      texte('altitude', 'contours', ['>', ['get', 'level'], 0], 11, c.courbe, { 'symbol-placement': 'line', 'text-field': ['concat', ['to-string', ['get', 'ele']], ' m'] }, 11, 'courbes'),
       texte('nom-eau', 'water_name', null, 13, c.eau, {}, 8),
       texte('nom-ruisseau', 'waterway', null, 12, c.eau, { 'symbol-placement': 'line' }, 12),
       texte('sommet', 'mountain_peak', null, 12, c.texte, { 'text-field': ['concat', '▲ ', nom, ['case', ['has', 'ele'], ['concat', '\n', ['to-string', ['get', 'ele']], ' m'], '']] }, 10),

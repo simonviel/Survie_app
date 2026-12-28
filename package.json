@@ -1,6 +1,6 @@
 {
   "name": "survie",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "",
   "main": "index.js",
   "scripts": {
@@ -21,6 +21,7 @@
     "@mapbox/vector-tile": "^3.0.0",
     "@tesseract.js-data/fra": "^1.0.0",
     "geomagnetism": "^0.2.0",
+    "maplibre-contour": "^0.2.0",
     "maplibre-gl": "^6.23.1",
     "pbf": "^5.2.1",
     "pdfjs-dist": "^6.5.438",

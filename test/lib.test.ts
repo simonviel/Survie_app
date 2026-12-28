@@ -5,8 +5,8 @@ import { PHASES } from '../src/content/scenarios';
 import { CATEGORIES } from '../src/content/types';
 import { chercher } from '../src/lib/recherche';
 import { cap, direction, distance, extrairePosition, fmtDistance, textePosition } from '../src/lib/geo';
-import { cles } from '../src/lib/db';
-import { compter, lister, MAX_TUILES, planifier, supprimerZone, telecharger, zones, type Bbox } from '../src/lib/tuiles';
+import { cles, effacer } from '../src/lib/db';
+import { compter, lister, listerRelief, MAX_TUILES, planifier, supprimerZone, telecharger, zones, type Bbox } from '../src/lib/tuiles';
 
 describe('contenu', () => {
   it('a des identifiants uniques et des liens valides', () => {
@@ -74,7 +74,8 @@ describe('cartes', () => {
     const z = await telecharger({ id: 'a', nom: 'A', bbox: petite }, () => {}, { fetch: a.f });
     expect(z.manquantes).toBe(0);
     expect(a.stat.max).toBeLessThanOrEqual(4);
-    expect((await cles('tuiles')).length).toBe(compter(petite, 14));
+    expect((await cles('tuiles')).length).toBe(compter(petite, 14) + listerRelief(petite, 14).length);
+    expect(z.relief).toBe(12);
     const b = faux();
     await telecharger({ id: 'a', nom: 'A', bbox: petite }, () => {}, { fetch: b.f });
     expect(b.stat.urls).toHaveLength(0);
@@ -82,9 +83,18 @@ describe('cartes', () => {
     await telecharger({ id: 'b', nom: 'B', bbox: voisine }, () => {}, { fetch: b.f });
     await supprimerZone('a');
     expect((await zones()).map((q) => q.id)).toEqual(['b']);
-    expect((await cles('tuiles')).length).toBe(compter(voisine, 14));
+    expect((await cles('tuiles')).length).toBe(compter(voisine, 14) + listerRelief(voisine, 14).length);
     await supprimerZone('b');
     expect(await cles('tuiles')).toHaveLength(0);
+  });
+  it('ajoute le relief à une zone déjà gardée, sans reprendre la carte', async () => {
+    await telecharger({ id: 'r', nom: 'R', bbox: petite }, () => {}, { fetch: faux().f });
+    await effacer('tuiles', ((await cles('tuiles')) as string[]).filter((k) => k.startsWith('relief/')));
+    const f = faux(); await telecharger({ id: 'r', nom: 'R', bbox: petite }, () => {}, { fetch: f.f });
+    expect(f.stat.urls.length).toBeGreaterThan(0);
+    expect(f.stat.urls.every((u) => u.startsWith('https://elevation-tiles-prod.s3.amazonaws.com/terrarium/'))).toBe(true);
+    expect(listerRelief([-80, 44, -57, 63], 14).length).toBeLessThanOrEqual(400);
+    await supprimerZone('r');
   });
   it('signale les tuiles manquantes et s’arrête à 50 Mo', async () => {
     const c = await telecharger({ id: 'c', nom: 'C', bbox: petite }, () => {}, { fetch: faux({ casse: (u) => u.includes('/14/') }).f, pause: 1 });
@@ -92,7 +102,7 @@ describe('cartes', () => {
     await supprimerZone('c');
     const g = faux({ taille: 10 * 1024 * 1024 });
     const d = await telecharger({ id: 'd', nom: 'D', bbox: petite }, () => {}, { fetch: g.f });
-    expect(g.stat.urls.length).toBeLessThanOrEqual(8);
+    expect(g.stat.urls.filter((u) => u.startsWith('https://t/')).length).toBeLessThanOrEqual(8);
     expect(d.manquantes).toBeGreaterThan(0);
   });
 });
