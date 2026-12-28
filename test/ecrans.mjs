@@ -66,6 +66,26 @@ try {
   await va('#/guides'); await p.type('#q', 'garrot'); await att(100);
   verifier('recherche', (await p.$eval('#resultats a', (e) => e.getAttribute('href'))) === '#/guide/hemorragie');
   await photo('2-recherche'); await va('#/guide/rcr'); await photo('3-guide'); await va('#/urgence'); await photo('4-urgence');
+  // Tout doit être à trois touchers au plus de l'accueil. Le bouton Urgence compte pour un.
+  const prof = await p.evaluate(async () => {
+    const pause = () => new Promise((r) => setTimeout(r, 30)), liens = (e) => [...e.querySelectorAll('a[href^="#/"]')].map((x) => x.getAttribute('href'));
+    const vus = { '#/': 0 }, file = ['#/'];
+    location.hash = '#/guides'; await pause(); const q = document.querySelector('#q'); q.value = ''; q.dispatchEvent(new Event('input', { bubbles: true }));
+    location.hash = '#/'; await pause(); document.querySelector('.urgence').click();
+    for (const h of liens(document.querySelector('#feuille'))) if (!(h in vus)) { vus[h] = 2; }
+    while (file.length) {
+      const h = file.shift(); if (vus[h] >= 3 || h.startsWith('#/carte')) continue;
+      location.hash = h; await pause();
+      for (const l of liens(document.body)) if (!(l in vus) || vus[l] > vus[h] + 1) { vus[l] = vus[h] + 1; file.push(l); }
+    }
+    return vus;
+  });
+  const guides = Object.keys(prof).filter((h) => h.startsWith('#/guide/'));
+  verifier(`tout à 3 touchers au plus (${guides.length} guides)`, guides.length === 44 && Object.values(prof).every((n) => n <= 3) && prof['#/listes'] === 1);
+  await va('#/'); verifier('aucune liste à cocher sur l’accueil', (await p.$$('#vue input[type=checkbox]')).length === 0);
+  await clic('.urgence'); verifier('six bulles', (await p.$$('.bulles-urgence a')).length === 6); await photo('4b-bulles');
+  await clic('.bulles-urgence a:last-child'); verifier('déshydratation en images', (await p.$$('.dessin')).length === 6 && /6 c\. à thé rases/.test(await texte()));
+  await clic('.urgence'); await clic('.bulles-urgence a:last-child'); verifier('feuille fermée même si on y est déjà', await p.$eval('#feuille', (e) => e.hidden));
   await va('#/carte'); await clic('[data-a="centrer"]'); await att(2500);
   await clic('[data-a="zones"]'); await photo('5-zones');
   await p.type('#zone input', 'Maison'); await clic('#zone button');
@@ -102,6 +122,15 @@ try {
   await clic('[data-v="bugout"]'); await att(1500); await photo('9-carte-jour'); await clic('[data-a="zones"]'); await photo('9a-zones'); await clic('[data-a="fermer"]'); await p.evaluate(() => { location.hash = '#/carte/voir/45.53,-73.60'; }); await att(1500); await photo('9b-detail'); await va('#/'); await photo('10-bugout');
   await va('#/inventaire'); verifier('inventaire gardé après redémarrage', /Tu as 8,5 L sur 12/.test(await texte())); await photo('12-inventaire-jour'); await va('#/');
   verifier('destination affichée', /Chalet/.test(await texte()));
+  await p.evaluate(() => { location.hash = '#/carte/voir/45.53,-73.60'; }); await att(900); await p.type('#point input[name=nom]', 'Est'); await p.$eval('#point button.principal', (e) => e.click()); await att(400);
+  await va('#/carte'); await p.evaluate(() => [...document.querySelectorAll('.marque')].find((m) => m.textContent === 'Est').click()); await clic('[data-a="destination"]'); await va('#/');
+  const tourner = (a) => p.evaluate((x) => { const e = new Event('deviceorientationabsolute'); Object.defineProperty(e, 'alpha', { value: x }); dispatchEvent(e); }, a);
+  await p.evaluate(() => { window.__b = document.querySelector('.ici button'); });
+  await tourner(90); await att(800); const s1 = await p.$eval('#cadran', (e) => e.getAttribute('style')); await tourner(80); await att(800); const s2 = await p.$eval('#cadran', (e) => e.getAttribute('style'));
+  const n = (t, k) => +t.match(new RegExp(k + ':(-?[\\d.]+)'))[1];
+  verifier('la boussole tourne et la flèche suit la destination', Math.abs(n(s2, 'rose') - n(s1, 'rose') + 10) < 0.2 && Math.abs(n(s2, 'vers') - n(s1, 'vers') + 10) < 0.2 && !/inconnue/.test(await p.$eval('#cadran', (e) => e.className.baseVal)));
+  verifier('les boutons ne sont pas redessinés', await p.evaluate(() => window.__b === document.querySelector('.ici button') && window.__b.isConnected));
+  await photo('13-accueil-bugout');
   verifier('aucun débordement horizontal', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 } catch (e) { console.log('ÉCHEC', e.message); await photo('erreur'); process.exitCode = 1; }
 console.log('erreurs JS :', erreurs.length ? erreurs : 'aucune');

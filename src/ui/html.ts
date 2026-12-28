@@ -23,5 +23,16 @@ const D: Record<string, string> = {
   fermer: 'M6 6l12 12M18 6 6 18',
   coche: 'M5 12l5 5 9-11',
   fleche: 'M12 2 19 21l-7-4-7 4z',
+  goutte: 'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z',
+  coeur: 'M12 20C5 15 3 12 3 9a4.500 4.500 0 0 1 9-1.500A4.500 4.500 0 0 1 21 9c0 3-2 6-9 11zM6.500 11h2.500l2-2.500 2 4.500 1.500-2h3',
+  gorge: 'M12 2.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7zM3 21c1-5 4-7.500 7.500-8.500M21 21c-1-5-4-7.500-7.500-8.500M8.500 12l3.500 2.500 3.500-2.500M9 17v4M15 17v4',
+  gaz: 'M7 18a4 4 0 0 1 0-8 5.500 5.500 0 0 1 10.500 1.500A3.300 3.300 0 0 1 17 18zM12 9.500v3.500M12 15.500h.01',
+  froid: 'M12 2v20M3.300 7l17.400 10M20.700 7 3.300 17M9 4l3 3 3-3M9 20l3-3 3 3',
+  verre: 'M6 3h12l-2 18H8zM7 13c2-1.500 3 1.500 5 0s3-1 4.700 0',
+  flamme: 'M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 1-3-1-6 1-10z',
+  manger: 'M6 3v6a2.500 2.500 0 0 0 5 0V3M8.500 3v18M17 3c-2 1-3 4-3 9h3zM17 12v9',
+  eclair: 'M13 2 5 14h6l-1 8 8-12h-6z',
+  abri: 'M2 20h20L12 4zM12 11l-4 9M12 11l4 9',
+  boussole: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM16 8l-2.500 5.500L8 16l2.500-5.500z',
 };
 export const ico = (n: string, plein = false) => new Brut(`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="${plein ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${D[n]}"/></svg>`);

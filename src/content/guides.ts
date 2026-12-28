@@ -198,6 +198,23 @@ export const GUIDES: Guide[] = [
     sources: [CR],
   },
   {
+    id: 'deshydratation', cat: 'soins', titre: 'Déshydratation',
+    mots: 'déshydratation déshydraté soif bouche sèche urine foncée diarrhée vomissements gastro sels réhydratation bébé boire',
+    quand: 'Bouche sèche, urines rares ou foncées, fatigue, somnolence ou irritabilité. Surveille surtout les bébés, les aînés et ceux qui vomissent ou ont la diarrhée.',
+    appel: 'Urgence : confusion, évanouissement, respiration rapide, pas de larmes, yeux ou fontanelle creux, aucune urine depuis 6 heures (bébé) ou 8 heures (enfant, adulte). Inconscient : 911.',
+    etapes: [
+      'Regarde les signes : bouche sèche, urine foncée ou absente, somnolence. Pince la peau : si elle reprend lentement sa place, c’est grave.',
+      'Installe la personne à l’ombre ou au frais, au repos.',
+      'Donne à boire par petites gorgées, souvent. Enfant qui vomit : 5 à 15 ml (1 c. à thé à 1 c. à soupe) toutes les 5 à 15 minutes.',
+      'Diarrhée, vomissements ou grosse sueur : l’eau seule ne suffit pas. Prends des sels de réhydratation de la pharmacie. Sinon, mélange 1 litre d’eau potable, 6 c. à thé rases de sucre et une demi-c. à thé rase de sel.',
+      'Bébé allaité : continue, avec des tétées plus courtes et plus fréquentes. Solution de pharmacie entre les tétées.',
+      'Vérifie les urines. Claires et régulières : ça va mieux. Rien après quelques heures, ou la personne s’endort : va à l’urgence.',
+    ],
+    eviter: ['Ne fais rien boire à une personne confuse, très somnolente ou inconsciente : elle peut s’étouffer.', 'Jamais plus de sel que la recette. Le goût ne doit pas être plus salé que des larmes.', 'Pour un bébé, pas de mélange maison sans l’avis du 811 : prends une solution de pharmacie.', 'Pas d’alcool, de boisson gazeuse ni de boisson pour sportifs.'],
+    savoir: ['Autre recette, celle de Québec.ca : 360 ml de jus d’orange non sucré, 600 ml d’eau bouillie refroidie et une demi-c. à thé de sel.', 'Refais le mélange toutes les 24 heures.', 'Diabète, maladie du cœur ou des reins : appelle le 811 avant, si tu as du réseau.'],
+    sources: ['Québec.ca, signes de déshydratation et réhydratation', 'INSPQ, Mieux vivre avec notre enfant', 'Rehydration Project (recette sucre et sel)'],
+  },
+  {
     id: 'fracture', cat: 'soins', titre: 'Fracture, entorse et attelle',
     mots: 'fracture cassé os entorse foulure cheville bras jambe attelle écharpe luxation épaule',
     quand: 'Douleur vive, enflure, déformation, incapacité de bouger ou de mettre du poids.',
@@ -606,6 +623,15 @@ export const GUIDES: Guide[] = [
   },
 ];
 
-export const GUIDES_URGENTS = ['rcr', 'hemorragie', 'etouffement', 'inconscient', 'crise-cardiaque', 'avc', 'allergie', 'brulure', 'hypothermie', 'monoxyde', 'surdose', 'empoisonnement'];
+/** Les bulles du bouton Urgence : ce qui tue en minutes d'abord, la déshydratation en dernier. */
+export const BULLES: { id: string; nom: string; icone: string }[] = [
+  { id: 'hemorragie', nom: 'Saigne beaucoup', icone: 'goutte' },
+  { id: 'rcr', nom: 'Ne respire plus', icone: 'coeur' },
+  { id: 'etouffement', nom: 'S’étouffe', icone: 'gorge' },
+  { id: 'monoxyde', nom: 'Monoxyde (CO)', icone: 'gaz' },
+  { id: 'hypothermie', nom: 'Gelé, confus', icone: 'froid' },
+  { id: 'deshydratation', nom: 'Déshydraté', icone: 'verre' },
+];
+export const GUIDES_URGENTS = ['rcr', 'hemorragie', 'etouffement', 'inconscient', 'crise-cardiaque', 'avc', 'allergie', 'brulure', 'hypothermie', 'monoxyde', 'surdose', 'empoisonnement', 'deshydratation', 'coup-chaleur'];
 
 export const guide = (id: string) => GUIDES.find((g) => g.id === id);

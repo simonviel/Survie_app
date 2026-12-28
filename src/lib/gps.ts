@@ -5,9 +5,9 @@ import type { Pos } from './geo';
 import { pref, setPref } from './prefs';
 
 export interface Fix extends Pos { precision: number; temps: number; cap: number | null; vitesse: number | null }
-type Etat = { fix: Fix | null; boussole: number | null; erreur: string | null; actif: boolean };
+type Etat = { fix: Fix | null; boussole: number | null; erreur: string | null; actif: boolean; /** Relevé ponctuel : s'arrête seul. */ auto: boolean };
 
-export const gps: Etat = { fix: pref<Fix | null>('dernierePosition', null), boussole: null, erreur: null, actif: false };
+export const gps: Etat = { fix: pref<Fix | null>('dernierePosition', null), boussole: null, erreur: null, actif: false, auto: false };
 const abonnes = new Set<() => void>();
 export const surGps = (f: () => void) => { abonnes.add(f); return () => abonnes.delete(f); };
 const avertir = () => abonnes.forEach((f) => f());
@@ -16,7 +16,7 @@ let montre: string | null = null;
 let declinaison = 0;
 
 export async function demarrerGps(): Promise<void> {
-  if (gps.actif) return;
+  if (gps.actif) { gps.auto = false; return; }
   gps.actif = true; gps.erreur = null;
   // L'iPhone ne donne la boussole que si on la demande pendant un toucher, avant toute attente.
   void (window.DeviceOrientationEvent as { requestPermission?: () => Promise<string> } | undefined)?.requestPermission?.().catch(() => {});
@@ -32,6 +32,7 @@ export async function demarrerGps(): Promise<void> {
         gps.erreur = null;
         declinaison = geomagnetism.model(new Date(), { allowOutOfBoundsModel: true }).point([c.latitude, c.longitude]).decl;
         setPref('dernierePosition', gps.fix);
+        if (gps.auto && c.accuracy <= 30) void arreterGps();
       } else if (e) gps.erreur = (e as { code?: unknown }).code === 1 ? 'Position refusée. Autorise-la dans les réglages du téléphone (sur iPhone : Confidentialité, Service de localisation), puis rouvre l’app.' : 'Pas encore de signal GPS. Va dehors, loin des murs, et attends quelques minutes.';
       avertir();
     });
@@ -43,9 +44,20 @@ export async function demarrerGps(): Promise<void> {
 }
 
 export async function arreterGps() {
-  gps.actif = false;
+  gps.actif = gps.auto = false;
+  clearTimeout(finReleve);
   if (montre) { await Geolocation.clearWatch({ id: montre }); montre = null; }
   avertir();
+}
+
+let finReleve: ReturnType<typeof setTimeout> | undefined;
+/** Une position fraîche à l'ouverture, sans rien demander ni laisser le GPS vider la pile : 45 secondes au plus. */
+export async function releverGps() {
+  if (gps.actif || (gps.fix && Date.now() - gps.fix.temps < 120_000)) return;
+  try { if ((await Geolocation.checkPermissions()).location !== 'granted' || gps.actif) return; } catch { return; }
+  const attente = demarrerGps(); gps.auto = true;
+  finReleve = setTimeout(() => { if (gps.auto) { gps.erreur = null; void arreterGps(); } }, 45_000);
+  await attente;
 }
 
 /** Cap réel : le déplacement quand on marche, la boussole corrigée sinon. */

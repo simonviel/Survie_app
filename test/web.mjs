@@ -49,8 +49,9 @@ try {
   verifier('Safari : étapes pour l’écran d’accueil', /Mets l’app sur ton écran d’accueil/.test(await texte(p))); await photo(p, 'safari'); await p.close();
 
   p = await ouvrir(true); await p.goto(U);
-  await p.waitForFunction(() => /App gardée sur ce téléphone/.test(document.body.innerText), { timeout: 15000 });
-  verifier('app gardée, sans rappel d’installation ni jumelage', !/Mets l’app sur|Jumeler/.test(await texte(p))); await photo(p, 'accueil');
+  await p.waitForFunction(() => document.querySelector('#cadran') && !/se garde sur ce téléphone/.test(document.body.innerText), { timeout: 15000 }); await photo(p, 'accueil');
+  await va(p, '#/listes'); await p.waitForFunction(() => /App gardée sur ce téléphone/.test(document.body.innerText), { timeout: 15000 });
+  verifier('app gardée, sans rappel d’installation ni jumelage', !/Mets l’app sur|Jumeler/.test(await texte(p)));
   await va(p, '#/messages'); verifier('messages : bitchat et MeshCore proposés', /bitchat[\s\S]*MeshCore/.test(await texte(p)) && !/Jumeler/.test(await texte(p))); await photo(p, 'messages');
   await va(p, '#/guides'); verifier('livres Kiwix cachés', !/Livres pour/.test(await texte(p)));
   await va(p, '#/coffre'); await p.type('[name=phrase]', PHRASE); await p.type('[name=encore]', PHRASE); await clic(p, '#coffre-creer button');
