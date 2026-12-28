@@ -145,9 +145,9 @@ try {
   await clic('[data-a="image-effacer"]'); await clic('[data-a="image-effacer"]'); await att(400);
   verifier('mon image retirée', (await p.$$('#mes-images img')).length === 0);
   await va('#/inventaire'); verifier('inventaire vide', /Eau potable\s*Il t’en faut 12 L/.test(await texte()));
-  await clic('[data-a="combler"][data-v="eau"]'); await p.type('#article input[name=qte]', '8,5'); await clic('#article button.principal');
+  await clic('[data-a="combler"][data-v="eau"]'); await p.type('#article input[name=volume]', '8,5'); await clic('#article button.principal');
   await clic('[data-a="combler"][data-v="nourriture"]'); await p.type('#aliment input[name=nom]', 'Chili <b>'); await p.type('#aliment input[name=kcal]', '275'); await p.type('#aliment input[name=pour]', '150'); await p.type('#aliment input[name=poids]', '400'); await p.$eval('#aliment input[name=qte]', (e) => { e.value = ''; }); await p.type('#aliment input[name=qte]', '9');
-  verifier('calories calculées en direct', /6\s597 kcal en tout\s*733 par emballage\. 3 jours pour toi/.test(await texte()));
+  verifier('calories calculées en direct', /6\s597 kcal en tout\s*733 par emballage\. 3,6 kg\. 3 jours pour toi/.test(await texte()));
   await p.$eval('#aliment input[name=expire]', (e) => { const d = new Date(Date.now() + 10 * 864e5); e.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
   await photo('11-article'); await clic('#aliment button.principal');
   const inv = await texte();
@@ -160,7 +160,7 @@ try {
   await va('#/inventaire'); await clic('[data-a="contenant"][data-c="sac"]'); await p.type('#contenant [name=nom]', 'Sac d’Alex'); await p.select('#contenant [name=a]', await p.$eval('#contenant [name=a] option:last-child', (e) => e.value));
   await p.type('#contenant [name=ou]', 'Garde-robe <b>'); await p.select('#contenant [name=p]', 'ici'); await photo('19-form-sac'); await clic('#contenant button.principal'); await att(300);
   verifier('sac créé : à qui, où, quoi y mettre', /Sac d’Alex\s*Alex\s*Garde-robe <b>\s*Vérifié à l’instant/.test(await texte()) && /Eau potable\s*Il t’en faut 6 L/.test(await texte()));
-  await clic('[data-a="combler"][data-v="eau"]'); await p.type('#article input[name=qte]', '4'); await clic('#article button.principal');
+  await clic('[data-a="combler"][data-v="eau"]'); await p.type('#article input[name=volume]', '4'); await clic('#article button.principal');
   await clic('[data-a="combler"][data-v="sifflet"]'); await clic('[data-a="ecarter"]'); verifier('sifflet écarté de ce sac seulement', /Pas dans ce sac\s*Sifflet/.test(await texte()));
   await clic('[data-a="combler"][data-v="couteau"]'); await p.type('#article input[name=qte]', '1'); await p.select('#article [name=dans]', await p.$$eval('#article [name=dans] option', (l) => l.find((o) => o.textContent === 'Cave').value)); await clic('#article button.principal');
   verifier('ajouté à la cave, pas au sac', !/Dedans[\s\S]*Couteau[\s\S]*Tout est là/.test(await texte()));
@@ -168,6 +168,22 @@ try {
   await va('#/inventaire/maison'); await p.evaluate(() => [...document.querySelectorAll('.article .ligne')].find((b) => /Chili/.test(b.textContent)).click()); await clic('[data-a="deplacer"]');
   await p.$eval('#deplacer [name=qte]', (e) => { e.value = ''; }); await p.type('#deplacer [name=qte]', '3'); await clic('#deplacer button.principal');
   verifier('3 emballages déplacés, 6 restent', /Chili <b>\s*4\s398 kcal/.test(await texte()));
+  // Réserves fixes : deux chauffe-eau et cent kilos de riz comptent à la maison, pas dans l'auto.
+  const jours = async (titre) => p.evaluate((t) => { const h = [...document.querySelectorAll('.chrono')].find((x) => x.querySelector('h2')?.textContent === t); return [...h.querySelectorAll('.jauges b')].map((b) => parseInt(b.textContent)); }, titre);
+  await va('#/inventaire'); const avant = [await jours('Tu restes à la maison'), await jours('Tu pars en auto')];
+  await clic('[data-a="article"]'); await clic('[data-a="modele-eau"][data-v="0"]'); await p.keyboard.type('2');
+  verifier('chauffe-eau : litres et jours en direct', /363,7 L en tout\s*90 jours pour toi/.test(await texte()) && await p.$eval('#article [name=emporte]', (e) => e.value === 'rien')); await photo('23-chauffe-eau'); await clic('#article button.principal');
+  await clic('[data-a="aliment"]'); await p.type('#aliment [name=nom]', 'riz blanc'); await clic('[data-a="choisir-aliment"]'); await p.type('#aliment [name=poids]', '25000'); await p.$eval('#aliment [name=qte]', (e) => { e.value = ''; }); await p.type('#aliment [name=qte]', '4');
+  verifier('baril de 25 kg proposé comme fixe', /100 kg/.test(await texte()) && await p.$eval('#aliment [name=emporte]', (e) => e.value === 'rien'));
+  await p.select('#aliment [name=emporte]', 'part'); await clic('#aliment button.principal'); verifier('combien emporter, demandé', /Écris combien d’emballages/.test(await texte()));
+  await p.type('#aliment [name=part]', '0,4'); await photo('24-riz'); await clic('#aliment button.principal');
+  await clic('[data-a="article"]'); await clic('[data-a="modele-eau"][data-v="4"]'); await p.type('#article [name=volume]', '200'); await clic('#article button.principal');
+  await p.$eval('#vue', (e) => { e.scrollTop = 0; }); await att(3500); await photo('25-previsions');
+  const reste = await jours('Tu restes à la maison'), auto = await jours('Tu pars en auto');
+  verifier(`fixe compté à la maison seulement (${JSON.stringify([avant, reste, auto])})`, reste[0] === Math.floor((8.5 + 4 + 363.7) / 4) && reste[1] > 160 && auto[0] === avant[1][0] && auto[1] > avant[1][1] && auto[1] < 25 && /200 L à traiter, soit 50 jours de plus/.test(await texte()) && /L’eau manque en premier/.test(await texte()));
+  await va('#/inventaire/maison'); verifier('réserves fixes marquées', /Chauffe-eau 40 gallons\s*363,7 L en tout, reste à la maison/.test(await texte()) && /0,4 sur 4 à emporter/.test(await texte()));
+  verifier('prévisions sans débordement', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  for (const nom of ['Chauffe-eau', 'Riz blanc', 'Baril']) { await p.evaluate((n) => [...document.querySelectorAll('.article .ligne')].find((b) => b.textContent.includes(n)).click(), nom); await clic('[data-a="effacer-article"]'); await clic('[data-a="effacer-article"]'); await att(150); }
   // Aliment choisi dans la liste de Santé Canada, rangé dans le sac.
   await va('#/sacs'); await p.$eval('#vue .liste a', (e) => e.click()); await clic('[data-a="aliment"]'); await p.type('#aliment input[name=nom]', 'beurre arach'); await photo('20-propositions');
   await clic('[data-a="choisir-aliment"]'); await p.type('#aliment input[name=poids]', '500'); verifier('beurre d’arachide : 589 kcal pour 100 g', /2\s945 kcal en tout/.test(await texte())); await photo('20-aliment'); await clic('#aliment button.principal');
@@ -188,7 +204,7 @@ try {
   // Un article noté en repas avant la 0.9 garde sa valeur, marquée comme estimée.
   await p.evaluate(() => { const k = 'survie.inventaire', l = JSON.parse(localStorage[k]); l.push({ id: 'vieux', type: 'nourriture', nom: 'Vieux repas', qte: 3 }); localStorage[k] = JSON.stringify(l); }); await p.reload(); await att(700);
   verifier('ancien repas converti', /Vieux repas\s*2\s200 kcal, estimées/.test(await texte())); await p.evaluate(() => [...document.querySelectorAll('.article .ligne')].find((b) => /Vieux/.test(b.textContent)).click()); await clic('[data-a="effacer-article"]'); await clic('[data-a="effacer-article"]');
-  await va('#/inventaire'); verifier('deux calculs séparés', /Eau\s*3 jours\s*Nourriture\s*5 jours[\s\S]*Dehors, avec tes sacs seulement\s*Eau à boire\s*2 jours\s*Nourriture\s*3 jours/.test(await texte()));
+  await va('#/inventaire'); verifier('deux calculs séparés', /Eau\s*3 jours\s*Nourriture\s*5 jours[\s\S]*Tu pars à pied, avec tes sacs\s*Eau à boire\s*2 jours\s*Nourriture\s*3 jours/.test(await texte()));
   await p.$eval('#vue', (e) => { e.scrollTop = 0; }); await photo('19-inventaire'); await p.type('#cherche', 'couteau'); verifier('retrouvé : dans la cave', /Couteau[^\n]*\s*Cave/.test(await texte()));
   await p.$eval('#cherche', (e) => e.scrollIntoView()); await photo('19-cherche');
   await va('#/'); await clic('[data-v="bugout"]'); verifier('bugout : où est le sac, dès l’accueil', /Mes sacs\s*Sac d’Alex : Garde-robe <b>/.test(await texte())); await photo('19-bugout');

@@ -9,7 +9,17 @@ export interface Essentiel { id: string; nom: string; unite: string; besoin: (f:
 export interface Article { id: string; type: string; nom: string; qte: number; /** AAAA-MM-JJ */ expire?: string; /** Contenant où c'est rangé. Absent : à la maison. */ dans?: string;
   /** Nourriture : calories d'un emballage. Absent : noté en repas avant la 0.9. */ kcal?: number;
   /** Ce qui a été saisi, pour le corriger : calories, pour combien de grammes, grammes par emballage. */ etiquette?: { kcal: number; pour?: number; poids?: number };
-  /** Demande de l'eau et une cuisson. */ cuire?: boolean }
+  /** Demande de l'eau et une cuisson. */ cuire?: boolean;
+  /** Eau, essence : litres dans chaque contenant. Absent : la quantité est déjà en litres. */ format?: number;
+  /** Volume tel que saisi, pour le corriger. */ volume?: { n: number; unite: UniteVolume };
+  /** À quoi sert cette eau. Absent : prête à boire. */ eau?: UsageEau;
+  /** Combien on peut en emporter en auto. Absent : tout. 0 : reste à la maison (chauffe-eau, baril). */ emporte?: number;
+  /** Au congélateur : perdu après 2 jours de panne. */ gel?: boolean }
+export type UsageEau = 'boire' | 'traiter' | 'laver';
+export type UniteVolume = 'L' | 'gal' | 'galUS';
+/** Au Québec, un chauffe-eau de « 40 gallons » contient 182 L : ce sont des gallons impériaux. */
+export const LITRES: Record<UniteVolume, number> = { L: 1, gal: 4.54609, galUS: 3.785412 };
+export const enLitres = (v: { n: number; unite: UniteVolume }) => Math.round(v.n * LITRES[v.unite] * 100) / 100;
 /** Un sac ou un endroit où des choses sont rangées. */
 export interface Contenant {
   id: string; genre: 'sac' | 'lieu'; nom: string;
@@ -29,7 +39,17 @@ export const KCAL_REPAS = KCAL_ADULTE / REPAS_PAR_JOUR;
 export const kcalParJour = (f: Foyer) => KCAL_ADULTE * (f.ages.length ? f.ages.reduce((s, a) => s + part(a), 0) : f.personnes);
 export const estNourriture = (type: string) => type === 'nourriture' || type.startsWith('repas-');
 /** Ce qu'un article apporte, dans l'unité de son besoin : des calories pour la nourriture. */
-export const apport = (a: Article) => (estNourriture(a.type) ? a.qte * (a.kcal ?? KCAL_REPAS) : a.qte);
+export const apport = (a: Article) => (estNourriture(a.type) ? a.qte * (a.kcal ?? KCAL_REPAS) : a.qte * (a.format ?? 1));
+/** Ce qui se compte en contenants de tant de litres. */
+export const enVolume = (type: string) => type === 'eau' || type === 'essence';
+/** Poids en kilos, quand on le connaît. L'eau pèse 1 kg par litre, l'essence environ 0,75. */
+export const poids = (a: Article): number | null => (a.type === 'eau' ? apport(a) : a.type === 'essence' ? apport(a) * 0.75 : a.etiquette?.poids ? (a.qte * a.etiquette.poids) / 1000 : null);
+/** Un seul contenant trop lourd pour être porté : proposé comme fixe. */
+export const TROP_LOURD_KG = 25;
+/** Un congélateur plein garde le froid environ 48 h (Santé Canada). */
+export const JOURS_CONGELE = 2;
+/** La part qu'on peut mettre dans l'auto : rien de fixe, rien de congelé, rien de périmé. */
+export const emportables = (l: Article[]): Article[] => l.filter((a) => !a.gel).map((a) => ({ ...a, qte: Math.min(a.qte, a.emporte ?? a.qte) })).filter((a) => a.qte > 0);
 /** Calories d'un emballage. L'étiquette les donne par portion : sans portion ni poids, le chiffre vaut pour l'emballage. */
 export const kcalEmballage = (e: { kcal: number; pour?: number; poids?: number }) => Math.round(e.pour && e.poids ? (e.kcal / e.pour) * e.poids : e.kcal);
 
@@ -82,6 +102,9 @@ export const essentielsSac = (f: Foyer, special: Special[] = []): Essentiel[] =>
   ...DU_SAC.filter((e) => !e.si || e.si(f)),
 ];
 
+/** Utile à noter, sans être un manque si on n'en a pas. */
+const DIVERS: Essentiel[] = ([['essence', 'Essence ou diesel', 'L'], ['propane', 'Propane ou butane', 'bonbonnes'], ['bois', 'Bois de chauffage', 'cordes'], ['generatrice', 'Génératrice', ''], ['rechaud', 'Réchaud ou poêle de camping', ''], ['abri', 'Tente ou bâche', ''], ['outils', 'Outils', '']] as const).map(([id, nom, unite]) => ({ id, nom, unite, besoin: () => 0 }));
+
 const MS_JOUR = 864e5;
 /** Nombre de jours avant la date, compté en jours du calendrier local. Négatif si c'est passé. */
 export function joursAvant(date: string, maintenant = new Date()): number {
@@ -91,12 +114,19 @@ export function joursAvant(date: string, maintenant = new Date()): number {
 export const perime = (a: Article, maintenant?: Date) => !!a.expire && joursAvant(a.expire, maintenant) < 0;
 
 export interface Ligne { e: Essentiel; a: number; besoin: number; etat: 'ok' | 'partiel' | 'manque' }
-export interface Bilan { lignes: Ligne[]; manquants: Ligne[]; eau: number; nourriture: number; bientot: Article[] }
+export interface Bilan { lignes: Ligne[]; manquants: Ligne[]; eau: number; nourriture: number; bientot: Article[];
+  /** Litres à traiter avant de boire, et litres pour laver ou la toilette : pas dans les jours d'eau. */ aTraiter: number; laver: number }
 
 /** Ce qui est périmé ne compte pas dans les réserves. */
 export function bilan(articles: Article[], f: Foyer, ignores: string[] = [], maintenant = new Date(), liste = essentielsDe(f)): Bilan {
   const compte = (a: Article, type: string) => a.type === type || (type === 'nourriture' && a.type.startsWith('repas-'));
-  const total = (type: string) => articles.filter((a) => compte(a, type) && !perime(a, maintenant)).reduce((s, a) => s + apport(a), 0);
+  const bons = articles.filter((a) => !perime(a, maintenant)), somme = (l: Article[]) => l.reduce((s, a) => s + apport(a), 0);
+  const eau = (u: UsageEau) => somme(bons.filter((a) => a.type === 'eau' && (a.eau ?? 'boire') === u));
+  const total = (type: string) => {
+    if (type === 'eau') return eau('boire');
+    const l = bons.filter((a) => compte(a, type));
+    return type === 'nourriture' ? somme(l.filter((a) => !a.gel)) + Math.min(somme(l.filter((a) => a.gel)), kcalParJour(f) * JOURS_CONGELE) : somme(l);
+  };
   const lignes = liste.filter((e) => !ignores.includes(e.id)).map((e): Ligne => {
     const a = total(e.id), besoin = e.besoin(f);
     return { e, a, besoin, etat: a >= besoin - 1e-6 ? 'ok' : a > 0 ? 'partiel' : 'manque' };
@@ -105,6 +135,7 @@ export function bilan(articles: Article[], f: Foyer, ignores: string[] = [], mai
     lignes, manquants: lignes.filter((l) => l.etat !== 'ok'),
     eau: Math.floor(total('eau') / eauParJour(f)),
     nourriture: kcalParJour(f) ? Math.floor(total('nourriture') / kcalParJour(f) + 1e-6) : 0,
+    aTraiter: eau('traiter'), laver: eau('laver'),
     bientot: articles.filter((a) => a.qte > 0 && a.expire && joursAvant(a.expire, maintenant) <= 60).sort((a, b) => a.expire!.localeCompare(b.expire!)),
   };
 }
@@ -115,6 +146,12 @@ export function tenirAvecSacs(articles: Article[], f: Foyer, maintenant = new Da
   return { eau: Math.floor(eau / (f.personnes * EAU_A_BOIRE + f.eauEnPlus) + 1e-9), nourriture: b.nourriture, sansCuisson: bilan(articles.filter((a) => !a.cuire), f, [], maintenant).nourriture };
 }
 
+/** Partir en auto : les sacs et ce qui se déplace. `kg` : ce dont le poids est connu; `sansPoids` : le reste. */
+export function tenirEnAuto(articles: Article[], f: Foyer, maintenant = new Date()) {
+  const l = emportables(articles).filter((a) => !perime(a, maintenant) && (a.eau ?? 'boire') === 'boire');
+  return { ...tenirAvecSacs(l, f, maintenant), kg: Math.round(l.reduce((s, a) => s + (poids(a) ?? 0), 0)), sansPoids: l.filter((a) => estNourriture(a.type) && poids(a) === null).length };
+}
+
 /** Vérifier un sac tous les 6 mois : piles, dates, vêtements de saison. */
 export function prochaineVerif(c: Contenant): number { const d = new Date(c.verifie), j = d.getDate(); d.setMonth(d.getMonth() + 6); if (d.getDate() !== j) d.setDate(0); return d.getTime(); }
 
@@ -122,10 +159,13 @@ export function prochaineVerif(c: Contenant): number { const d = new Date(c.veri
 export function deplacer(l: Article[], id: string, vers: string, qte: number, neuf = () => crypto.randomUUID() as string): Article[] {
   const a = l.find((x) => x.id === id);
   if (!a || endroit(a) === vers || qte <= 0) return l;
-  const n = Math.min(qte, a.qte), jumeau = l.find((x) => endroit(x) === vers && x.type === a.type && x.nom === a.nom && x.expire === a.expire && x.kcal === a.kcal);
+  const memes = (x: Article) => (['type', 'nom', 'expire', 'kcal', 'format', 'eau', 'gel'] as const).every((k) => x[k] === a[k]);
+  const n = Math.min(qte, a.qte), jumeau = l.find((x) => endroit(x) === vers && memes(x));
   const arrondir = (x: number) => Math.round(x * 100) / 100, reste = arrondir(a.qte - n);
-  const r = reste > 0 ? l.map((x) => (x === a ? { ...a, qte: reste } : x)) : l.filter((x) => x !== a);
-  return jumeau ? r.map((x) => (x === jumeau ? { ...x, qte: arrondir(x.qte + n) } : x)) : [...r, { ...a, id: reste > 0 ? neuf() : a.id, qte: n, dans: vers }];
+  // Ce qui part est d'abord ce qui se transporte; le reste garde ce qui lui revient.
+  const mobile = a.emporte === undefined ? undefined : Math.min(n, a.emporte), avec = (x: Article, q: number, m?: number): Article => { const { emporte: _, ...y } = x; return { ...y, qte: q, ...(m === undefined || m >= q ? {} : { emporte: arrondir(m) }) }; };
+  const r = reste > 0 ? l.map((x) => (x === a ? avec(a, reste, mobile === undefined ? undefined : a.emporte! - mobile) : x)) : l.filter((x) => x !== a);
+  return jumeau ? r.map((x) => (x === jumeau ? avec(x, arrondir(x.qte + n), (x.emporte ?? x.qte) + (mobile ?? n)) : x)) : [...r, { ...avec(a, n, mobile), id: reste > 0 ? neuf() : a.id, dans: vers }];
 }
 
 /** « 1,5 » ou « 1.5 »; null si ce n'est pas une quantité. */
@@ -146,9 +186,9 @@ export const inventaire = {
     return { personnes: l.length || r.personnes, ages: l.map((p) => ageDe(p)), jours: r.jours, animaux: famille.animaux, eauEnPlus: famille.special.eau, special: famille.special.liste };
   },
   essentiels: () => essentielsDe(inventaire.foyer()),
-  essentiel: (id: string) => inventaire.essentiels().find((e) => e.id === id) ?? ESSENTIELS.find((e) => e.id === id) ?? DU_SAC.find((e) => e.id === id),
+  essentiel: (id: string) => inventaire.essentiels().find((e) => e.id === id) ?? ESSENTIELS.find((e) => e.id === id) ?? DU_SAC.find((e) => e.id === id) ?? DIVERS.find((e) => e.id === id),
   /** Tout ce qu'on peut choisir en ajoutant un article. */
-  types: () => { const l = inventaire.essentiels(); return [...l, ...DU_SAC.filter((d) => !l.some((e) => e.id === d.id) && !d.si)]; },
+  types: () => { const l = inventaire.essentiels(); return [...l, ...DU_SAC.filter((d) => !l.some((e) => e.id === d.id) && !d.si), ...DIVERS]; },
   contenant: (id: string) => inventaire.contenants.find((c) => c.id === id),
   sacs: () => inventaire.contenants.filter((c) => c.genre === 'sac'),
   lieux: () => inventaire.contenants.filter((c) => c.genre === 'lieu'),
@@ -156,6 +196,7 @@ export const inventaire = {
   /** À la maison : tout ce qui n'est pas rangé au loin, sacs compris. */
   bilan: () => bilan(inventaire.articles.filter((a) => !inventaire.contenant(endroit(a))?.loin), inventaire.foyer(), inventaire.reglages.ignores),
   tenirAvecSacs: () => tenirAvecSacs(inventaire.articles.filter((a) => inventaire.contenant(endroit(a))?.genre === 'sac'), inventaire.foyer()),
+  tenirEnAuto: () => tenirEnAuto(inventaire.articles.filter((a) => !inventaire.contenant(endroit(a))?.loin), inventaire.foyer()),
   aRemplacer: () => bilan(inventaire.articles, inventaire.foyer()).bientot,
   aVerifier: (maintenant = Date.now()) => inventaire.sacs().filter((c) => prochaineVerif(c) <= maintenant),
   proprietaire: (c: Contenant): Personne | undefined => famille.personnes.find((p) => p.id === c.a),
@@ -178,9 +219,15 @@ export const inventaire = {
     inventaire.contenants = inventaire.contenants.filter((c) => c.id !== id);
     setPref('inventaire', inventaire.articles); setPref('contenants', inventaire.contenants);
   },
-  deplacer(id: string, vers: string, qte: number) { inventaire.articles = deplacer(inventaire.articles, id, vers, qte); setPref('inventaire', inventaire.articles); },
+  deplacer(id: string, vers: string, qte: number) {
+    const l = deplacer(inventaire.articles, id, vers, qte);
+    // Dans un sac, tout part avec le sac.
+    inventaire.articles = inventaire.contenant(vers)?.genre === 'sac' ? l.map((a) => (endroit(a) === vers && a.emporte !== undefined ? { ...a, emporte: undefined } : a)) : l;
+    setPref('inventaire', inventaire.articles);
+  },
   enregistrer(a: Omit<Article, 'id'>, id?: string) {
     const n = { ...a, id: id || crypto.randomUUID() };
+    if (inventaire.contenant(endroit(n))?.genre === 'sac') n.emporte = undefined;
     inventaire.articles = id ? inventaire.articles.map((x) => (x.id === id ? n : x)) : [...inventaire.articles, n];
     setPref('inventaire', inventaire.articles);
   },
