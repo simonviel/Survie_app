@@ -2,6 +2,7 @@ import type { StyleSpecification, LayerSpecification } from 'maplibre-gl';
 import { feature, mesh } from 'topojson-client';
 import { detaillee, type Trou } from '../lib/trous';
 import type { Zone } from '../lib/tuiles';
+import type { PointTrace } from '../lib/trace';
 import monde from 'world-atlas/countries-50m.json';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -20,8 +21,10 @@ export const contours = (zones: Zone[]): any => ({ type: 'FeatureCollection', fe
 /** Un trait entre les bords de deux groupes de zones qui ne se touchent pas. */
 export const traitsTrous = (l: Trou[]): any => ({ type: 'FeatureCollection', features: l.map((t) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[t.a.lon, t.a.lat], [t.b.lon, t.b.lat]] } })) });
 
+export const ligneTrace = (l: PointTrace[]): any => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: l.length > 1 ? l.map(([, lat, lon]) => [lon, lat]) : [] } });
+
 /** Carte de terrain : l'eau, le bois et les chemins ressortent plus que les commerces. */
-export function styleCarte(sombre: boolean, zones: Zone[], lesTrous: Trou[]): StyleSpecification {
+export function styleCarte(sombre: boolean, zones: Zone[], lesTrous: Trou[], chemin: PointTrace[] = []): StyleSpecification {
   const c = sombre
     ? { mer: '#1f4d6b', terre: '#18282c', bois: '#1d4034', bati: '#263c42', route: '#5a7178', route2: '#b99a4b', sentier: '#e0a45a', texte: '#dce8e4', halo: '#10201f', eau: '#7fb8d6', limite: '#54707a', secours: '#ff8a75' }
     : { mer: '#a9d0e3', terre: '#f1f4ee', bois: '#cfe3c6', bati: '#d9d6cf', route: '#ffffff', route2: '#f3c04c', sentier: '#a1480c', texte: '#13231f', halo: '#ffffff', eau: '#1d5f8a', limite: '#7d8b8a', secours: '#b3261e' };
@@ -36,6 +39,7 @@ export function styleCarte(sombre: boolean, zones: Zone[], lesTrous: Trou[]): St
       frontieres: { type: 'geojson', data: mesh(m, m.objects.countries, (a: any, b: any) => a !== b) as any },
       zones: { type: 'geojson', data: contours(zones) },
       trous: { type: 'geojson', data: traitsTrous(lesTrous) },
+      chemin: { type: 'geojson', data: ligneTrace(chemin) },
       tuiles: { type: 'vector', tiles: ['hors://{z}/{x}/{y}'], minzoom: 0, maxzoom: 14, sparse: true, attribution: '© OpenMapTiles © OpenStreetMap, OpenFreeMap' },
     },
     layers: [
@@ -55,6 +59,7 @@ export function styleCarte(sombre: boolean, zones: Zone[], lesTrous: Trou[]): St
       ligne('frontiere-prov', ['<=', ['get', 'admin_level'], 4], c.limite, 1.2, { 'line-dasharray': [5, 3] }, 'boundary'),
       { id: 'zone', type: 'line', source: 'zones', filter: ['get', 'complet'], paint: { 'line-color': c.sentier, 'line-width': 3 } },
       { id: 'zone-partielle', type: 'line', source: 'zones', filter: ['!', ['get', 'complet']], paint: { 'line-color': c.sentier, 'line-width': 2, 'line-dasharray': [3, 3] } },
+      { id: 'chemin', type: 'line', source: 'chemin', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#2f7bff', 'line-width': 5, 'line-opacity': 0.85 } },
       texte('nom-rue', 'transportation_name', null, 12, c.texte, { 'symbol-placement': 'line' }, 13),
       texte('nom-eau', 'water_name', null, 13, c.eau, {}, 8),
       texte('nom-ruisseau', 'waterway', null, 12, c.eau, { 'symbol-placement': 'line' }, 12),

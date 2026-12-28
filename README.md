@@ -6,6 +6,8 @@ App Android personnelle pour les pannes prolongées et les évacuations. Tout ma
 - Carte et GPS hors ligne, avec les trous entre les zones téléchargées.
 - Coffre chiffré (AES-256-GCM, phrase secrète) pour les papiers importants, avec copie de secours chiffrée.
 - Inventaire selon la famille (âges, besoins particuliers) : ce qu’il y a, combien de jours ça dure, ce qui manque.
+- Lieux utiles tirés des cartes, trajet enregistré pour revenir sur ses pas, plan familial à partager.
+- Images de la personne ajoutées aux guides, gardées sur son téléphone seulement.
 - Messages par radio MeshCore (Bluetooth) et de proche en proche avec bitchat.
 - Livres Kiwix, fréquences radio et prévisions gardées.
 

@@ -1,6 +1,6 @@
 {
   "name": "survie",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "",
   "main": "index.js",
   "scripts": {
@@ -18,8 +18,10 @@
     "@fontsource/barlow": "^6.0.1",
     "@fontsource/barlow-condensed": "^6.0.1",
     "@liamcottle/meshcore.js": "^1.15.1",
+    "@mapbox/vector-tile": "^3.0.0",
     "geomagnetism": "^0.2.0",
     "maplibre-gl": "^6.23.1",
+    "pbf": "^5.2.1",
     "pdfjs-dist": "^6.5.438",
     "topojson-client": "^3.1.0",
     "world-atlas": "^2.0.2"

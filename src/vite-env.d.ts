@@ -9,3 +9,4 @@ declare module '@liamcottle/meshcore.js/src/connection/connection.js' {
 }
 declare module '@liamcottle/meshcore.js/src/constants.js' { const c: any; export default c; }
 declare module '@liamcottle/meshcore.js/src/buffer_writer.js' { const c: any; export default c; }
+declare const __VERSION__: string;

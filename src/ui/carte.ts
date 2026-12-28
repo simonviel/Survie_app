@@ -6,7 +6,8 @@ import { capActuel, estRecent, gps, surGps } from '../lib/gps';
 import type { Contact } from '../lib/radio';
 import { pref, setPref } from '../lib/prefs';
 import { chargerTuile, planifier, ZOOM_MAX, type Bbox, type Zone } from '../lib/tuiles';
-import { contours, styleCarte, traitsTrous } from './style-carte';
+import type { PointTrace } from '../lib/trace';
+import { contours, ligneTrace, styleCarte, traitsTrous } from './style-carte';
 import { fmtDistance } from '../lib/geo';
 import type { Trou } from '../lib/trous';
 import type { Point } from '../lib/points';
@@ -22,18 +23,19 @@ let marques: Marker[] = [];
 let sombre: boolean | null = null;
 let gardees: Zone[] = [];
 let lesTrous: Trou[] = [];
+let chemin: PointTrace[] = [];
 let marquesTrous: Marker[] = [];
 
 const el = (classe: string, texte = '') => { const d = document.createElement('div'); d.className = classe; d.textContent = texte; return d; };
 
 export async function creerCarte(cont: HTMLElement, nuit: boolean, surAppui: (p: Pos) => void, surBouge: () => void): Promise<Carte> {
-  if (carte) { if (sombre !== nuit) { sombre = nuit; carte.setStyle(styleCarte(nuit, gardees, lesTrous)); } carte.resize(); return carte; }
+  if (carte) { if (sombre !== nuit) { sombre = nuit; carte.setStyle(styleCarte(nuit, gardees, lesTrous, chemin)); } carte.resize(); return carte; }
   // Sans adresse de polices, MapLibre dessine le texte avec celles de l'app : il faut les charger avant.
   await Promise.all([document.fonts.load('400 24px Barlow'), document.fonts.load('600 24px Barlow')]);
   sombre = nuit;
   const f = gps.fix;
   const vue = pref<{ c: [number, number]; z: number }>('vueCarte', f ? { c: [f.lon, f.lat], z: 12 } : { c: [-72.5, 46.8], z: 5 });
-  carte = new Carte({ container: cont, style: styleCarte(nuit, gardees, lesTrous), center: vue.c, zoom: vue.z, maxZoom: 18, attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false });
+  carte = new Carte({ container: cont, style: styleCarte(nuit, gardees, lesTrous, chemin), center: vue.c, zoom: vue.z, maxZoom: 18, attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false });
   carte.touchZoomRotate.disableRotation();
   carte.on('error', () => { /* tuile absente hors ligne : la carte garde le niveau inférieur */ });
   carte.on('dragstart', () => { suivre = false; });
@@ -87,6 +89,8 @@ export function poserZones(zones: Zone[], l: Trou[], combler: (i: number) => voi
     return new Marker({ element: b }).setLngLat([(t.a.lon + t.b.lon) / 2, (t.a.lat + t.b.lat) / 2]).addTo(carte!);
   });
 }
+
+export function poserChemin(l: PointTrace[]) { chemin = l; carte?.getSource<GeoJSONSource>('chemin')?.setData(ligneTrace(l)); }
 
 export function poserMarques(points: Point[], contacts: Contact[], ouvrir: (t: 'point' | 'contact', id: string) => void) {
   if (!carte) return;

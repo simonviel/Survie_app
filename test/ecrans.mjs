@@ -5,6 +5,8 @@ import { preview } from 'vite';
 const req = createRequire(import.meta.url);
 const vt = req('geojson-vt'); const geojsonvt = vt.default ?? vt; const vtpbf = req('vt-pbf');
 const out = process.argv[2] ?? '/tmp/shots';
+const IMAGE = `${out}/grande-image.png`;
+await req('sharp')({ create: { width: 2400, height: 1500, channels: 3, background: '#4a7' } }).png().toFile(IMAGE);
 const f = (type, coordinates, properties) => ({ type: 'Feature', properties, geometry: { type, coordinates } });
 const fc = (...features) => new geojsonvt({ type: 'FeatureCollection', features }, { maxZoom: 14, indexMaxZoom: 5 });
 const couches = {
@@ -12,7 +14,7 @@ const couches = {
   landcover: fc(f('Polygon', [[[-73.61, 45.49], [-73.58, 45.49], [-73.58, 45.515], [-73.61, 45.515], [-73.61, 45.49]]], { class: 'wood' })),
   transportation: fc(f('LineString', [[-73.7, 45.5], [-73.4, 45.54]], { class: 'motorway' }), f('LineString', [[-73.6, 45.4], [-73.55, 45.6]], { class: 'minor' }), f('LineString', [[-73.61, 45.495], [-73.595, 45.505], [-73.58, 45.5]], { class: 'path' })),
   place: fc(f('Point', [-73.5673, 45.52], { class: 'city', name: 'Montréal', rank: 1 })),
-  poi: fc(f('Point', [-73.575, 45.505], { class: 'hospital', name: 'Hôpital' })),
+  poi: fc(f('Point', [-73.575, 45.505], { class: 'hospital', subclass: 'hospital', name: 'Hôpital' })),
 };
 const tuile = (z, x, y) => { const o = {}; for (const [k, i] of Object.entries(couches)) { const t = i.getTile(z, x, y); if (t) o[k] = t; } return Buffer.from(vtpbf.fromGeojsonVt(o, { version: 2 })); };
 
@@ -81,8 +83,9 @@ try {
     return vus;
   });
   const guides = Object.keys(prof).filter((h) => h.startsWith('#/guide/'));
-  verifier(`tout à 3 touchers au plus (${guides.length} guides)`, guides.length === 44 && Object.values(prof).every((n) => n <= 3));
+  verifier(`tout à 3 touchers au plus (${guides.length} guides)`, guides.length === 44 && ['#/lieux', '#/plan', '#/coffre'].every((h) => prof[h] === 1) && Object.values(prof).every((n) => n <= 3));
   await va('#/'); verifier('panne : listes sur l’accueil', (await p.$$('#vue input[type=checkbox]')).length > 0 && /À préparer/.test(await texte()));
+  for (const m of ['bugout', 'panne']) { await clic(`[data-v="${m}"]`); verifier(`${m} : famille à remplir, en évidence`, (await p.$('.tuiles > .aremplir:first-child[href="#/famille"]')) !== null); await photo(`18-famille-${m}`); }
   await clic('[data-v="bugout"]'); verifier('bugout : aucune liste ni pastille sur l’accueil', (await p.$$('#vue input[type=checkbox], #vue .pastille')).length === 0 && !/À préparer/.test(await texte()));
   await clic('#vue a[href="#/listes"]'); verifier('bugout : le sac à un toucher', /Dans le sac/.test(await texte())); await va('#/'); await clic('[data-v="panne"]');
   await clic('.urgence'); verifier('six bulles', (await p.$$('.bulles-urgence a')).length === 6); await photo('4b-bulles');
@@ -100,6 +103,31 @@ try {
   const fil = await texte();
   verifier('accusé de réception', /Bien reçu[\s\S]*reçu/.test(fil)); verifier('HTML reçu échappé', fil.includes('<b>ici</b>'));
 
+  await va('#/lieux'); await att(700); verifier('lieux utiles tirés de la carte', /Hôpital et CLSC\s*Hôpital\s*(6|7)\d0 m au nord-ouest/.test(await texte())); await photo('14-lieux');
+  await clic('#lieux a[href*="voir"]'); await att(1200); verifier('lieu ouvert sur la carte', (await p.$eval('#point input[name=nom]', (e) => e.value)) === 'Hôpital'); await photo('14b-lieu');
+  // Marche de 330 m vers le nord, puis retour demandé.
+  await va('#/trajet'); await clic('[data-a="trajet-debut"]');
+  for (let i = 1; i <= 6; i++) { await p.setGeolocation({ latitude: 45.5017 + i * 0.0005, longitude: -73.5673, accuracy: 8 }); await att(350); }
+  verifier('trajet mesuré', /(2[5-9]|3[0-4])0 m/.test(await texte())); await photo('15-trajet');
+  await va('#/'); await va('#/trajet'); await clic('[data-a="trajet-retour"]'); await att(500);
+  verifier('retour affiché sur l’accueil', /Retour sur tes pas[\s\S]*(2|3)\d0 m[\s\S]*Vers le sud, par ton chemin/.test(await texte())); await photo('15b-retour');
+  await va('#/trajet'); await p.type('#trajet-garder input', 'Boucle'); await clic('#trajet-garder button'); await att(500);
+  verifier('trajet gardé, retour toujours suivi', /Trajets gardés\s*Boucle/.test(await texte()));
+  await va('#/carte/trajet/' + await p.$eval('[data-a="trajet-effacer"]', (e) => e.dataset.v)); await att(900); await photo('15c-carte');
+  await va('#/trajet'); await p.$eval('details.region', (e) => { e.open = true; }); await clic('[data-a="trajet-retour"][data-v=""]'); await p.setGeolocation({ latitude: 45.5017, longitude: -73.5673, accuracy: 8 });
+  await va('#/plan'); await p.type('[name=r0]', 'Érable du voisin <b>'); await p.type('[name=r1]', 'Bibliothèque'); await p.select('[name=p1]', await p.$eval('[name=p1] option:last-child', (e) => e.value)); await p.type('[name=horsTel]', '418 555-0100'); await p.type('[name=contacts]', 'Voisin 450 555-0101'); await clic('#plan button.principal');
+  verifier('plan affiché, numéros à toucher', /Érable du voisin <b>/.test(await texte()) && (await p.$$('a[href="tel:4505550101"], a[href="tel:4185550100"]')).length === 2); await photo('16-plan');
+  await clic('[data-a="plan-aller"]'); verifier('rendez-vous devenu destination', /Chalet/.test(await texte()));
+  // Images de la personne : ajoutées à un guide, réduites, retrouvées après relance, retirables.
+  await va('#/guide/etouffement');
+  verifier('pas de bouton Croix-Rouge sans leur app', (await p.$('[data-a="croix-rouge"]')) === null);
+  const [choix] = await Promise.all([p.waitForFileChooser(), clic('[data-a="image-ajouter"]')]);
+  await choix.accept([IMAGE]); await p.waitForSelector('#mes-images img'); await att(400);
+  await p.reload(); await p.waitForSelector('#mes-images img'); await att(300);
+  verifier('mon image reste dans le guide, réduite', await p.$eval('#mes-images img', (i) => i.naturalWidth === 1600));
+  await p.$eval('#mes-images', (e) => e.scrollIntoView()); await photo('17-mes-images');
+  await clic('[data-a="image-effacer"]'); await clic('[data-a="image-effacer"]'); await att(400);
+  verifier('mon image retirée', (await p.$$('#mes-images img')).length === 0);
   await va('#/inventaire'); verifier('inventaire vide', /Eau potable\s*Il t’en faut 12 L/.test(await texte()));
   await clic('[data-a="combler"][data-v="eau"]'); await p.type('#article input[name=qte]', '8,5'); await clic('#article button.principal');
   await clic('[data-a="combler"][data-v="nourriture"]'); await p.type('#article input[name=nom]', 'Chili <b>'); await p.type('#article input[name=qte]', '9');

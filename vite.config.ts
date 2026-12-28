@@ -19,4 +19,5 @@ const horsLigne = (): Plugin => ({
   },
 });
 // Chemins relatifs : la version web vit dans un sous-dossier de github.io.
-export default defineConfig({ base: './', plugins: [horsLigne()], build: { target: ['chrome111', 'safari16.4'], chunkSizeWarningLimit: 3000 }, worker: { format: 'es' } });
+const version = (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version.replace(/\.0$/, '');
+export default defineConfig({ base: './', define: { __VERSION__: JSON.stringify(version) }, plugins: [horsLigne()], build: { target: ['chrome111', 'safari16.4'], chunkSizeWarningLimit: 3000 }, worker: { format: 'es' } });

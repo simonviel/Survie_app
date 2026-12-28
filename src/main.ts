@@ -18,13 +18,18 @@ import { ageDe, BESOINS, famille, groupe, type Personne } from './lib/famille';
 import { eauParJour, inventaire, repasParJour, joursAvant, lireQuantite, perime, type Article, type Ligne } from './lib/inventaire';
 import { capActuel, demarrerGps, arreterGps, estRecent, gps, releverGps, surGps } from './lib/gps';
 import { CATALOGUE, livres, taille, type Trouvaille } from './lib/livres';
+import { GENRES_LIEUX, lieuxProches, type Trouves } from './lib/lieux';
 import { maj } from './lib/maj';
 import { meteo, type Lieu, type Meteo } from './lib/meteo';
+import { croixRouge } from './lib/apps';
+import { images } from './lib/images';
 import { chargerPoints, effacerPoint, garderPoint, GENRES, points, type Genre } from './lib/points';
+import { plan, RDV, type Plan } from './lib/plan';
 import { pref, setPref } from './lib/prefs';
 import { proches } from './lib/proches';
 import { octets, Radio, type EtatMsg, type Message } from './lib/radio';
 import { chercher } from './lib/recherche';
+import { longueur, retourVers, trace } from './lib/trace';
 import { couvre, detail, planifier, supprimerZone, telecharger, zones, type Avancement, type Bbox, type Zone } from './lib/tuiles';
 import { bluetooth, horsLigne, installee, iphone, surWeb } from './lib/web';
 import { Brut, html, ico } from './ui/html';
@@ -67,7 +72,7 @@ function dessinerCadre() {
     <button class="urgence" data-a="urgence">${ico('urgence', true)}Urgence</button>`.s;
   const n = radio.nonLus();
   const onglets: [string, string, string][] = [['', 'accueil', 'Accueil'], ['guides', 'guides', 'Guides'], ['carte', 'carte', 'Carte'], ['messages', 'messages', 'Messages']];
-  const actif = r === 'guide' || r === 'livres' ? 'guides' : r === 'radio' || r === 'inventaire' || r === 'coffre' || r === 'famille' || r === 'listes' || r === 'fiche' || r === 'urgence' ? '' : r;
+  const actif = r === 'guide' || r === 'livres' ? 'guides' : r === 'radio' || r === 'inventaire' || r === 'coffre' || r === 'famille' || r === 'listes' || r === 'lieux' || r === 'trajet' || r === 'plan' || r === 'fiche' || r === 'urgence' ? '' : r;
   $('#nav').innerHTML = onglets.map(([h, i, t]) => html`<a href="#/${h}" ${actif === h ? html`aria-current="page"` : ''}>${ico(i)}<span>${t}</span>${i === 'messages' && n ? html`<b class="pastille">${n}</b>` : ''}</a>`.s).join('');
 }
 
@@ -86,10 +91,11 @@ function vueAccueil(): Brut {
   const panne = mode === 'panne';
   return html`<div id="maj">${blocMaj()}</div>${blocInstaller()}${teteIci()}${panne ? tetePanne() : ''}
     <nav class="ronds" aria-label="Guides rapides">${RACCOURCIS[mode].map(([i, t, h]) => html`<a href="${h}"><i>${ico(i)}</i>${t}</a>`)}</nav>
-    <div class="tuiles">${tuileMeteo()}${panne ? html`${tuileInventaire()}${tuile('#/famille', 'Ma famille', famille.personnes.length ? resumeFamille() : 'Âges et besoins')}` : tuile('#/listes', 'Sac et départ', 'Quoi emporter')}
-      ${tuile('#/coffre', 'Coffre', 'Papiers et numéros')}${tuile('#/fiche', 'Fiche médicale', pref('fiche', '') ? 'Remplie' : 'À remplir')}</div>
+    <div class="tuiles">${famille.personnes.length ? '' : html`<a class="aremplir" href="#/famille"><b>Ma famille</b><small>À remplir : qui vit chez toi, âges et besoins, pour calculer tes réserves.</small></a>`}${tuileMeteo()}${tuile('#/lieux', 'Lieux utiles', 'Hôpital, eau, refuge')}${tuile('#/plan', 'Plan familial', plan.existe() ? 'Où se retrouver' : 'À remplir ensemble')}
+      ${panne ? html`${tuileInventaire()}` : html`${tuileTrajet()}${tuile('#/listes', 'Sac et départ', 'Quoi emporter')}`}
+      ${famille.personnes.length ? tuile('#/famille', 'Ma famille', resumeFamille()) : ''}${tuile('#/coffre', 'Coffre', 'Papiers et numéros')}</div>
     ${panne ? blocListes() : ''}
-    <button class="discret" data-a="chercher-maj">Chercher une mise à jour</button>`;
+    <button class="discret" data-a="chercher-maj">Version ${__VERSION__}. Chercher une mise à jour</button>`;
 }
 const vueListes = () => html`${entete(mode === 'panne' ? 'Listes de panne' : 'Sac et départ', true)}${blocListes()}`;
 function blocListes(): Brut {
@@ -102,6 +108,7 @@ function blocListes(): Brut {
     ${PHASES[mode].some((p) => faites(p)) ? html`<button class="discret" data-a="decocher">Décocher toute la liste ${mode === 'panne' ? 'Panne' : 'Bugout'}</button>` : ''}
     ${mode === 'panne' ? preparation() : ''}`;
 }
+const tuileTrajet = () => tuile('#/trajet', 'Trajet', trace.actif ? `Enregistré : ${fmtDistance(longueur(trace.points))}` : trace.points.length ? 'En pause' : 'Pour revenir sur tes pas', trace.actif);
 const tuile = (h: string, titre: string, sous: string, alerte = false) => html`<a href="${h}"><b>${titre}</b><small class="${alerte ? 'alerte' : ''}">${sous}</small></a>`;
 
 /** Sur iPhone, Safari et l'icône ont chacun leurs données : ce qui est noté avant l'installation ne suit pas. */
@@ -137,18 +144,25 @@ const ou = (a: Pos & { precision?: number }, b: Pos) => { const d = distance(a, 
 const lienItineraire = (p: Pos, nom = '') => { if (iphone) return `https://maps.apple.com/?daddr=${p.lat.toFixed(6)},${p.lon.toFixed(6)}`; const c = `${p.lat.toFixed(6)},${p.lon.toFixed(6)}`; return `geo:${c}?q=${c}${nom ? `(${encodeURIComponent(nom)})` : ''}`; };
 const boutonItineraire = (p: Pos, nom?: string) => html`<a class="bouton" href="${lienItineraire(p, nom)}">${ico('fleche')}Itinéraire dans ${iphone ? 'Plans' : 'CoMaps'}</a>`;
 const dest = () => points.find((p) => p.id === destination) ?? points.find((p) => p.genre === 'ralliement') ?? null;
+/** Ce que la flèche vise : le chemin du retour s'il est demandé, sinon la destination. */
+function but(): (Pos & { nom: string; reste?: number; arrive?: boolean }) | null {
+  const l = trace.retour ? trace.aSuivre() : [];
+  if (!l.length) return dest();
+  const v = gps.fix ? retourVers(l, gps.fix) : null;
+  return v ? { ...v.cible, nom: 'Retour sur tes pas', reste: v.reste, arrive: v.arrive } : { lat: l[0][1], lon: l[0][2], nom: 'Retour sur tes pas' };
+}
 const enBref = (t: string, n: number) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t);
 /** Angles gardés en continu : passer de 359° à 1° ne fait pas faire un tour complet au cadran. */
 const angles = { rose: 0, vers: 0 };
 const suivreAngle = (n: keyof typeof angles, cible: number) => { angles[n] += ((cible - angles[n]) % 360 + 540) % 360 - 180; return angles[n].toFixed(1); };
 /** Cadran : le haut est le devant du téléphone. Sans boussole, le nord reste en haut. */
 function etatCadran() {
-  const f = gps.fix, d = dest(), h = capActuel(), c = f && d && ou(f, d) !== 'tu y es' ? cap(f, d) : null;
+  const f = gps.fix, d = but(), h = capActuel(), c = f && d && ou(f, d) !== 'tu y es' ? cap(f, d) : null;
   return { style: `--rose:${suivreAngle('rose', -(h ?? 0))}deg;--vers:${c === null ? 0 : suivreAngle('vers', c - (h ?? 0))}deg`, classe: `cadran${h === null ? ' inconnue' : ''}${c === null ? ' sans-but' : ''}` };
 }
 function texteIci(): Brut {
-  const f = gps.fix, d = dest(), h = capActuel(), cible = f && d ? ou(f, d) : '';
-  return html`${d ? html`<p>${enBref(d.nom, 28)}</p><p class="grand">${!f ? 'Distance inconnue' : cible === 'tu y es' ? 'Tu y es' : fmtDistance(distance(f, d))}</p>${f && cible !== 'tu y es' ? html`<p>Vers le ${direction(cap(f, d))}, à vol d’oiseau</p>` : ''}` : html`<p class="grand">${h === null ? 'Ma position' : `Cap ${direction(h)}`}</p>`}
+  const f = gps.fix, d = but(), h = capActuel(), cible = f && d ? (d.reste === undefined ? ou(f, d) : d.arrive ? 'tu y es' : '') : '';
+  return html`${d ? html`<p>${enBref(d.nom, 28)}</p><p class="grand">${!f ? 'Distance inconnue' : cible === 'tu y es' ? 'Tu y es' : fmtDistance(d.reste ?? distance(f, d))}</p>${f && cible !== 'tu y es' ? html`<p>Vers le ${direction(cap(f, d))}, ${d.reste === undefined ? 'à vol d’oiseau' : 'par ton chemin'}</p>` : ''}` : html`<p class="grand">${h === null ? 'Ma position' : `Cap ${direction(h)}`}</p>`}
     <p class="ou">${f ? html`<b>${fmtPos(f)}</b><small>${gps.actif && !estRecent(f) ? 'Recherche du signal… ' : ''}${estRecent(f) ? `Précis à ${Math.round(f.precision)} m` : `Relevée ${ilYA(f.temps)}`}${h === null ? '. Nord en haut' : ''}</small>` : html`<small>${gps.actif ? 'Recherche du signal GPS…' : 'Touche « Localiser » pour l’afficher'}</small>`}</p>
     ${gps.erreur ? html`<p class="alerte">${gps.erreur}</p>` : ''}`;
 }
@@ -158,7 +172,7 @@ function teteIci(): Brut {
   return html`<section class="ici"><div class="ici-haut">
       <svg id="cadran" class="${k.classe}" style="${k.style}" viewBox="0 0 120 120" role="img" aria-label="Boussole"><circle cx="60" cy="60" r="56"/><g class="rose">${[0, 45, 90, 135, 180, 225, 270, 315].map((a) => html`<path d="M60 7V${a % 90 ? 12 : 9}" transform="rotate(${a} 60 60)"/>`)}<text x="60" y="26" class="nord">N</text><text x="101" y="66">E</text><text x="60" y="107">S</text><text x="19" y="66">O</text></g><path class="vers" d="M60 32 78 80 60 70 42 80z"/><path class="aig" d="M60 34 66 60H54z"/></svg>
       <div id="ici-texte">${texteIci()}</div></div>
-    <div class="ronds"><button id="b-gps" data-a="gps">${boutonGps()}</button><a href="#/carte">${ico('carte')}Carte</a>${d ? html`<a href="${lienItineraire(d, d.nom)}">${ico('fleche')}Itinéraire</a>` : html`<a href="#/carte/ajouter">${ico('point')}Destination</a>`}<button data-a="envoyer-position">${ico('envoyer')}Envoyer</button></div></section>`;
+    <div class="ronds"><button id="b-gps" data-a="gps">${boutonGps()}</button><a href="#/carte">${ico('carte')}Carte</a>${trace.retour ? html`<a href="#/trajet">${ico('point')}Trajet</a>` : d ? html`<a href="${lienItineraire(d, d.nom)}">${ico('fleche')}Itinéraire</a>` : html`<a href="#/carte/ajouter">${ico('point')}Destination</a>`}<button data-a="envoyer-position">${ico('envoyer')}Envoyer</button></div></section>`;
 }
 /** Ne touche qu'à ce qui a changé : redessiner un bouton pendant qu'on appuie dessus ferait perdre le toucher. */
 function majIci() {
@@ -207,9 +221,36 @@ function vueGuide(id: string): Brut {
     ${g.quand ? html`<p class="quand">${g.quand}</p>` : ''}${g.appel ? html`<p class="appel">${g.appel}</p>` : ''}
     ${g.outil ? html`<button class="principal metronome" data-a="metronome" aria-pressed="${!!metronome}">${metronome ? 'Arrêter le rythme' : 'Donner le rythme (110 par minute)'}</button>` : ''}
     ${DESSINS[g.id] ? html`${new Brut(DEFS)}<ol class="etapes-dessin">${g.etapes.map((e, i) => html`<li><svg class="dessin" viewBox="0 0 320 240" aria-hidden="true">${new Brut(DESSINS[g.id][i].svg)}</svg><h3>${DESSINS[g.id][i].bref}</h3><p>${e}</p></li>`)}</ol>` : html`<ol>${g.etapes.map((e) => html`<li>${e}</li>`)}</ol>`}
+    <div id="mes-images" data-guide="${g.id}"></div>
     ${g.eviter ? html`<h2>À éviter</h2><ul class="eviter">${g.eviter.map((e) => html`<li>${e}</li>`)}</ul>` : ''}
     ${g.savoir ? html`<h2>Bon à savoir</h2><ul>${g.savoir.map((e) => html`<li>${e}</li>`)}</ul>` : ''}
-    <p class="source">${g.sources.length ? `D’après : ${g.sources.join('; ')}. Résumé, ne remplace pas une formation.` : 'Connaissances générales, sans source officielle. Fais valider ou pratique avant d’en dépendre.'}</p></article>`;
+    <p class="source">${g.sources.length ? `D’après : ${g.sources.join('; ')}. Résumé, ne remplace pas une formation.` : 'Connaissances générales, sans source officielle. Fais valider ou pratique avant d’en dépendre.'}</p>
+    <button class="large" data-a="image-ajouter" data-v="${g.id}">Ajouter mes images à ce guide</button>
+    ${g.cat === 'soins' && aCroixRouge ? html`<button class="large" data-a="croix-rouge">Ouvrir l’app de la Croix-Rouge</button><p class="note">Elle s’ouvre à son accueil, pas sur ce sujet.</p>` : ''}</article>`;
+}
+let aCroixRouge = false;
+const chercherCroixRouge = () => croixRouge.installee().then((x) => { if (x !== aCroixRouge) { aCroixRouge = x; if (route()[0] === 'guide') dessiner(true); } });
+let adresses: string[] = [];
+/** Les images de la personne, chargées après la page pour ne jamais retarder les gestes. */
+async function mesImages() {
+  const id = $('#mes-images')?.dataset.guide;
+  adresses.forEach((u) => URL.revokeObjectURL(u)); adresses = [];
+  if (!id) return;
+  const l = await images.du(id).catch(() => []);
+  const e = $('#mes-images');
+  if (e?.dataset.guide !== id || !l.length) return;
+  const vues = l.map((i) => URL.createObjectURL(i.image));
+  adresses.push(...vues);
+  e.innerHTML = html`<h2>Mes images</h2>${l.map((i, n) => html`<figure><img src="${vues[n]}" alt="Mon image ${n + 1}"><button data-a="image-effacer" data-v="${i.id}">Retirer</button></figure>`)}`.s;
+}
+function choisirImages(id: string) {
+  const i = document.createElement('input');
+  i.type = 'file'; i.accept = 'image/*'; i.multiple = true;
+  i.addEventListener('change', async () => {
+    try { await images.ajouter(id, [...(i.files ?? [])]); avis('Ajouté. Tes images restent sur ce téléphone.'); } catch (e) { avis((e as Error).message); }
+    await mesImages(); $('#mes-images')?.scrollIntoView({ block: 'start' });
+  });
+  i.click();
 }
 
 // ------------------------------------------------------------------ Livres Kiwix
@@ -267,6 +308,61 @@ function vueInventaire(): Brut {
     ${ecartes.length ? html`<h2>Pas pour toi</h2><ul class="liste">${ecartes.map((e) => html`<li><button class="ligne" data-a="reprendre" data-v="${e.id}"><span>${e.nom}</span><small>Remettre</small></button></li>`)}</ul>` : ''}
     <p class="note">Liste tirée de Québec.ca et de Canada.ca, avec quelques ajouts. Par jour, il te faut ${nb(Math.round(eauParJour(f) * 10) / 10)} L d’eau et l’équivalent de ${nb(Math.round(repasParJour(f) * 10) / 10)} repas d’adulte. L’eau sert à boire, cuisiner et se laver : 4 litres chacun, enfants compris.</p>`;
 }
+// ------------------------------------------------------------------ Lieux utiles
+const cadreLieux = () => gps.fix ?? dest();
+function vueLieux(): Brut {
+  const c = cadreLieux();
+  return html`${entete('Lieux utiles', true)}<div id="lieux"><p class="note">${c ? 'Recherche dans tes cartes…' : 'Je ne sais pas où tu es. Localise-toi, puis reviens ici.'}</p></div>${c ? '' : html`<button class="principal large" data-a="gps">Me localiser</button>`}`;
+}
+let rechercheLieux = 0;
+async function chercherLieux() {
+  const c = cadreLieux(), moi = ++rechercheLieux; if (!c) return;
+  const ici = () => moi === rechercheLieux && route()[0] === 'lieux';
+  const montrer = (t: Trouves, fini: boolean) => { if (ici()) $('#lieux').innerHTML = listeLieux(t, c, fini).s; };
+  const { trouves, tuiles } = await lieuxProches(c, (t) => montrer(t, false), ici);
+  if (tuiles) montrer(trouves, true);
+  else if (ici()) $('#lieux').innerHTML = html`<p class="note">Aucune carte détaillée de ce coin sur ton téléphone. Télécharge la zone pendant que tu as du réseau.</p><a class="bouton principal large" href="#/carte/zones">Télécharger la zone</a>`.s;
+}
+function listeLieux(t: Trouves, c: Pos, fini: boolean): Brut {
+  return html`<p class="note">Autour de ${gps.fix ? (estRecent(gps.fix) ? 'toi' : `ta position ${ilYA(gps.fix.temps)}`) : 'ta destination'}, d’après tes cartes téléchargées. Un lieu peut être fermé ou avoir déménagé.${fini ? '' : ' Recherche…'}</p>
+    ${GENRES_LIEUX.map((g) => { const l = t.get(g.id)!; return html`<section class="phase"><h2>${g.nom}</h2>${g.note ? html`<p class="note">${g.note}</p>` : ''}${l.length ? html`<ul class="liste">${l.map((x) => html`<li><a class="ligne" href="#/carte/voir/${x.lat.toFixed(6)},${x.lon.toFixed(6)}/${encodeURIComponent((x.nom || g.nom).slice(0, 40))}/${x.genre === 'eau' ? 'eau' : 'autre'}"><span><b>${x.nom || 'Sans nom'}</b><small>${fmtDistance(x.metres)} au ${direction(cap(c, x))}</small></span>${ico('suite')}</a></li>`)}</ul>` : html`<p>${fini ? 'Rien dans tes cartes.' : '…'}</p>`}</section>`; })}`;
+}
+
+// ------------------------------------------------------------------ Trajet
+function vueTrajet(): Brut {
+  const l = trace.points, cours = trace.actif || l.length > 0;
+  const suivi = (id: string) => trace.retour === id ? html`<button data-a="trajet-retour" data-v="">Arrêter le retour</button>` : html`<button class="principal" data-a="trajet-retour" data-v="${id}">Revenir sur mes pas</button>`;
+  return html`${entete('Trajet', true)}
+    ${cours ? html`<section class="ici"><p class="grand">${fmtDistance(longueur(l))}</p><p>${trace.actif ? 'Enregistrement en cours' : 'En pause'}${l.length ? `, commencé ${ilYA(l[0][0])}` : '. En attente du signal GPS'}</p></section>
+      <div class="deux">${l.length > 1 ? suivi('cours') : ''}${l.length > 1 ? html`<a class="bouton" href="#/carte/trajet/cours">${ico('carte')}Voir</a>` : ''}${trace.actif ? html`<button data-a="trajet-pause">Mettre en pause</button>` : html`<button data-a="trajet-debut">Reprendre</button>`}<button data-a="trajet-jeter">Jeter</button></div>
+      ${l.length > 1 ? html`<form id="trajet-garder"><label>Terminer et garder sous ce nom<input name="nom" required maxlength="40" placeholder="Sentier du chalet"></label><button>Garder ce trajet</button></form>` : ''}`
+    : html`<p>Note ton chemin en marchant. Si tu te perds, la flèche de l’accueil te ramène par où tu es passé.</p><button class="principal large" data-a="trajet-debut">Commencer</button>`}
+    <p class="note">${surWeb ? 'Dans cette version, garde l’app ouverte et l’écran allumé : le téléphone coupe le GPS des sites quand il se verrouille.' : 'Continue écran éteint, avec un avis dans la barre du haut. Le GPS use la pile : garde une pile externe pour une longue marche.'}</p>
+    ${trace.gardes.length ? html`<h2>Trajets gardés</h2>${trace.gardes.map((t) => html`<details class="region"><summary>${t.nom}</summary><p>${fmtDistance(longueur(t.points))}, ${heure(t.points[0][0])}</p><div class="deux">${suivi(t.id)}<a class="bouton" href="#/carte/trajet/${t.id}">${ico('carte')}Voir</a><button data-a="trajet-effacer" data-v="${t.id}">Effacer</button></div></details>`)}` : ''}`;
+}
+
+// ------------------------------------------------------------------ Plan familial
+const telephones = (t: string) => new Brut(html`${t}`.s.replace(/\+?\d[\d ().-]{6,}\d/g, (n) => `<a href="tel:${n.replace(/[^\d+]/g, '')}">${n}</a>`));
+function vuePlan(sous?: string): Brut {
+  const p = plan.lire();
+  if (sous === 'modifier' || !plan.existe()) return html`${entete('Plan familial', true)}
+    <p class="note">Remplis-le avec toute la famille, puis envoie-le à chaque téléphone. Il reste lisible sans mot de passe, pour que tes proches puissent s’en servir.</p>
+    ${plan.existe() ? '' : html`<button class="large" data-a="plan-coller">J’ai reçu un plan, le coller ici</button>`}
+    <form id="plan"><h2>Où se retrouver</h2>${RDV.map((t, i) => html`<label>${i + 1}. ${t}<input name="r${i}" maxlength="120" value="${p.rdv[i].texte}" placeholder="${['Le gros érable du voisin', 'La bibliothèque', 'Chez grand-maman'][i]}"></label>
+      <label>Sur la carte<select name="p${i}"><option value="">Pas de point</option>${p.rdv[i].pos ? html`<option value="meme" selected>Point déjà choisi</option>` : ''}${points.map((x) => html`<option value="${x.id}">${x.nom}</option>`)}</select></label>`)}
+      <h2>Qui appeler</h2><label>Personne hors de la région, que tout le monde appelle<input name="hors" maxlength="60" value="${p.hors}"></label><label>Son numéro<input name="horsTel" maxlength="30" inputmode="tel" value="${p.horsTel}"></label>
+      <label>Autres contacts, un par ligne avec le numéro<textarea name="contacts" rows="4" maxlength="500">${p.contacts}</textarea></label>
+      <label>Enfants : école, garderie, qui va les chercher<textarea name="enfants" rows="3" maxlength="500">${p.enfants}</textarea></label>
+      <label>Si on ne peut pas se joindre<textarea name="consigne" rows="3" maxlength="500" placeholder="On va au point 2 à midi et à 18 h">${p.consigne}</textarea></label><button class="principal">Enregistrer le plan</button></form>`;
+  const bloc = (t: string, v: string) => (v ? html`<h2>${t}</h2><p class="texte-piece">${telephones(v)}</p>` : '');
+  return html`${entete('Plan familial', true)}
+    <h2>Où se retrouver</h2><ol class="rdv">${p.rdv.map((r, i) => (r.texte || r.pos ? html`<li><span><small>${RDV[i]}</small><b>${r.texte || 'Point sur la carte'}</b></span>${r.pos ? html`<button data-a="plan-aller" data-v="${i}">Y aller</button>` : ''}</li>` : html`<li class="note"><span><small>${RDV[i]}</small>À choisir</span></li>`))}</ol>
+    ${p.hors || p.horsTel ? html`<h2>Tout le monde appelle</h2><p class="texte-piece">${p.hors} ${telephones(p.horsTel)}</p>` : ''}
+    ${bloc('Contacts', p.contacts)}${bloc('Enfants', p.enfants)}${bloc('Si on ne peut pas se joindre', p.consigne)}
+    <div class="deux"><button class="principal" data-a="plan-partager">${ico('envoyer')}Envoyer</button><a class="bouton" href="#/plan/modifier">Modifier</a></div><button class="discret" data-a="plan-coller">Coller un plan reçu</button>
+    <p class="note">Modifié ${ilYA(p.change)}. Un texto passe souvent quand un appel ne passe plus.</p>`;
+}
+
 // ------------------------------------------------------------------ Famille
 function resumeFamille(): string {
   const n = new Map<string, number>();
@@ -362,7 +458,7 @@ const appels = () => html`<div class="appels"><a class="bouton rouge" href="tel:
     ${gps.fix ? html`<p class="note">Ta position ${estRecent(gps.fix) ? 'actuelle' : `à ${heure(gps.fix.temps)}`} : <b>${fmtPos(gps.fix)}</b></p>` : ''}`;
 /** Le bouton Urgence, présent partout : un toucher pour les bulles, un autre pour les gestes en images. */
 function feuilleUrgence() {
-  feuille(html`<h2>Qu’est-ce qui se passe?</h2><div class="bulles-urgence">${BULLES.map((b) => html`<a href="#/guide/${b.id}"><i>${ico(b.icone)}</i>${b.nom}</a>`)}</div><a class="bouton large" href="#/urgence">Autre urgence</a>${appels()}`);
+  feuille(html`<h2>Qu’est-ce qui se passe?</h2>${appels()}<div class="bulles-urgence">${BULLES.map((b) => html`<a href="#/guide/${b.id}"><i>${ico(b.icone)}</i>${b.nom}</a>`)}</div><a class="bouton large" href="#/urgence">Autre urgence</a>`);
 }
 function vueUrgence(): Brut {
   return html`${entete('Urgence', true)}${appels()}
@@ -504,7 +600,7 @@ function compterReste() {
 }
 
 // ------------------------------------------------------------------ Carte
-async function montrerCarte(sous?: string, arg?: string) {
+async function montrerCarte(sous?: string, arg?: string, nom?: string, genre?: string) {
   $('#carte').hidden = false;
   ui ??= await import('./ui/carte');
   if (route()[0] !== 'carte') return;
@@ -512,12 +608,14 @@ async function montrerCarte(sous?: string, arg?: string) {
   marquer();
   if (sous === 'zones') feuilleZones();
   else if (sous === 'ajouter') avis('Garde le doigt appuyé sur la carte pour placer le point.');
-  else if (sous === 'voir' && arg) { const [lat, lon] = arg.split(',').map(Number); ui.allerA({ lat, lon }); feuillePoint({ lat, lon }); }
+  else if (sous === 'voir' && arg) { const [lat, lon] = arg.split(',').map(Number); ui.allerA({ lat, lon }); feuillePoint({ lat, lon, ...(genre ? { nom, genre: genre as Genre } : {}) }); }
+  else if (sous === 'trajet') { const t = (arg === 'cours' ? trace.points : trace.gardes.find((x) => x.id === arg)?.points) ?? []; ui.poserChemin(t); if (t.length) ui.cadrer([Math.min(...t.map((p) => p[2])), Math.min(...t.map((p) => p[1])), Math.max(...t.map((p) => p[2])), Math.max(...t.map((p) => p[1]))]); }
   $('#vue').innerHTML = html`<div class="outils"><button class="rond" data-a="centrer" aria-label="Me localiser">${ico('position')}</button><button class="rond" data-a="point-ici" aria-label="Ajouter un point à ma position">${ico('point')}</button><button class="rond" data-a="zones" aria-label="Cartes hors ligne">${ico('telecharger')}</button></div><div class="barre" id="barre"></div>`.s;
   majBarre();
 }
 function poserZones() { ui?.poserZones(listeZones, trous(listeZones), (i) => comblerTrou(i)); }
-function marquer() { poserZones(); ui?.poserMarques(points, radio.contacts, (t, id) => { if (t === 'point') { const p = points.find((x) => x.id === id)!; feuillePoint(p, p.id); } else { const c = radio.contacts.find((x) => x.cle === id)!; feuilleContact(c.cle); } }); }
+const cheminVisible = () => (trace.retour ? trace.aSuivre() : trace.points);
+function marquer() { poserZones(); if (route()[1] !== 'trajet') ui?.poserChemin(cheminVisible()); ui?.poserMarques(points, radio.contacts, (t, id) => { if (t === 'point') { const p = points.find((x) => x.id === id)!; feuillePoint(p, p.id); } else { const c = radio.contacts.find((x) => x.cle === id)!; feuilleContact(c.cle); } }); }
 function majBarre() {
   const b = $('#barre'); if (!b) return;
   const f = gps.fix, d = dest();
@@ -530,7 +628,7 @@ function feuillePoint(p: Pos & { nom?: string; genre?: Genre }, id?: string) {
   feuille(html`<h2>${id ? p.nom : 'Nouveau point'}</h2><p class="note">${fmtPos(p)}${f ? ` : ${ou(f, p)}` : ''}</p>
     <form id="point" data-id="${id ?? ''}" data-lat="${p.lat}" data-lon="${p.lon}"><fieldset><legend>Type</legend>${Object.entries(GENRES).map(([k, t]) => html`<label class="puce"><input type="radio" name="genre" value="${k}" ${(p.genre ?? (points.some((x) => x.genre === 'ralliement') ? 'autre' : 'ralliement')) === k ? 'checked' : ''}><span>${t}</span></label>`)}</fieldset>
     <label>Nom<input name="nom" maxlength="40" value="${p.nom ?? ''}" placeholder="Chalet de Marc"></label><button class="principal">Enregistrer</button></form>
-    ${id ? html`${boutonItineraire(p, p.nom)}<div class="deux"><button data-a="destination" data-v="${id}">En faire ma destination</button><button data-a="effacer-point" data-v="${id}">Effacer le point</button></div>` : ''}`);
+    ${!id && p.nom ? boutonItineraire(p, p.nom) : ''}${id ? html`${boutonItineraire(p, p.nom)}<div class="deux"><button data-a="destination" data-v="${id}">En faire ma destination</button><button data-a="effacer-point" data-v="${id}">Effacer le point</button></div>` : ''}`);
 }
 function feuilleContact(cle: string) {
   const c = radio.contacts.find((x) => x.cle === cle)!, f = gps.fix;
@@ -581,14 +679,17 @@ function dessiner(garderDefil = false) {
   const [r, a, b] = route(), v = $('#vue'), y = v.scrollTop;
   dessinerCadre();
   document.body.dataset.vue = r === 'messages' && b ? 'fil' : r || 'accueil';
-  if (r === 'carte') { void montrerCarte(a, b); return; }
+  if (r === 'carte') { void montrerCarte(a, b, route()[3], route()[4]); return; }
   $('#carte').hidden = true;
   if (!garderDefil) fermer();
-  const vues: Record<string, () => Brut> = { '': vueAccueil, listes: vueListes, guides: () => vueGuides(a), guide: () => vueGuide(a), urgence: vueUrgence, fiche: vueFiche, livres: vueLivres, radio: vueRadio, inventaire: vueInventaire, coffre: () => vueCoffre(a), famille: () => vueFamille(a), messages: () => vueMessages(a ?? 'loin', b) };
+  const vues: Record<string, () => Brut> = { '': vueAccueil, listes: vueListes, lieux: vueLieux, trajet: vueTrajet, plan: () => vuePlan(a), guides: () => vueGuides(a), guide: () => vueGuide(a), urgence: vueUrgence, fiche: vueFiche, livres: vueLivres, radio: vueRadio, inventaire: vueInventaire, coffre: () => vueCoffre(a), famille: () => vueFamille(a), messages: () => vueMessages(a ?? 'loin', b) };
   v.innerHTML = (vues[r] ?? vueAccueil)().s;
   v.scrollTop = garderDefil ? y : 0;
   coffre.secret(r === 'coffre' || (r === 'famille' && !!a));
   libererPiece();
+  if (r === 'lieux') void chercherLieux();
+  void mesImages();
+  if (r === 'guide' && !garderDefil) void chercherCroixRouge();
   if (r === 'coffre' && a && coffre.ouvert) void montrerPiece(a);
   if (r === 'messages' && b) { const l = $('#bulles'); l.scrollTop = l.scrollHeight; compterReste(); if (a === 'loin') void radio.marquerLu(b); }
 }
@@ -641,6 +742,17 @@ const ACTIONS: Record<string, Action> = {
   'fin-panne': () => { debutPanne = null; setPref('debutPanne', null); dessiner(true); },
   gps: async () => { await (gps.actif && !gps.auto ? arreterGps() : demarrerGps()); if (!route()[0]) majIci(); },
   urgence: () => feuilleUrgence(),
+  'trajet-debut': (_, e) => essayer(e, async () => { await trace.demarrer(); avis(surWeb ? 'Trajet commencé. Garde l’app ouverte à l’écran.' : 'Trajet commencé. Tu peux éteindre l’écran.'); }),
+  'trajet-pause': async () => { await trace.arreter(); },
+  'trajet-jeter': async (_, e) => { if (confirmer(e)) { delete e.dataset.sur; await trace.jeter(); } },
+  'trajet-retour': async (v) => { trace.revenir(v || null); if (v) { await demarrerGps(); aller('#/'); } },
+  'trajet-effacer': async (v, e) => { if (confirmer(e)) { delete e.dataset.sur; await trace.effacer(v); } },
+  'plan-partager': async () => { const t = plan.texte(plan.lire()); if (navigator.share) { await navigator.share({ text: t }).catch(() => {}); return; } try { await navigator.clipboard.writeText(t); avis('Plan copié. Colle-le dans un texto ou un courriel.'); } catch { feuille(html`<h2>Copie ce texte</h2><textarea rows="12" readonly>${t}</textarea>`); } },
+  'plan-coller': () => feuille(html`<h2>Coller un plan reçu</h2><form id="plan-recu"><label>Le message au complet<textarea name="t" rows="6" required></textarea></label>${plan.existe() ? html`<p class="alerte">Il remplacera ton plan actuel.</p>` : ''}<button class="principal">Ajouter ce plan</button></form>`),
+  'image-ajouter': (v) => choisirImages(v),
+  'image-effacer': async (v, e) => { if (!confirmer(e)) return; await images.effacer(v); $('#mes-images').innerHTML = ''; await mesImages(); },
+  'croix-rouge': () => croixRouge.ouvrir().catch((e) => { avis((e as Error).message); void chercherCroixRouge(); }),
+  'plan-aller': async (v) => { const r = plan.lire().rdv[+v]; if (!r.pos) return; trace.revenir(null); const deja = points.find((p) => distance(p, r.pos!) < 5); const id = deja?.id ?? crypto.randomUUID(); if (!deja) await garderPoint({ id, genre: 'autre', nom: r.texte.slice(0, 40) || `Rendez-vous ${+v + 1}`, ...r.pos, temps: Date.now() }); destination = id; setPref('destination', id); aller('#/'); },
   centrer: async () => { await demarrerGps(); ui?.centrerSurMoi(); majBarre(); },
   'point-ici': () => { if (gps.fix) feuillePoint(gps.fix); else avis('Localise-toi d’abord, ou garde le doigt appuyé sur la carte.'); },
   zones: () => feuilleZones(),
@@ -751,6 +863,13 @@ document.addEventListener('submit', async (ev) => {
   else if (f.id === 'coffre-restaurer') await essayer(f, async () => { const n = await coffre.restaurer(new FormData(f).get('f') as File, d.phrase); dessiner(); avis(`${n} ${n > 1 ? 'documents restaurés' : 'document restauré'}.`); });
   else if (f.id === 'piece-note') await essayer(f, async () => { await coffre.garder(d.nom.trim(), 'text/plain', new TextEncoder().encode(d.t)); fermer(); dessiner(); });
   else if (f.id === 'piece-nom') await essayer(f, async () => { if (!aGarder) return; await coffre.ajouterFichier(d.nom.trim(), aGarder); aGarder = null; fermer(); dessiner(); avis('Rangé dans le coffre.'); });
+  else if (f.id === 'trajet-garder') await essayer(f, async () => { await trace.garder(d.nom.trim()); avis('Trajet gardé.'); dessiner(true); });
+  else if (f.id === 'plan') {
+    const p = plan.lire();
+    plan.garder({ ...p, rdv: [0, 1, 2].map((i) => { const q = points.find((x) => x.id === d['p' + i]); return { texte: d['r' + i].trim() || (q?.nom ?? ''), ...(q ? { pos: { lat: q.lat, lon: q.lon } } : d['p' + i] === 'meme' && p.rdv[i].pos ? { pos: p.rdv[i].pos } : {}) }; }) as Plan['rdv'], hors: d.hors.trim(), horsTel: d.horsTel.trim(), contacts: d.contacts.trim(), enfants: d.enfants.trim(), consigne: d.consigne.trim() });
+    avis('Plan enregistré. Envoie-le aussi aux autres.'); if (route()[1]) aller('#/plan'); else dessiner();
+  }
+  else if (f.id === 'plan-recu') await essayer(f, async () => { plan.garder(plan.relire(d.t)); fermer(); dessiner(); avis('Plan ajouté.'); });
   else if (f.id === 'zone') await lancerZone({ id: crypto.randomUUID(), nom: d.nom.trim(), bbox: ui!.visible() });
   else if (f.id === 'demarrer-proches') { await proches.demarrer(d.nom.trim()); dessiner(true); }
   else if (f.id === 'point') {
@@ -770,8 +889,8 @@ for (const n of ['pointerdown', 'keydown', 'scroll']) document.addEventListener(
 document.addEventListener('click', (e) => { if ((e.target as Element).closest('[data-choix]')) coffre.vaChoisir(); }, true);
 document.addEventListener('visibilitychange', () => coffre.cache(document.hidden));
 // Jamais pendant une panne en cours ni quand une radio est branchée.
-document.addEventListener('visibilitychange', () => { if (document.hidden && !debutPanne && radio.statut !== 'connecte' && !proches.etat.actif && !dl) maj.quitter(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (!route()[0]) void releverGps(); void maj.verifier(); void majMeteo(false); void livres.rafraichir(); void radio.connecter(); if (radio.statut === 'connecte') void radio.recevoir(); if (!route()[0]) dessiner(true); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !debutPanne && radio.statut !== 'connecte' && !proches.etat.actif && !dl && !trace.actif) maj.quitter(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (!route()[0]) void releverGps(); void trace.relire(); void maj.verifier(); void majMeteo(false); void livres.rafraichir(); void radio.connecter(); if (radio.statut === 'connecte') void radio.recevoir(); if (!route()[0]) dessiner(true); } });
 void App.addListener('backButton', () => { if (!$('#feuille').hidden) fermer(); else if (route()[0]) history.back(); else void App.minimizeApp(); });
 
 let tGps = 0;
@@ -780,13 +899,14 @@ setInterval(() => { if (!route()[0] && mode === 'panne' && debutPanne && !docume
 radio.surChangement(rafraichir);
 proches.abonnes.add(rafraichir);
 horsLigne.surChangement = () => { if (!route()[0] || route()[0] === 'listes') dessiner(true); };
+trace.surChangement = () => { if (route()[0] === 'carte') { if (route()[1] !== 'trajet') ui?.poserChemin(cheminVisible()); } else if (!route()[0]) majIci(); else if (route()[0] === 'trajet' && !document.activeElement?.closest('form') && !document.querySelector('[data-sur]')) dessiner(true); };
 maj.surNouvelle = (v) => avis(`Survie est à jour : version ${v}.`);
 maj.surChangement = () => { const b = $('#maj'); if (b) b.innerHTML = blocMaj().s; };
 livres.abonnes.add(() => { if (route()[0] === 'livres' && !document.querySelector('[data-sur]')) dessiner(true); });
 
 dessiner();
 void (async () => {
-  await Promise.all([coffre.charger(), chargerPoints(), radio.charger(), zones().then((z) => { listeZones = z; })]);
+  await Promise.all([trace.charger(), coffre.charger(), chargerPoints(), radio.charger(), zones().then((z) => { listeZones = z; })]);
   if (route()[0] !== 'carte') dessiner(true); else marquer();
   void radio.connecter();
   void horsLigne.preparer();

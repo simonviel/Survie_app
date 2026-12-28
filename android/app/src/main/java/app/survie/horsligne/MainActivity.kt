@@ -9,6 +9,8 @@ class MainActivity : BridgeActivity() {
         registerPlugin(LivresPlugin::class.java)
         registerPlugin(MiseAJourPlugin::class.java)
         registerPlugin(CoffrePlugin::class.java)
+        registerPlugin(TracePlugin::class.java)
+        registerPlugin(AppsPlugin::class.java)
         super.onCreate(savedInstanceState)
     }
 }
