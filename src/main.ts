@@ -1,3 +1,4 @@
+import { chose } from './content/choses';
 import '@fontsource/barlow/latin-400.css';
 import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow-condensed/latin-600.css';
@@ -954,7 +955,8 @@ function feuilleArticle(a: Partial<Article>, dans = MAISON) {
   if (estNourriture(a.type ?? '')) return feuilleAliment(a, dans);
   feuille(html`<h2>${a.id ? 'Modifier' : 'Ajouter'}</h2>${a.id || estSac(dans) || a.type !== 'eau' ? '' : html`<div class="choix" id="modeles"><span>Vite fait</span>${EAUX.map((m, i) => html`<button type="button" data-a="modele-eau" data-v="${i}">${m.nom}</button>`)}</div>`}<form id="article" data-id="${a.id ?? ''}" data-dans="${dans}">
     ${choisi(a.type)}${il && il.besoin > 1 ? html`<p class="note">${besoinTexte(il)}.</p>` : ''}
-    <label>Nom, si tu veux préciser<input name="nom" maxlength="60" value="${a.nom ?? ''}" placeholder="${enVolume(a.type) ? 'Bidon bleu' : a.type === 'argent' ? 'Enveloppe' : ''}"></label>
+    ${chose(a.type)?.note ? html`<p class="note">${chose(a.type)!.note}</p>` : ''}
+    <label>${/^autre-|^$/.test(a.type) ? 'Nom' : 'Nom, si tu veux préciser'}<input name="nom" maxlength="60" ${/^autre-|^$/.test(a.type) ? 'required' : ''} value="${a.nom ?? ''}" placeholder="${enVolume(a.type) ? 'Bidon bleu' : a.type === 'argent' ? 'Enveloppe' : ''}"></label>
     <div id="mesure">${champsMesure(a, a.type)}</div>
     ${mesureDe(a.type).sansDate && !a.expire ? '' : champsExpire(a)}
     ${mesureDe(a.type).leger && a.emporte === undefined ? '' : champEmporte(a, dans)}
@@ -1408,7 +1410,7 @@ const ACTIONS: Record<string, Action> = {
   ajout: () => feuilleAjout(),
   'ajout-rayon': (v, e) => { const d = e.closest<HTMLElement>('[data-dans]')?.dataset.dans; if (d) ajout = { dans: d }; feuilleAjout(v); },
   'ajout-type': (v) => choisirType(v),
-  'ajout-libre': () => choisirType('', $<HTMLInputElement>('#cherche-ajout')?.value.trim() || undefined),
+  'ajout-libre': (v) => choisirType(v, $<HTMLInputElement>('#cherche-ajout')?.value.trim() || undefined),
   'ajout-aliment': (v) => { feuilleAliment({}, ajout.dans); choisirAliment(+v); },
   'ajout-changer': () => { const f = $<HTMLFormElement>('#article'), a = inventaire.articles.find((x) => x.id === f.dataset.id), d = Object.fromEntries(new FormData(f)) as Record<string, string>; ajout = { dans: f.dataset.dans!, a: { ...a, type: d.type, nom: d.nom.trim() || undefined, qte: lireQuantite(d.qte ?? '') ?? a?.qte, expire: d.expire || undefined, duree: d.expire ? lireDuree(d.duree) : undefined } }; feuilleAjout(); },
   article: (v, e) => feuilleArticle(inventaire.articles.find((a) => a.id === v) ?? {}, e.dataset.c || undefined),

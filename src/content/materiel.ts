@@ -11,7 +11,7 @@ export interface Materiel {
 }
 export const MATERIEL: Materiel[] = [
   { id: 'garrot', nom: 'Garrot', inv: /garrot|tourniquet/, geste: /garrot/ },
-  { id: 'pansement', nom: 'Pansements et compresses', inv: /pansement|compresse|gaze|plasteur|band ?aid/, geste: /pansement|compresse|gaze/, trousse: true },
+  { id: 'pansement', nom: 'Pansements et compresses', inv: /pansement|compresse|gaze|plasteur|band ?aid/, types: ['x-gaze'], geste: /pansement|compresse|gaze/, trousse: true },
   { id: 'bandage', nom: 'Bandage', inv: /bandage|triangulaire|tensor/, geste: /attache la|triangle|echarpe|noue/, trousse: true },
   { id: 'gants', nom: 'Gants jetables', inv: /gants? (jetable|de nitrile|en nitrile|nitrile|medica|de latex|en latex|latex)|nitrile/, geste: /gants/, trousse: true },
   { id: 'dea', nom: 'Défibrillateur (DEA)', inv: /\bdea\b|defibrillateur/, geste: /\bdea\b/ },
@@ -20,7 +20,7 @@ export const MATERIEL: Materiel[] = [
   { id: 'naloxone', nom: 'Naloxone', inv: /naloxone|narcan/, geste: /naloxone/ },
   { id: 'rehydratation', nom: 'Sels de réhydratation', inv: /rehydrat|gastrolyte|pedialyte|hydralyte|electrolyte/, geste: /sels de rehydratation/ },
   { id: 'glucose', nom: 'Glucose ou sucre rapide', inv: /glucose|dex ?4|dextro/, geste: /glucose/ },
-  { id: 'fievre', nom: 'Acétaminophène ou ibuprofène', inv: /acetaminophene|tylenol|ibuprofene|advil|motrin|tempra/, geste: /^medicament|l etiquette/ },
+  { id: 'fievre', nom: 'Acétaminophène ou ibuprofène', inv: /acetaminophene|tylenol|ibuprofene|advil|motrin|tempra/, types: ['mat-fievre', 'x-acetaminophene', 'x-ibuprofene'], connu: 'x-acetaminophene', geste: /^medicament|l etiquette/ },
   { id: 'thermometre', nom: 'Thermomètre', inv: /thermometre/, geste: /temperature|thermometre/, trousse: true },
   { id: 'pince', nom: 'Pince fine ou tire-tique', inv: /pince (fine|a epiler|a echarde|a tique)|tire ?tique/, geste: /pince fine/, trousse: true },
   { id: 'attelle', nom: 'Attelle', inv: /attelle|\bsam\b/, geste: /attelle/, trousse: true },
@@ -45,7 +45,7 @@ export const MATERIEL: Materiel[] = [
   { id: 'scie', nom: 'Scie ou hache', inv: /\bscie|\bhache|egoine|tronconneuse/, geste: /fends|scie|hache/ },
   { id: 'couteau', nom: 'Couteau ou outil multiple', inv: /couteau|leatherman|outil multiple/, types: ['couteau'], geste: /couteau|taille/, connu: 'couteau' },
   { id: 'pierre', nom: 'Pierre ou lime à affûter', inv: /pierre a (affuter|aiguiser)|\blime/, geste: /pierre|lime/ },
-  { id: 'ruban', nom: 'Ruban en toile', inv: /\bruban|duct ?tape|gorilla/, geste: /ruban/ },
+  { id: 'ruban', nom: 'Ruban en toile', inv: /\bruban(?! medical)|duct ?tape|gorilla/, geste: /ruban/ },
   { id: 'cables', nom: 'Câbles ou démarreur d’auto', inv: /cables? (de |a |d )?(survolt|booster|demarr|batterie)|booster|demarreur/, geste: /survoltage/ },
   { id: 'cric', nom: 'Cric et clé à roue', inv: /\bcric|cle (a|de) roue|cle en croix/, geste: /cric/ },
   { id: 'antigel', nom: 'Antigel', inv: /antigel/, geste: /antigel/ },

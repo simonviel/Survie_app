@@ -1,3 +1,4 @@
+import { chose } from '../content/choses';
 import { apport, estNourriture, inventaire, perime, type Article } from './inventaire';
 
 /** Chaque sorte de chose se compte à sa façon (demandé par Simon) : des dollars, des piles AA, des doses par jour. Absent : un nombre, avec une date. */
@@ -28,7 +29,8 @@ const MESURES: Record<string, Mesure> = {
   ...Object.fromEntries(['mat-autoclave', 'mat-attelle', 'mat-pince', 'mat-thermometre', 'mat-cables', 'mat-cric', 'mat-pelle', 'mat-scie', 'mat-ruban', 'mat-pierre', 'mat-boussole', 'mat-miroir', 'mat-sacs-ordures', 'mat-bandage'].map((t) => [t, objet()])),
 };
 /** Les médicaments ajoutés dans « Ma famille » se comptent aussi en jours. */
-export const mesureDe = (type: string): Mesure => MESURES[type] ?? (inventaire.essentiel(type)?.unite === 'jours' ? doses() : {});
+const deChose = (c: ReturnType<typeof chose>): Mesure | undefined => c && (c.pilules ? { combien: 'Combien de pilules', taille: { nom: 'Force (mg)', unite: 'mg' }, leger: true } : { combien: 'Combien', leger: true, ...(c.date ? {} : { sansDate: true as const }) });
+export const mesureDe = (type: string): Mesure => MESURES[type] ?? deChose(chose(type)) ?? (inventaire.essentiel(type)?.unite === 'jours' ? doses() : {});
 
 const rond = (n: number) => Math.round(n * 10) / 10;
 const nb = (n: number) => rond(n).toLocaleString('fr-CA').replace(/[\u00a0\u202f]/g, '\u00a0');

@@ -1,9 +1,10 @@
 import { ALIMENTS } from '../content/aliments';
+import { chose } from '../content/choses';
 import { MATERIEL } from '../content/materiel';
 import { RAYONS, rayonDe, type Rayon } from '../content/rayons';
 import { inventaire, type Bilan, type Ligne } from '../lib/inventaire';
 import { mesureDe, totalDe } from '../lib/mesures';
-import { normaliser } from '../lib/recherche';
+import { normaliser, presque } from '../lib/recherche';
 import { html, ico, type Brut } from './html';
 
 import { grille, picto } from './menu';
@@ -33,16 +34,19 @@ const accueil = (b?: Bilan) => html`${grilleRayons(b)}<button class="large" data
 export function trouverAjout(q: string, dans: string, b?: Bilan, changer = false): Brut {
   const mots = normaliser(q).split(' ').filter(Boolean); if (!mots.length) return accueil(b);
   const a = (t: string) => { const s = ' ' + normaliser(t); return mots.every((m) => s.includes(' ' + m)); };
-  const l = dispo().flatMap((r) => choses(r, b)).filter((c) => { const inv = MATERIEL.find((m) => c.type === `mat-${m.id}` || m.types?.includes(c.type))?.inv; return a(`${c.nom} ${inventaire.essentiel(c.type)?.nom ?? ''}`) || !!inv?.test(normaliser(q)); }).filter((c) => !changer || c.type !== 'nourriture');
+  const dit = (c: Chose) => `${c.nom} ${inventaire.essentiel(c.type)?.nom ?? ''} ${chose(c.type)?.mots ?? ''}`, toutes = dispo().flatMap((r) => choses(r, b)).filter((c) => !changer || c.type !== 'nourriture');
+  const justes = toutes.filter((c) => { const inv = chose(c.type) ? undefined : MATERIEL.find((m) => c.type === `mat-${m.id}` || m.types?.includes(c.type))?.inv; return a(dit(c)) || !!inv?.test(normaliser(q)); }).sort((x, y) => +normaliser(y.nom).startsWith(mots[0]) - +normaliser(x.nom).startsWith(mots[0]));
   const f = changer ? [] : ALIMENTS.filter((x) => a(`${x.nom} ${x.mots}`)).slice(0, 5);
+  // Rien de juste : peut-être une faute de frappe.
+  const l = justes.length || f.length ? justes : toutes.filter((c) => { const w = normaliser(dit(c)).split(' '); return mots.every((m) => w.some((x) => x.startsWith(m) || presque(m, x))); });
   return html`${l.length ? tuiles(l.slice(0, 9), dans, b) : ''}${f.length ? html`<ul class="liste">${f.map((x) => html`<li><button class="ligne" data-a="ajout-aliment" data-v="${x.id}"><span>${x.nom}<small>Nourriture</small></span></button></li>`)}</ul>` : ''}
     <button class="large" data-a="ajout-libre">Ajouter « ${q.trim()} »</button>`;
 }
 export function vueAjout(rayon: string, dans: string, b?: Bilan, changer = false): Brut {
   const r = RAYONS.find((x) => x.id === rayon);
-  if (r) return html`<div class="rayon-tete"><button class="rond" data-a="ajout" aria-label="Tous les groupes">${ico('retour')}</button><h2>${r.nom}</h2></div>${tuiles(choses(r, b).filter((c) => !changer || c.type !== 'nourriture'), dans, b)}<button class="large" data-a="ajout-libre">Autre chose</button>`;
+  if (r) return html`<div class="rayon-tete"><button class="rond" data-a="ajout" aria-label="Tous les groupes">${ico('retour')}</button><h2>${r.nom}</h2></div>${tuiles(choses(r, b).filter((c) => !changer || c.type !== 'nourriture'), dans, b)}<button class="large" data-a="ajout-libre" data-v="autre-${r.id}">Autre chose dans ce groupe</button>`;
   const ou = inventaire.contenants.length > 1 ? inventaire.contenant(dans)?.nom : '';
-  return html`<h2>${changer ? 'C’est quoi?' : ou ? `Ajouter : ${ou}` : 'Ajouter'}</h2><input id="cherche-ajout" type="search" placeholder="Lampe, riz, Tylenol" aria-label="Chercher quoi ajouter" autocomplete="off"><div id="rayons">${accueil(b)}</div>`;
+  return html`<h2>${changer ? 'C’est quoi?' : ou ? `Ajouter : ${ou}` : 'Ajouter'}</h2><input id="cherche-ajout" type="search" placeholder="Advil, riz, lampe" aria-label="Chercher quoi ajouter" autocomplete="off"><div id="rayons">${accueil(b)}</div>`;
 }
 /** L'image et le nom de ce qui est choisi, avec de quoi changer. */
 export function choisi(type: string): Brut {

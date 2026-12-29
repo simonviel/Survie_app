@@ -3,6 +3,13 @@ import type { Guide } from '../content/types';
 export const normaliser = (s: string) =>
   s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').replace(/[^a-z0-9]+/g, ' ').trim();
 
+/** « polisporin » trouve « Polysporin » : une faute par mot de 5 lettres et plus, deux à partir de 9. */
+export function presque(m: string, w: string): boolean {
+  const max = m.length >= 9 ? 2 : m.length >= 5 ? 1 : 0; if (!max || m[0] !== w[0]) return false;
+  const d = (b: string) => { let l = [...Array(b.length + 1).keys()]; for (let i = 1; i <= m.length; i++) { const n = [i]; for (let j = 1; j <= b.length; j++) n[j] = Math.min(l[j] + 1, n[j - 1] + 1, l[j - 1] + (m[i - 1] === b[j - 1] ? 0 : 1)); l = n; } return l[b.length]; };
+  return d(w) <= max || (w.length > m.length && d(w.slice(0, m.length)) <= max);
+}
+
 const VIDES = new Set('de du des la le les un une et a au aux en sur dans pour par avec mon ma mes je j l d qui que'.split(' '));
 const racine = (m: string) => (m.length > 4 ? m.replace(/(s|x|er|ee|es)$/, '') : m);
 
