@@ -47,23 +47,23 @@ export const THEMES: Record<Mode, Theme[]> = {
     { id: 'inventaire', nom: 'Réserves', p: 'reserve', ton: 'reserve', h: '#/inventaire', mots: 'inventaire nourriture eau calories' },
     { id: 'sacs', nom: 'Mes sacs', p: 'sacs', ton: 'route', h: '#/sacs' },
     { id: 'famille', nom: 'Famille', p: 'famille', ton: 'lien', choix: [
-      { p: 'famille', n: 'Qui vit ici', h: '#/famille', mots: 'ma famille enfants âges besoins' }, PLAN, { p: 'partager', n: 'Partager mon setup', h: '#/proches/envoyer', mots: 'qr messenger conjointe' },
+      { p: 'qui-vit-ici', n: 'Qui vit ici', h: '#/famille', mots: 'ma famille enfants âges besoins' }, PLAN, { p: 'partager', n: 'Partager mon setup', h: '#/proches/envoyer', mots: 'qr messenger conjointe' },
       { p: 'proches', n: 'Position auto', h: '#/proches/position', mots: 'partager ma position' }, { p: 'fiche', n: 'Ma fiche', h: '#/fiche', mots: 'fiche médicale groupe sanguin allergies' }] },
     { id: 'papiers', nom: 'Papiers', p: 'papiers', ton: 'papier', h: '#/coffre', mots: 'coffre passeport identité documents mot de passe' },
-    { id: 'cartes', nom: 'Cartes', p: 'zones', ton: 'eau', choix: [
+    { id: 'cartes', nom: 'Cartes', p: 'carte', ton: 'eau', choix: [
       { p: 'zones', n: 'Télécharger', h: '#/carte/zones', mots: 'carte hors ligne zone' }, { p: 'ajouter', n: 'Ajouter un point', h: '#/carte/ajouter' }, LIEUX, TRAJET] },
     { id: 'radio', nom: 'Radio', p: 'radio', ton: 'lien', choix: [
-      { p: 'communication', n: 'Jumeler ma radio', h: '#/messages', mots: 'meshcore companion' }, ...g('meshcore'), { p: 'radio', n: 'Postes et météo', h: '#/radio', mots: 'am fm fréquences prévisions' }, { ...PLAN, p: 'journal', n: 'Heures de radio', mots: 'rendez-vous radio canal' }] },
+      { p: 'communication', n: 'Jumeler ma radio', h: '#/messages', mots: 'meshcore companion' }, ...g('meshcore'), { p: 'meteo', n: 'Postes et météo', h: '#/radio', mots: 'am fm fréquences prévisions' }, { ...PLAN, p: 'journal', n: 'Heures de radio', mots: 'rendez-vous radio canal' }] },
     { id: 'apprendre', nom: 'Apprendre', p: 'apprendre', ton: 'savoir', h: '#/guides', mots: 'guides livres lire' },
-    { id: 'pratiquer', nom: 'Pratiquer', p: 'noeuds', ton: 'soins', choix: g('rcr', 'hemorragie', 'feu', 'noeuds', 'boussole', 'fabriquer') },
-    { id: 'entretenir', nom: 'Entretenir', p: 'entretien', ton: 'outil', choix: g('entretien', 'petit-moteur', 'scie-chaine', 'affuter', 'charpente', 'equipement') },
+    { id: 'pratiquer', nom: 'Pratiquer', p: 'pratiquer', ton: 'soins', choix: g('rcr', 'hemorragie', 'feu', 'noeuds', 'boussole', 'fabriquer') },
+    { id: 'entretenir', nom: 'Entretenir', p: 'entretenir', ton: 'outil', choix: g('entretien', 'petit-moteur', 'scie-chaine', 'affuter', 'charpente', 'equipement') },
   ],
   panne: [
     { id: 'eau', nom: 'Eau', p: 'eau', ton: 'eau', choix: [...g('eau-trouver', 'eau-traiter', 'eau-pluie', 'deshydratation'), { p: 'mon-eau', n: 'Mon eau', h: '#/inventaire' }] },
     { id: 'manger', nom: 'Manger', p: 'nourriture', ton: 'manger', choix: [...g('frigo', 'cuisiner', 'conserves', 'reserves'), { p: 'journal', n: 'Repas du jour', h: '#/journal', mots: 'journal de panne quoi manger' }] },
     { id: 'chaleur', nom: 'Chaleur', p: 'chaleur', ton: 'feu', choix: g('garder-chaleur', 'feu', 'tuyaux', 'monoxyde', 'hypothermie') },
     { id: 'courant', nom: 'Courant', p: 'energie', ton: 'courant', choix: g('lumiere', 'generatrice', 'batterie', 'couper-services') },
-    { id: 'hygiene', nom: 'Toilette', p: 'toilette', ton: 'hygiene', choix: g('toilette', 'latrine', 'propre', 'savon') },
+    { id: 'hygiene', nom: 'Toilette', p: 'hygiene', ton: 'hygiene', choix: g('toilette', 'latrine', 'propre', 'savon') },
     { id: 'soigner', nom: 'Soigner', p: 'soins', ton: 'soins', choix: [...g('fievre', 'gastro', 'rhume', 'plaie', 'medicaments'), { p: 'doses', n: 'Carnet de doses', h: '#/famille', mots: 'dose médicament heure' }] },
     { id: 'reparer', nom: 'Réparer', p: 'reparation', ton: 'outil', choix: g('toit', 'charpente', 'petit-moteur', 'auto-panne', 'scie-chaine', 'equipement') },
     { id: 'reserves', nom: 'Réserves', p: 'reserve', ton: 'reserve', h: '#/inventaire' },
@@ -75,10 +75,10 @@ export const THEMES: Record<Mode, Theme[]> = {
     { id: 'marcher', nom: 'Marcher', p: 'marcher', ton: 'reserve', choix: [
       { p: 'marche', n: 'Combien de temps', h: '#/outils/marche', mots: 'durée à pied' }, { p: 'demi-tour', n: 'Avant la noirceur', h: '#/outils/demi-tour', mots: 'demi-tour coucher soleil' }, { p: 'pente', n: 'Pente', h: '#/outils/pente', mots: 'avalanche inclinaison' }, TRAJET] },
     { id: 'eau', nom: 'Eau', p: 'eau', ton: 'eau', choix: [...g('eau-trouver', 'eau-traiter', 'eau-pluie', 'deshydratation'), { ...LIEUX, p: 'famille-carte', n: 'Eau proche' }] },
-    { id: 'abri', nom: 'Feu, abri', p: 'abri', ton: 'feu', choix: g('feu', 'abri', 'abri-neige', 'noeuds', 'hypothermie') },
+    { id: 'abri', nom: 'Feu, abri', p: 'feu-abri', ton: 'feu', choix: g('feu', 'abri', 'abri-neige', 'noeuds', 'hypothermie') },
     { id: 'manger', nom: 'Manger', p: 'nourriture', ton: 'manger', choix: [{ ...SACS, n: 'Dans mes sacs' }, ...g('plantes', 'cuisiner', 'reserves')] },
     { id: 'soigner', nom: 'Soigner', p: 'soins', ton: 'soins', choix: g('plaie', 'bandages', 'fracture', 'engelure', 'brulure', 'tique') },
-    { id: 'signaler', nom: 'À l’aide', p: 'signaux', ton: 'soins', choix: [
+    { id: 'signaler', nom: 'À l’aide', p: 'sirene', ton: 'soins', choix: [
       { p: 'lampe-sos', n: 'Lampe SOS', a: 'lampe', v: 'sos' }, { p: 'sifflet', n: 'Sifflet', a: 'sifflet' }, { p: 'lumiere', n: 'Lampe', a: 'lampe', v: 'fixe' }, JE_SUIS, ...g('signaux')] },
     { id: 'auto', nom: 'Auto', p: 'auto-theme', ton: 'outil', choix: [...g('auto', 'crevaison', 'auto-panne'), { ...LIEUX, n: 'Essence, garage' }] },
   ],

@@ -1339,6 +1339,18 @@ document.addEventListener('click', (ev) => {
   if (e && !(e instanceof HTMLInputElement)) void ACTIONS[e.dataset.a!]?.(e.dataset.v ?? '', e);
 });
 // Un lien de la feuille vers la page déjà ouverte ne change pas l'adresse : il faut fermer soi-même.
+// Toucher à côté ferme : la roue, puis la feuille d'urgence. Un toucher raté entre deux bulles ne ferme rien.
+$('#roue').addEventListener('click', (ev) => {
+  if ((ev.target as Element).closest('a, button')) return;
+  const l = [...document.querySelectorAll('.pastille-roue')].map((x) => x.getBoundingClientRect()), m = $('.moyeu').getBoundingClientRect();
+  const x = m.x + m.width / 2, y = m.y + m.height / 2, rayon = Math.max(...l.map((b) => Math.max(y - b.top, b.bottom - y)));
+  if (Math.hypot(ev.clientX - x, ev.clientY - y) > rayon) fermerRoue();
+});
+document.addEventListener('click', (ev) => {
+  const f = $('#feuille');
+  if (f.hidden || !f.querySelector('.bulles-urgence') || f.contains(ev.target as Node)) return;
+  ev.preventDefault(); ev.stopPropagation(); fermer();
+}, true);
 document.addEventListener('click', (ev) => { const l = (ev.target as Element).closest<HTMLAnchorElement>('#feuille a[href^="#"], #nav a, #tete a'); if (l && l.getAttribute('href') === location.hash) fermer(); });
 // Garde les listes comme la personne les a laissées, même quand la page se redessine.
 document.addEventListener('click', (ev) => { const d = (ev.target as Element).closest('summary')?.parentElement as HTMLDetailsElement | undefined; if (d?.dataset.phase) phasesTouchees.set(d.dataset.phase, !d.open); });

@@ -103,13 +103,17 @@ try {
     verifier(`${m} : neuf carreaux, barre de cinq`, (await p.$$('.carreaux .carreau')).length === 9 && (await p.$$('#nav > *')).length === 5 && await p.evaluate((x) => document.documentElement.dataset.mode === x, m));
     for (const r of [...roues, 'contact']) {
       await va(`#/${m}/${r}`); await photo(`34-${m}-${r}`);
-      const e = await p.evaluate(() => { const l = [...document.querySelectorAll('.pastille-roue')].map((x) => x.getBoundingClientRect()), z = document.querySelector('#roue').getBoundingClientRect(); return { n: l.length, dedans: l.every((x) => x.left >= 0 && x.right <= innerWidth && x.top >= z.top && x.bottom <= z.bottom), separes: l.every((x, i) => l.every((y, j) => j <= i || x.right <= y.left + 1 || y.right <= x.left + 1 || x.bottom <= y.top + 1 || y.bottom <= x.top + 1)) }; });
-      if (e.n < 4 || e.n > 6 || !e.dedans || !e.separes) verifier(`roue ${m}/${r} ${JSON.stringify(e)}`, false);
+      const e = await p.evaluate(() => { const l = [...document.querySelectorAll('.pastille-roue')].map((x) => x.getBoundingClientRect()), z = document.querySelector('#roue').getBoundingClientRect(); return { double: [...document.querySelectorAll('.pastille-roue svg')].some((x) => x.innerHTML === document.querySelector('.moyeu svg').innerHTML), n: l.length, dedans: l.every((x) => x.left >= 0 && x.right <= innerWidth && x.top >= z.top && x.bottom <= z.bottom), separes: l.every((x, i) => l.every((y, j) => j <= i || x.right <= y.left + 1 || y.right <= x.left + 1 || x.bottom <= y.top + 1 || y.bottom <= x.top + 1)) }; });
+      if (e.double || e.n < 4 || e.n > 6 || !e.dedans || !e.separes) verifier(`roue ${m}/${r} ${JSON.stringify(e)}`, false);
     }
   }
   verifier('roues : 4 à 6 choix, rien ne se touche', true);
   await va('#/bugout'); await clic('a[href="#/bugout/eau"]'); await clic('#roue a[href="#/guide/eau-trouver"]'); await clic('[data-a="retour"]'); verifier('retour du guide à la roue', !(await p.$eval('#roue', (e) => e.hidden)));
   await clic('.moyeu'); verifier('le centre ferme la roue', await p.$eval('#roue', (e) => e.hidden) && /#\/bugout$/.test(p.url()));
+  await va('#/bugout/eau'); await p.mouse.click(195, 300); await att(250); verifier('entre deux bulles : la roue reste', !(await p.$eval('#roue', (e) => e.hidden)));
+  await p.mouse.click(30, 80); await att(300); verifier('à côté de la roue : retour au menu', await p.$eval('#roue', (e) => e.hidden) && /#\/bugout$/.test(p.url()));
+  await va('#/guide/feu'); await va('#/bugout/contact'); await p.mouse.click(30, 700); await att(300); verifier('roue Contact : retour à la page d’avant', /#\/guide\/feu$/.test(p.url()));
+  await clic('.urgence'); await p.mouse.click(200, 90); await att(250); verifier('à côté d’Urgence : elle se ferme, sans rien ouvrir', await p.$eval('#feuille', (e) => e.hidden) && /#\/guide\/feu$/.test(p.url()));
   await va('#/bugout/signaler'); await clic('#roue [data-a="sifflet"]'); verifier('sifflet dans la roue', !!(await p.$('#roue [data-a="sifflet"][aria-pressed="true"]'))); await clic('#roue [data-a="sifflet"]');
   await va('#/guides'); await p.type('#q', 'inventaire'); await att(150); verifier('recherche : pages de l’app', !!(await p.$('#resultats a[href="#/inventaire"]'))); await p.$eval('#q', (e) => { e.value = ''; e.dispatchEvent(new Event('input', { bubbles: true })); });
   await va('#/bugout'); verifier('bugout : aucune liste sur l’accueil', (await p.$$('#vue input[type=checkbox], #vue .suite')).length === 0);
