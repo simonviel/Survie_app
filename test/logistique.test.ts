@@ -44,7 +44,7 @@ test('déplacer : ce qui part est d’abord ce qui se transporte', () => {
 test('les anciennes réserves gardent leur valeur', () => {
   const vieux: Article[] = [art({ qte: 24 }), art({ type: 'nourriture', qte: 12 })];
   expect(bilan(vieux, f, [], auj)).toMatchObject({ eau: 3, nourriture: 2 });
-  expect(tenirAvecSacs(vieux, f, auj)).toEqual({ eau: 6, nourriture: 2, sansCuisson: 2 });
+  expect(tenirAvecSacs(vieux, f, auj)).toMatchObject({ eau: 6, nourriture: 2, sansCuisson: 2 });
 });
 test('cuire le riz : eau et gaz pour l’objectif seulement', () => {
   const sec = { ...riz, nom: 'Riz blanc, sec', cuire: true }, c = cuisson([sec], f, auj)!;

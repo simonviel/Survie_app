@@ -60,6 +60,7 @@ button:disabled { opacity: .55; }
 .jauges .fini b { color: var(--urgent); }
 .chrono .principal { width: 100%; }
 .choix { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; color: var(--doux); }
+#mesure .choix { margin-bottom: .9rem; }
 .choix button { padding: .5rem .8rem; color: var(--texte); }
 
 .depuis button { flex: 1; min-height: 3rem; padding: .5rem .4rem; white-space: nowrap; } .depuis .principal { flex: 2; color: var(--sur-accent); }

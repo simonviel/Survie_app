@@ -18,8 +18,8 @@ test('déplacer tout, trop, au même endroit ou avec une autre date', () => {
   expect(deplacer([art('a', 'eau', 4, 'cave', '2027-01-01'), art('b', 'eau', 1, 'sac', '2028-01-01')], 'a', 'sac', 4)).toHaveLength(2);
 });
 test('dehors, l’eau compte pour boire seulement', () => {
-  expect(tenirAvecSacs([art('a', 'eau', 8, 's'), art('b', 'nourriture', 12, 's')], f, auj)).toEqual({ eau: 2, nourriture: 2, sansCuisson: 2 });
-  expect(tenirAvecSacs([], f, auj)).toEqual({ eau: 0, nourriture: 0, sansCuisson: 0 });
+  expect(tenirAvecSacs([art('a', 'eau', 8, 's'), art('b', 'nourriture', 12, 's')], f, auj)).toMatchObject({ eau: 2, nourriture: 2, sansCuisson: 2 });
+  expect(tenirAvecSacs([], f, auj)).toMatchObject({ eau: 0, nourriture: 0, sansCuisson: 0 });
 });
 test('un sac pour une personne : 6 L et 6 600 kcal, ses médicaments si le coffre est ouvert', () => {
   const moi = { ...f, personnes: 1, ages: [40] }, liste = essentielsSac(moi);
@@ -39,7 +39,8 @@ test('calories : par portion, par emballage, et ce qui était noté en repas', (
   expect(apport({ ...art('a', 'nourriture', 2), kcal: 3600 })).toBe(7200);
   expect(apport(art('a', 'nourriture', 3))).toBeCloseTo(2200);
   const l = [{ ...art('a', 'nourriture', 1, 's'), kcal: 13200, cuire: true }, { ...art('b', 'nourriture', 1, 's'), kcal: 4400 }];
-  expect(tenirAvecSacs(l, f, auj)).toMatchObject({ nourriture: 4, sansCuisson: 1 });
+  expect(tenirAvecSacs(l, f, auj)).toMatchObject({ nourriture: 1, sansCuisson: 1, joursCrus: 3 });
+  expect(tenirAvecSacs([...l, { ...art('g', 'propane', 1, 's'), gaz: 9000 }], f, auj)).toMatchObject({ nourriture: 4, sansCuisson: 1, joursCrus: 0 });
   expect(deplacer([...l, { ...art('c', 'nourriture', 1), kcal: 99, nom: 'nourriture' }], 'c', 's', 1)).toHaveLength(3);
 });
 test('liste d’aliments : numéros et noms uniques, calories plausibles', () => {

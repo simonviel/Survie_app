@@ -1,6 +1,9 @@
 import { ageDe, EAU_PAR_JOUR, famille, part, REPAS_PAR_JOUR, type Personne, type Special } from './famille';
 import type { Pos } from './geo';
+import { meteo } from './meteo';
 import { pref, setPref } from './prefs';
+import { saison } from './saison';
+import { conseils, systeme } from './systeme';
 
 /** Ce que la maison consomme et vise. */
 export interface Foyer { personnes: number; ages: number[]; jours: number; animaux: boolean; eauEnPlus: number; special: Special[] }
@@ -14,6 +17,9 @@ export interface Article { id: string; type: string; nom: string; qte: number; /
   /** Volume tel que saisi, pour le corriger. */ volume?: { n: number; unite: UniteVolume };
   /** À quoi sert cette eau. Absent : prête à boire. */ eau?: UsageEau;
   /** Combien on peut en emporter en auto. Absent : tout. 0 : reste à la maison (chauffe-eau, baril). */ emporte?: number;
+  /** Traitement de l'eau : litres traités par boîte, filtre ou bouteille, et ce qui a été saisi. */ traite?: number; traitement?: { genre: 'pastilles' | 'filtre' | 'javel'; contenu: number; litres?: number };
+  /** Propane, butane : grammes de gaz par bonbonne. */ gaz?: number;
+  /** Génératrice : litres d'essence à l'heure. */ conso?: number;
   /** Au congélateur : perdu après 2 jours de panne. */ gel?: boolean }
 export type UsageEau = 'boire' | 'traiter' | 'laver';
 export type UniteVolume = 'L' | 'gal' | 'galUS';
@@ -43,7 +49,7 @@ export const apport = (a: Article) => (estNourriture(a.type) ? a.qte * (a.kcal ?
 /** Ce qui se compte en contenants de tant de litres. */
 export const enVolume = (type: string) => type === 'eau' || type === 'essence';
 /** Poids en kilos, quand on le connaît. L'eau pèse 1 kg par litre, l'essence environ 0,75. */
-export const poids = (a: Article): number | null => (a.type === 'eau' ? apport(a) : a.type === 'essence' ? apport(a) * 0.75 : a.etiquette?.poids ? (a.qte * a.etiquette.poids) / 1000 : null);
+export const poids = (a: Article): number | null => (a.type === 'eau' ? apport(a) : a.type === 'essence' ? apport(a) * 0.75 : a.gaz ? (a.qte * a.gaz) / 1000 : a.etiquette?.poids ? (a.qte * a.etiquette.poids) / 1000 : null);
 /** Un seul contenant trop lourd pour être porté : proposé comme fixe. */
 export const TROP_LOURD_KG = 25;
 /** Un congélateur plein garde le froid environ 48 h (Santé Canada). */
@@ -141,15 +147,15 @@ export function bilan(articles: Article[], f: Foyer, ignores: string[] = [], mai
 }
 
 /** Jours tenus dehors avec les sacs seuls. L'eau compte pour boire seulement. */
-export function tenirAvecSacs(articles: Article[], f: Foyer, maintenant = new Date()) {
-  const b = bilan(articles, f, [], maintenant), eau = b.lignes.find((l) => l.e.id === 'eau')!.a;
-  return { eau: Math.floor(eau / (f.personnes * EAU_A_BOIRE + f.eauEnPlus) + 1e-9), nourriture: b.nourriture, sansCuisson: bilan(articles.filter((a) => !a.cuire), f, [], maintenant).nourriture };
+export function tenirAvecSacs(articles: Article[], f: Foyer, maintenant = new Date(), froid = false) {
+  const o = { froid, eauJour: f.personnes * EAU_A_BOIRE + f.eauEnPlus }, s = systeme(articles, f, maintenant, o);
+  return { eau: s.eau.jours, nourriture: s.nourriture.jours, sansCuisson: systeme(articles.filter((a) => !a.cuire), f, maintenant, o).nourriture.jours, /** Dans les sacs mais crue, faute de feu. */ joursCrus: s.nourriture.joursCrus, /** Litres que pastilles et filtre peuvent encore traiter en chemin. */ enRoute: Math.floor(s.eau.capacite - s.eau.traites) };
 }
 
 /** Partir en auto : les sacs et ce qui se déplace. `kg` : ce dont le poids est connu; `sansPoids` : le reste. */
-export function tenirEnAuto(articles: Article[], f: Foyer, maintenant = new Date()) {
-  const l = emportables(articles).filter((a) => !perime(a, maintenant) && (a.eau ?? 'boire') === 'boire');
-  return { ...tenirAvecSacs(l, f, maintenant), kg: Math.round(l.reduce((s, a) => s + (poids(a) ?? 0), 0)), sansPoids: l.filter((a) => estNourriture(a.type) && poids(a) === null).length };
+export function tenirEnAuto(articles: Article[], f: Foyer, maintenant = new Date(), froid = false) {
+  const l = emportables(articles).filter((a) => a.type !== 'bois' && !perime(a, maintenant) && (a.eau ?? 'boire') === 'boire');
+  return { ...tenirAvecSacs(l, f, maintenant, froid), kg: Math.round(l.reduce((s, a) => s + (poids(a) ?? 0), 0)), sansPoids: l.filter((a) => estNourriture(a.type) && poids(a) === null).length };
 }
 
 /** Eau (L par kg sec) et minutes de feu, trempage compris pour les légumineuses. Riz, pâtes et haricots : fiches du Nunavut; lentilles : Santé Nouvelle-Écosse; le reste : modes d'emploi courants. */
@@ -175,6 +181,19 @@ export function cuisson(articles: Article[], f: Foyer, maintenant = new Date()):
     eau += kg * c.eau; gaz += kg * c.eau * G_BOUILLIR + ((kg * 1000) / (G_REPAS * f.personnes)) * c.minutes * G_MINUTE;
   }
   return { jours, eau, eauParPersonne: eau / Math.max(1, jours) / f.personnes, gaz, moyen: articles.some((a) => a.qte > 0 && ['rechaud', 'bois', 'propane'].includes(a.type)) };
+}
+
+const froidDehors = () => saison(new Date(), meteo.de('ici')) === 'froid';
+const aLaMaison = () => inventaire.articles.filter((a) => !inventaire.contenant(endroit(a))?.loin);
+/** Le bilan, corrigé par ce qui est vraiment utilisable : eau qu'on peut traiter, nourriture qu'on peut cuire. */
+export function bilanReel(articles: Article[], f: Foyer, ignores: string[] = [], maintenant = new Date(), froid = false): Bilan {
+  const b = bilan(articles, f, ignores, maintenant), s = systeme(articles, f, maintenant, { froid });
+  const reel: Record<string, number> = { eau: Math.round((s.eau.prete + s.eau.traites + s.eau.bouillis) * 10) / 10, nourriture: Math.floor(s.nourriture.kcal) };
+  const lignes = b.lignes.map((l): Ligne => {
+    if (l.e.id === 'traitement' && l.a && s.eau.perdus >= 1 && s.eau.jours < f.jours) return { ...l, etat: 'partiel' };
+    const a = reel[l.e.id]; return a === undefined ? l : { ...l, a, etat: a >= l.besoin ? 'ok' : a > 0 ? 'partiel' : 'manque' };
+  });
+  return { ...b, lignes, manquants: lignes.filter((l) => l.etat !== 'ok'), eau: s.eau.jours, nourriture: s.nourriture.jours };
 }
 
 /** Vérifier un sac tous les 6 mois : piles, dates, vêtements de saison. */
@@ -219,10 +238,14 @@ export const inventaire = {
   lieux: () => inventaire.contenants.filter((c) => c.genre === 'lieu'),
   dans: (id: string) => inventaire.articles.filter((a) => endroit(a) === id),
   /** À la maison : tout ce qui n'est pas rangé au loin, sacs compris. */
-  bilan: () => bilan(inventaire.articles.filter((a) => !inventaire.contenant(endroit(a))?.loin), inventaire.foyer(), inventaire.reglages.ignores),
-  tenirAvecSacs: () => tenirAvecSacs(inventaire.articles.filter((a) => inventaire.contenant(endroit(a))?.genre === 'sac'), inventaire.foyer()),
-  tenirEnAuto: () => tenirEnAuto(inventaire.articles.filter((a) => !inventaire.contenant(endroit(a))?.loin), inventaire.foyer()),
-  cuisson: () => cuisson(inventaire.articles.filter((a) => !inventaire.contenant(endroit(a))?.loin), inventaire.foyer()),
+  bilan: () => bilanReel(aLaMaison(), inventaire.foyer(), inventaire.reglages.ignores, undefined, froidDehors()),
+  /** `plus` : un article pas encore enregistré, pour voir ce qu'il changerait. */
+  systeme: (plus?: Article) => systeme([...aLaMaison().filter((a) => a.id !== plus?.id), ...(plus ? [plus] : [])], inventaire.foyer(), undefined, { froid: froidDehors() }),
+  conseils: () => conseils(aLaMaison(), inventaire.foyer(), undefined, { froid: froidDehors() }),
+  froid: froidDehors,
+  tenirAvecSacs: () => tenirAvecSacs(inventaire.articles.filter((a) => inventaire.contenant(endroit(a))?.genre === 'sac'), inventaire.foyer(), undefined, froidDehors()),
+  tenirEnAuto: () => tenirEnAuto(aLaMaison(), inventaire.foyer(), undefined, froidDehors()),
+  cuisson: () => cuisson(aLaMaison().filter((a) => !a.gel), inventaire.foyer()),
   aRemplacer: () => bilan(inventaire.articles, inventaire.foyer()).bientot,
   aVerifier: (maintenant = Date.now()) => inventaire.sacs().filter((c) => prochaineVerif(c) <= maintenant),
   proprietaire: (c: Contenant): Personne | undefined => famille.personnes.find((p) => p.id === c.a),
