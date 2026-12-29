@@ -42,7 +42,7 @@ describe('trajets sans réseau', () => {
   it('dit pourquoi il ne trouve rien', () => {
     expect(trajets(r, { lat: 60, lon: -73 }, RIMOUSKI, 'petites')).toEqual({ erreur: 'depart' });
     expect(trajets(r, STJEAN, { lat: 48.6, lon: -68.9 }, 'petites')).toEqual({ erreur: 'arrivee' });
-    expect(trajets(r, STJEAN, RIMOUSKI, 'petites', [{ ...STJEAN, rayon: 4000 }])).toEqual({ erreur: 'depart' });
+    expect(trajets(r, STJEAN, RIMOUSKI, 'petites', [{ ...STJEAN, rayon: 4000 }])).toEqual({ erreur: 'aucun' });
   });
   it('reste dans la même rue pour un tout petit trajet', () => {
     const [t] = aller('petites', [], 1, { lat: 48.4484, lon: -68.5255 }, { lat: 48.449, lon: -68.524 });

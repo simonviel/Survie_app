@@ -45,4 +45,13 @@ for i in range(len(G)):
         B=sum(max(0,min(y,v)-max(x,u)) for u,v in br)*L[i]
         U=any(u<=mid<=v for u,v in un)
         E.append((nid.setdefault(a['connector_id'],len(nid)),nid.setdefault(b['connector_id'],len(nid)),(y-x)*L[i],V.index(cl),fw,bw,B,U,sp[0] if sp else 0,ln,i,x,y,ref,nm))
-pickle.dump((V,G,E,len(nid)),open('g.pkl','wb')); print(len(E),len(nid),time.time()-t0)
+# Virages interdits : (segment d'où on vient, nœud, segment où on irait, sens de ce segment). Les suites de plusieurs segments sont laissées de côté.
+sid={x:i for i,x in enumerate(T['id'].to_pylist())}; X=[]
+for i,l in enumerate(T['prohibited_transitions'].to_pylist()):
+    for p in l or []:
+        w=p['when'] or {}; q=p['sequence'] or []
+        md=w.get('mode')
+        if len(q)!=1 or w.get('during') or w.get('vehicle') or w.get('using') or w.get('recognized') or (md and not set(md)&{'motor_vehicle','car'}): continue
+        if q[0]['segment_id'] in sid and q[0]['connector_id'] in nid: X.append((i,w.get('heading'),nid[q[0]['connector_id']],sid[q[0]['segment_id']],p['final_heading']))
+print('virages interdits',len(X))
+pickle.dump((V,G,E,len(nid),X),open('g.pkl','wb')); print(len(E),len(nid),time.time()-t0)

@@ -58,6 +58,7 @@ import { ACTIONS_JOURNAL, brancherJournal, noterJournal, resumeJournal, vueJourn
 import { ecrireHeures, lireHeures, prochainRdv } from './lib/rdv-radio';
 import { signaux } from './lib/signaux';
 import { ACTIONS_OUTILS, boutonsSignaux, brancherOutils, majOutils, quitterOutils, saisieOutils, vueOutils } from './ui/outils';
+import { ACTIONS_ROUTES, brancherRoutes, guidageActif, lienRoute, ouvrirRoute, quitterRoute, vueRoute } from './ui/routes';
 import type * as CarteUI from './ui/carte';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
@@ -196,7 +197,7 @@ function tetePanne(): Brut {
 const ou = (a: Pos & { precision?: number }, b: Pos) => { const d = distance(a, b); return d < Math.max(20, a.precision ?? 0) ? 'tu y es' : `${fmtDistance(d)} au ${direction(cap(a, b))}`; };
 /** Le calcul d'itinéraire se fait dans l'app de navigation installée (CoMaps, Organic Maps…), même sans réseau. */
 const lienItineraire = (p: Pos, nom = '') => { if (iphone) return `https://maps.apple.com/?daddr=${p.lat.toFixed(6)},${p.lon.toFixed(6)}`; const c = `${p.lat.toFixed(6)},${p.lon.toFixed(6)}`; return `geo:${c}?q=${c}${nom ? `(${encodeURIComponent(nom)})` : ''}`; };
-const boutonItineraire = (p: Pos, nom?: string) => html`<a class="bouton" href="${lienItineraire(p, nom)}">${ico('fleche')}Itinéraire dans ${iphone ? 'Plans' : 'CoMaps'}</a>`;
+const boutonItineraire = (p: Pos, nom?: string) => html`<a class="bouton" href="${lienRoute(p, nom)}">${picto('petites-routes')}Y aller en auto</a><a class="bouton" href="${lienItineraire(p, nom)}">${ico('fleche')}Itinéraire dans ${iphone ? 'Plans' : 'CoMaps'}</a>`;
 const dest = () => points.find((p) => p.id === destination) ?? points.find((p) => p.genre === 'ralliement') ?? null;
 /** Ce que la flèche vise : le chemin du retour s'il est demandé, sinon la destination. */
 function but(): (Pos & { nom: string; reste?: number; arrive?: boolean }) | null {
@@ -226,7 +227,7 @@ function teteIci(): Brut {
   return html`<section class="ici"><div class="ici-haut">
       <svg id="cadran" class="${k.classe}" style="${k.style}" viewBox="0 0 120 120" role="img" aria-label="Boussole"><circle cx="60" cy="60" r="56"/><g class="rose">${[0, 45, 90, 135, 180, 225, 270, 315].map((a) => html`<path d="M60 7V${a % 90 ? 12 : 9}" transform="rotate(${a} 60 60)"/>`)}<text x="60" y="26" class="nord">N</text><text x="101" y="66">E</text><text x="60" y="107">S</text><text x="19" y="66">O</text></g><path class="vers" d="M60 32 78 80 60 70 42 80z"/><path class="aig" d="M60 34 66 60H54z"/></svg>
       <div id="ici-texte">${texteIci()}</div></div>
-    <div class="ronds"><button id="b-gps" data-a="gps">${boutonGps()}</button><a href="#/carte">${ico('carte')}Carte</a>${trace.retour ? html`<a href="#/trajet">${ico('point')}Trajet</a>` : d ? html`<a href="${lienItineraire(d, d.nom)}">${ico('fleche')}Itinéraire</a>` : html`<a href="#/carte/ajouter">${ico('point')}Destination</a>`}<button data-a="envoyer-position">${ico('envoyer')}Envoyer</button></div></section>`;
+    <div class="ronds"><button id="b-gps" data-a="gps">${boutonGps()}</button><a href="#/carte">${ico('carte')}Carte</a>${trace.retour ? html`<a href="#/trajet">${ico('point')}Trajet</a>` : d ? html`<a href="${guidageActif() ? '#/carte/route' : lienRoute(d, d.nom)}">${ico('fleche')}Itinéraire</a>` : html`<a href="#/carte/ajouter">${ico('point')}Destination</a>`}<button data-a="envoyer-position">${ico('envoyer')}Envoyer</button></div></section>`;
 }
 /** Ne touche qu'à ce qui a changé : redessiner un bouton pendant qu'on appuie dessus ferait perdre le toucher. */
 function majIci() {
@@ -1082,6 +1083,8 @@ async function montrerCarte(sous?: string, arg?: string, nom?: string, genre?: s
   if (route()[0] !== 'carte') return;
   await ui.creerCarte($('#carte'), mode !== 'bugout', (p) => { if (route()[1] === 'annoncer') aller(`#/intention/${p.lat.toFixed(5)},${p.lon.toFixed(5)}`); else feuillePoint(p); }, majBarre);
   marquer();
+  if (sous === 'route' || (guidageActif() && !sous)) { ouvrirRoute(ui, arg, nom); return; }
+  quitterRoute();
   if (sous === 'zones') feuilleZones();
   else if (sous === 'ajouter') avis('Garde le doigt appuyé sur la carte pour placer le point.');
   else if (sous === 'annoncer') avis('Garde le doigt appuyé à l’endroit où tu vas.');
@@ -1178,9 +1181,9 @@ function dessiner(garderDefil = false) {
   document.body.dataset.vue = r === 'messages' && b ? 'fil' : r ? (estMode(r) ? 'accueil' : r) : 'ouverture';
   poserRoue();
   if (r === 'carte') { void montrerCarte(a, b, route()[3], route()[4]); return; }
-  $('#carte').hidden = true;
+  $('#carte').hidden = true; quitterRoute();
   if (!garderDefil) fermer();
-  const vues: Record<string, () => Brut> = { '': vueOuverture, preparation: vueAccueil, panne: vueAccueil, bugout: vueAccueil, listes: () => vueListes(a), lieux: vueLieux, trajet: vueTrajet, plan: () => vuePlan(a), proches: () => vueMesProches(a), guides: () => vueGuides(a), guide: () => vueGuide(a), urgence: vueUrgence, sinistres: vueSinistres, intention: () => vueIntention(a, b), outils: () => vueOutils(a), journal: vueJournal, fiche: vueFiche, livres: vueLivres, radio: vueRadio, inventaire: () => vueInventaire(a), sacs: vueSacs, coffre: () => vueCoffre(a), famille: () => vueFamille(a), messages: () => vueMessages(a ?? 'loin', b) };
+  const vues: Record<string, () => Brut> = { '': vueOuverture, preparation: vueAccueil, panne: vueAccueil, bugout: vueAccueil, listes: () => vueListes(a), lieux: vueLieux, route: vueRoute, trajet: vueTrajet, plan: () => vuePlan(a), proches: () => vueMesProches(a), guides: () => vueGuides(a), guide: () => vueGuide(a), urgence: vueUrgence, sinistres: vueSinistres, intention: () => vueIntention(a, b), outils: () => vueOutils(a), journal: vueJournal, fiche: vueFiche, livres: vueLivres, radio: vueRadio, inventaire: () => vueInventaire(a), sacs: vueSacs, coffre: () => vueCoffre(a), famille: () => vueFamille(a), messages: () => vueMessages(a ?? 'loin', b) };
   v.innerHTML = (vues[r] ?? vueOuverture)().s;
   if (viseur) { $('#viseur')?.append(viseur.video); void viseur.video.play().catch(() => {}); }
   v.scrollTop = garderDefil ? y : 0;
@@ -1246,7 +1249,7 @@ const ACTIONS: Record<string, Action> = {
   },
   'debut-panne': (v) => { debutPanne = Date.now() - +v * 36e5; setPref('debutPanne', debutPanne); dessiner(true); },
   'fin-panne': () => { debutPanne = null; setPref('debutPanne', null); dessiner(true); },
-  gps: async () => { await (gps.actif && !gps.auto ? arreterGps() : demarrerGps()); if (surAccueil()) majIci(); },
+  gps: async () => { if (guidageActif()) { aller('#/carte/route'); return; } await (gps.actif && !gps.auto ? arreterGps() : demarrerGps()); if (surAccueil()) majIci(); },
   urgence: () => feuilleUrgence(),
   'trajet-debut': (_, e) => essayer(e, async () => { await trace.demarrer(); avis(surWeb ? 'Trajet commencé. Garde l’app ouverte à l’écran.' : 'Trajet commencé. Tu peux éteindre l’écran.'); }),
   'trajet-pause': async () => { await trace.arreter(); },
@@ -1266,7 +1269,7 @@ const ACTIONS: Record<string, Action> = {
   'position-stop': () => position.arreter(),
   'position-maintenant': () => position.envoyer(),
   'je-pars': () => { mode = 'bugout'; setPref('mode', mode); aller('#/listes/bugout'); },
-  ...ACTIONS_OUTILS, ...ACTIONS_JOURNAL, ...ACTIONS_INTENTIONS,
+  ...ACTIONS_OUTILS, ...ACTIONS_JOURNAL, ...ACTIONS_INTENTIONS, ...ACTIONS_ROUTES,
   'qr-lire': () => lireCamera(),
   'qr-fin': () => { finQr(); dessiner(); },
   'partage-renvoyer': async () => { if (!(await partager(enMessage(fichierPret)))) await envoyerTexte(enMessage(fichierPret), 'Message copié. Colle-le dans Messenger.'); },
@@ -1533,7 +1536,7 @@ document.addEventListener('visibilitychange', () => coffre.cache(document.hidden
 let cacheDepuis = 0;
 document.addEventListener('visibilitychange', () => { if (document.hidden) cacheDepuis = Date.now(); else if (cacheDepuis && Date.now() - cacheDepuis > 18e5 && surAccueil() && !trace.actif && !trace.retour) aller('#/'); });
 // Jamais pendant une panne en cours ni quand une radio est branchée.
-document.addEventListener('visibilitychange', () => { if (document.hidden && !debutPanne && radio.statut !== 'connecte' && !proches.etat.actif && !dl && !trace.actif && !position.reglage && !defile && !viseur && !codeMontre && route()[0] !== 'proches') maj.quitter(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !guidageActif() && !debutPanne && radio.statut !== 'connecte' && !proches.etat.actif && !dl && !trace.actif && !position.reglage && !defile && !viseur && !codeMontre && route()[0] !== 'proches') maj.quitter(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (surAccueil()) void releverGps(); void trace.relire(); void maj.verifier(); void majMeteo(false); void livres.rafraichir(); void radio.connecter(); void position.verifier(); if (radio.statut === 'connecte') void radio.recevoir(); if (surAccueil()) dessiner(true); } });
 void App.addListener('backButton', () => { if (!$('#feuille').hidden) fermer(); else if (roueOuverte()) fermerRoue(); else if (surAccueil()) aller('#/'); else if (route()[0]) history.back(); else void App.minimizeApp(); });
 
@@ -1541,6 +1544,7 @@ let tGps = 0;
 brancherJournal({ redessiner: () => dessiner(true), avis });
 brancherIntentions({ radio, avis, aller, feuille, confirmer, itineraire: boutonItineraire });
 radio.surIntention = surIntention;
+brancherRoutes({ avis, aller, feuille, fermer, confirmer, dangers: () => points.filter((p) => p.genre === 'danger').map((p) => ({ nom: p.nom, pos: p })), couvert: (p) => couvre(listeZones, p) });
 brancherOutils({ redessiner: () => dessiner(true), avis, dest, aller });
 surGps(() => { if (Date.now() - tGps < 500) return; tGps = Date.now(); if (route()[0] === 'outils') { if (gps.fix && document.querySelector('[data-a="outils-gps"]')) dessiner(true); else majOutils(); return; } if (route()[0] === 'carte') majBarre(); else if (surAccueil()) majIci(); });
 setInterval(() => { if (route()[0] === 'panne' && debutPanne && !document.hidden) { const s = $('.chrono'); if (s) s.outerHTML = tetePanne().s; } }, 30000);

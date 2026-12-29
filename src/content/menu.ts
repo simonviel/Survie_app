@@ -39,6 +39,7 @@ const LIEUX: Choix = { p: 'lieux', n: 'Hôpital, refuge', h: '#/lieux', mots: 'l
 const TRAJET: Choix = { p: 'trajet', n: 'Mes pas', h: '#/trajet', mots: 'trajet retour revenir sur mes pas' };
 const PLAN: Choix = { p: 'plan', n: 'Point de rencontre', h: '#/plan', mots: 'plan familial ralliement rendez-vous' };
 const PROCHES: Choix = { p: 'proches', n: 'Mes proches', h: '#/proches', mots: 'partage setup position conjointe' };
+const ROUTE: Choix = { p: 'petites-routes', n: 'Petites routes', h: '#/route', mots: 'trajet auto itinéraire navigation guidage éviter autoroute pont bloqué détour' };
 const VISEE: Choix = { p: 'visee', n: 'Situer un point', h: '#/outils/visee', mots: 'trianguler fumée tour' };
 const JE_SUIS: Choix = { p: 'envoyer-position', n: 'Envoyer où je suis', a: 'envoyer-position', mots: 'position gps coordonnées' };
 
@@ -51,7 +52,7 @@ export const THEMES: Record<Mode, Theme[]> = {
       { p: 'etat-ok', n: 'Mes nouvelles', h: '#/proches/etat', mots: 'mon état statut position auto partager ma position' }, { p: 'fiche', n: 'Ma fiche', h: '#/fiche', mots: 'fiche médicale groupe sanguin allergies' }] },
     { id: 'papiers', nom: 'Papiers', p: 'papiers', ton: 'papier', h: '#/coffre', mots: 'coffre passeport identité documents mot de passe' },
     { id: 'cartes', nom: 'Cartes', p: 'carte', ton: 'eau', choix: [
-      { p: 'zones', n: 'Télécharger', h: '#/carte/zones', mots: 'carte hors ligne zone' }, { p: 'ajouter', n: 'Ajouter un point', h: '#/carte/ajouter' }, LIEUX, TRAJET] },
+      { p: 'zones', n: 'Télécharger', h: '#/carte/zones', mots: 'carte hors ligne zone' }, { p: 'ajouter', n: 'Ajouter un point', h: '#/carte/ajouter' }, ROUTE, LIEUX, TRAJET] },
     { id: 'radio', nom: 'Radio', p: 'radio', ton: 'lien', choix: [
       { p: 'communication', n: 'Jumeler ma radio', h: '#/messages', mots: 'meshcore companion' }, ...g('meshcore'), { p: 'meteo', n: 'Postes et météo', h: '#/radio', mots: 'am fm fréquences prévisions' }, { ...PLAN, p: 'journal', n: 'Heures de radio', mots: 'rendez-vous radio canal' }] },
     { id: 'apprendre', nom: 'Apprendre', p: 'apprendre', ton: 'savoir', h: '#/guides', mots: 'guides livres lire' },
@@ -80,7 +81,7 @@ export const THEMES: Record<Mode, Theme[]> = {
     { id: 'soigner', nom: 'Soigner', p: 'soins', ton: 'soins', choix: g('plaie', 'bandages', 'fracture', 'engelure', 'brulure', 'tique') },
     { id: 'signaler', nom: 'À l’aide', p: 'sirene', ton: 'soins', choix: [
       { p: 'lampe-sos', n: 'Lampe SOS', a: 'lampe', v: 'sos' }, { p: 'sifflet', n: 'Sifflet', a: 'sifflet' }, { p: 'lumiere', n: 'Lampe', a: 'lampe', v: 'fixe' }, JE_SUIS, ...g('signaux')] },
-    { id: 'auto', nom: 'Auto', p: 'auto-theme', ton: 'outil', choix: [...g('auto', 'crevaison', 'auto-panne'), { ...LIEUX, n: 'Essence, garage' }] },
+    { id: 'auto', nom: 'Auto', p: 'auto-theme', ton: 'outil', choix: [ROUTE, ...g('auto', 'crevaison', 'auto-panne'), { ...LIEUX, n: 'Essence, garage' }] },
   ],
 };
 /** Dans la barre du bas, donc à portée dans les trois situations. */

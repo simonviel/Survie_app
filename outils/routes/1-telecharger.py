@@ -21,7 +21,7 @@ def meta(f):
 t=time.time()
 with ThreadPoolExecutor(12) as ex: L=[x for x in ex.map(meta,files) if x[1]]
 print([(f[-30:],len(g)) for f,g in L],time.time()-t,flush=True)
-cols=['id','geometry','bbox','subtype','class','connectors','road_flags','road_surface','names','routes','speed_limits','access_restrictions','subclass']
+cols=['id','geometry','bbox','subtype','class','connectors','road_flags','road_surface','names','routes','speed_limits','access_restrictions','subclass','prohibited_transitions']
 def rd(a):
     f,r=a
     t=pq.ParquetFile(fs_.open_input_file(f)).read_row_group(r,columns=cols)

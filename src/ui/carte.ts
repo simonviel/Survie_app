@@ -8,10 +8,11 @@ import type { Contact } from '../lib/radio';
 import { pref, setPref } from '../lib/prefs';
 import { chargerTuile, planifier, RELIEF_MAX, ZOOM_MAX, type Bbox, type Zone } from '../lib/tuiles';
 import type { PointTrace } from '../lib/trace';
-import { contours, ligneTrace, styleCarte, traitsTrous } from './style-carte';
+import { contours, ligneRoutes, ligneTrace, styleCarte, traitsTrous } from './style-carte';
 import { fmtDistance } from '../lib/geo';
 import type { Trou } from '../lib/trous';
 import type { Point } from '../lib/points';
+import type { RouteTracee } from './style-carte';
 
 setWorkerUrl(workerUrl);
 addProtocol('hors', async (p, a) => ({ data: await chargerTuile(p.url, a.signal) }));
@@ -33,25 +34,33 @@ let gardees: Zone[] = [];
 let lesTrous: Trou[] = [];
 let chemin: PointTrace[] = [];
 let marquesTrous: Marker[] = [];
+let routes: RouteTracee[] = [];
+let marquesRoute: Marker[] = [];
+/** Pendant le guidage, la carte tourne avec l'auto. */
+let conduite = false;
 
 const el = (classe: string, texte = '') => { const d = document.createElement('div'); d.className = classe; d.textContent = texte; return d; };
 
+/** Un toucher simple sur la carte, pour qui le demande. */
+export const surToucher = { f: null as ((p: Pos) => void) | null };
 export async function creerCarte(cont: HTMLElement, nuit: boolean, surAppui: (p: Pos) => void, surBouge: () => void): Promise<Carte> {
-  if (carte) { if (sombre !== nuit) { sombre = nuit; carte.setStyle(styleCarte(nuit, sources, gardees, lesTrous, chemin)); } carte.resize(); return carte; }
+  if (carte) { if (sombre !== nuit) { sombre = nuit; carte.setStyle(styleCarte(nuit, sources, gardees, lesTrous, chemin, routes)); } carte.resize(); return carte; }
   // Sans adresse de polices, MapLibre dessine le texte avec celles de l'app : il faut les charger avant.
   await Promise.all([document.fonts.load('400 24px Barlow'), document.fonts.load('600 24px Barlow')]);
   sombre = nuit;
   const f = gps.fix;
   const vue = pref<{ c: [number, number]; z: number }>('vueCarte', f ? { c: [f.lon, f.lat], z: 12 } : { c: [-72.5, 46.8], z: 5 });
-  carte = new Carte({ container: cont, style: styleCarte(nuit, sources, gardees, lesTrous, chemin), center: vue.c, zoom: vue.z, maxZoom: 18, attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false });
+  carte = new Carte({ container: cont, style: styleCarte(nuit, sources, gardees, lesTrous, chemin, routes), center: vue.c, zoom: vue.z, maxZoom: 18, attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false });
   carte.touchZoomRotate.disableRotation();
   carte.on('error', () => { /* tuile absente hors ligne : la carte garde le niveau inférieur */ });
+  carte.on('rotate', orienter);
   carte.on('dragstart', () => { suivre = false; });
   carte.on('moveend', () => { const c = carte!.getCenter(); setPref('vueCarte', { c: [c.lng, c.lat], z: carte!.getZoom() }); surBouge(); });
   let t: ReturnType<typeof setTimeout> | undefined;
   const annuler = () => clearTimeout(t);
   const viser = (e: MapMouseEvent) => surAppui({ lat: e.lngLat.lat, lon: e.lngLat.lng });
   carte.on('contextmenu', viser);
+  carte.on('click', (e) => surToucher.f?.({ lat: e.lngLat.lat, lon: e.lngLat.lng }));
   carte.on('touchstart', (e) => { annuler(); if (e.points.length === 1) t = setTimeout(() => surAppui({ lat: e.lngLat.lat, lon: e.lngLat.lng }), 600); });
   for (const n of ['touchmove', 'touchend', 'touchcancel'] as const) carte.on(n, annuler);
   surGps(placerMoi); placerMoi();
@@ -67,17 +76,38 @@ function placerMoi() {
   d.classList.toggle('vieux', !estRecent(f));
   const fl = d.firstElementChild as HTMLElement;
   fl.hidden = c === null;
-  if (c !== null) fl.style.transform = `rotate(${c}deg)`;
+  orienter();
+  if (conduite) { if (suivre) carte.easeTo({ center: [f.lon, f.lat], zoom: 15.5, bearing: (f.vitesse ?? 0) > 2 && f.cap !== null && !Number.isNaN(f.cap) ? f.cap : carte.getBearing(), offset: [0, 90], duration: 900, easing: (t) => t }); return; }
   // Un nouveau déplacement annulerait le zoom en cours.
   if (suivre && !carte.isMoving()) carte.easeTo({ center: [f.lon, f.lat], ...(aZoomer ? { zoom: Math.max(14, carte.getZoom()) } : {}) });
   if (suivre) aZoomer = false;
 }
+/** La pointe suit le cap même quand la carte tourne. */
+function orienter() { const c = capActuel(); if (carte && moi && c !== null) (moi.getElement().firstElementChild as HTMLElement).style.transform = `rotate(${c - carte.getBearing()}deg)`; }
 export function centrerSurMoi() {
   suivre = true;
   const f = gps.fix;
   aZoomer = !f;
   if (carte && f) carte.easeTo({ center: [f.lon, f.lat], zoom: Math.max(14, carte.getZoom()) });
 }
+export function conduire(oui: boolean) { if (conduite === oui) return; conduite = oui; suivre = oui; if (oui) placerMoi(); else carte?.easeTo({ bearing: 0, zoom: 13 }); }
+/** Trajets proposés, le choisi par-dessus, et les endroits à toucher : ponts, routes bloquées. */
+export function poserRoutes(l: RouteTracee[], marques: { pos: Pos; nom: string; svg?: string; classe: string; f: () => void }[]) {
+  routes = l; (window as unknown as { __routes: unknown }).__routes = l; // Lu par test/routes-ecrans.mjs.
+  if (!carte) return;
+  carte.getSource<GeoJSONSource>('routes')?.setData(ligneRoutes(l));
+  marquesRoute.forEach((m) => m.remove());
+  marquesRoute = marques.map((m) => {
+    const b = document.createElement('button');
+    b.className = `marque ${m.classe}`; b.setAttribute('aria-label', m.nom); b.title = m.nom;
+    if (m.svg) b.innerHTML = m.svg; else b.textContent = m.nom;
+    b.addEventListener('click', (e) => { e.stopPropagation(); m.f(); });
+    return new Marker({ element: b }).setLngLat([m.pos.lon, m.pos.lat]).addTo(carte!);
+  });
+}
+/** Mètres par pixel, pour savoir ce que touche un doigt. */
+export const parPixel = () => (carte ? (40075016 * Math.cos((carte.getCenter().lat * Math.PI) / 180)) / (512 * 2 ** carte.getZoom()) : 10);
+export const cadrerRoute = (b: Bbox, bas: number) => { suivre = false; carte?.fitBounds(new LngLatBounds([b[0], b[1]], [b[2], b[3]]), { padding: { top: 40, left: 30, right: 30, bottom: bas + 20 }, animate: false }); };
 export function allerA(p: Pos) { suivre = false; carte?.jumpTo({ center: [p.lon, p.lat], zoom: Math.max(13, carte.getZoom()) }); }
 /** Resserre la vue jusqu'à ce que la zone visible entre dans la limite avec tout le détail. */
 export function rapprocher() { while (carte && planifier(visible()).zoom < ZOOM_MAX) carte.jumpTo({ zoom: carte.getZoom() + 0.25 }); }
