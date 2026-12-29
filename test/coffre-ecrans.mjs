@@ -44,11 +44,14 @@ try {
   await p.click('[data-a="dose-prise"]'); await att(300); await p.$eval('#dose-prise button', (b) => b.click()); await att(1200); verifier('prochaine heure permise', /Pas avant (demain à )?\d+ h \d\d\s*Dernière : \d+ h \d\d\. 1 en 24 heures/.test(await texte())); await photo('f4-doses');
   await p.click('[data-a="dose-prise"]'); await att(300); verifier('trop tôt', /Trop tôt/.test(await texte())); await photo('f5-trop-tot'); await p.$eval('#dose-prise button', (b) => b.click()); await att(1200); verifier('maximum atteint', /maximum de 2 en 24 heures atteint/.test(await texte()));
   await page('#/inventaire'); const inv = await texte(); await photo('f3-inventaire');
-  verifier('inventaire selon la famille', /Insuline[^\n]*\s*Il t’en faut 14 jours/.test(inv) && /Repas végétariens\s*Il t’en faut 4\s290 kcal/.test(inv) && /Eau potable\s*Il t’en faut 36 L/.test(inv) && /Lait maternisé/.test(inv) && /Fauxmédic/.test(inv) && /1 adulte, 1 enfant, 1 bébé/.test(inv));
+  const manquants = () => p.evaluate(() => { const r = []; for (const id of [...document.querySelectorAll('#vue [data-a=ajout-rayon]')].map((b) => b.dataset.v)) { document.querySelector(`#vue [data-a=ajout-rayon][data-v="${id}"]`).click(); r.push(document.querySelector('#feuille').innerText); document.querySelector('[data-a=fermer]').click(); } return r.join('\n'); });
+  const m1 = await manquants();
+  verifier('inventaire selon la famille', /Insuline[^\n]*\s*0 sur 14 jours/.test(m1) && /Repas végétariens\s*0 sur 4\s290 kcal/.test(m1) && /Eau\s*0 sur 36 L/.test(m1) && /Lait maternisé/.test(m1) && /Fauxmédic/.test(m1) && /1 adulte, 1 enfant, 1 bébé/.test(inv));
   verifier('aucune note ni nom lié aux besoins en clair', await p.evaluate(() => !JSON.stringify(localStorage).includes('NOTE-PRIV') && !/Tom|Zoé|Léa/.test(localStorage['survie.familleSpecial'])));
   // Sac de Tom : ses besoins paraissent coffre ouvert, jamais coffre fermé.
   await page('#/sacs'); await p.click('[data-a="contenant"]'); await p.evaluate(() => { const s = document.querySelector('#contenant [name=a]'); s.value = [...s.options].find((o) => o.textContent === 'Tom').value; }); await remplir('contenant', { nom: 'Sac bleu', ou: 'Entrée' });
-  verifier('sac de Tom, coffre ouvert', /Insuline[^\n]*\s*Il t’en faut 14 jours/.test(await texte()) && /Eau potable\s*Il t’en faut 6 L/.test(await texte()));
+  const m2 = await manquants();
+  verifier('sac de Tom, coffre ouvert', /Insuline[^\n]*\s*0 sur 14 jours/.test(m2) && /Eau\s*0 sur 6 L/.test(m2));
   await p.reload(); await att(700);
   verifier('sac de Tom, coffre fermé', !/Insuline|Fauxmédic/.test(await texte()) && /Ouvre le coffre pour voir aussi/.test(await texte()));
   verifier('rien de médical lié au sac en clair', await p.evaluate(() => !/insuline|fauxm/i.test(localStorage['survie.contenants'])));

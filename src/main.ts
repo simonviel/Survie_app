@@ -23,6 +23,7 @@ import { ALIMENTS } from './content/aliments';
 import { CONSO, GAZ_PETITE, HEURES_JOUR, traiteParUnite, type Genre as GenreTraitement } from './lib/systeme';
 import { apport, bientotPerime, enLitres, enVolume, JOURS_CONGELE, poids as poidsArticle, TROP_LOURD_KG, type UniteVolume, type UsageEau, EAU_A_BOIRE, eauParJour, endroit, estNourriture, inventaire, kcalEmballage, kcalParJour, JOURS_SAC, joursAvant, lireQuantite, MAISON, perime, prochaineVerif, type Article, type Bilan, type Contenant, type Ligne } from './lib/inventaire';
 import { rappel } from './lib/rappel';
+import { choisi, grilleRayons, trouverAjout, vueAjout } from './ui/rayons';
 import { dansJours, renouveler } from './lib/expiration';
 import { materielDe, typeDe, type Place, type Trouve } from './lib/materiel';
 import { materiel } from './content/materiel';
@@ -390,7 +391,8 @@ const detailArticle = (a: Article) => [
 ].filter(Boolean).join(', ').replace(/^./, (c) => c.toLocaleUpperCase('fr'));
 const rangArticle = (a: Article, montrerOu = false) => html`<li class="article"><button class="ligne" data-a="article" data-v="${a.id}"><span><b>${a.nom}</b>${montrerOu ? html`<small>${inventaire.contenant(endroit(a))?.nom ?? 'Maison'}</small>` : ''}${estNourriture(a.type) ? html`<small>${nb(Math.round(apport(a)))} kcal${a.kcal === undefined ? ', estimées. Touche pour préciser' : a.cuire ? ', à cuire' : ''}</small>` : ''}${detailArticle(a) ? html`<small>${detailArticle(a)}</small>` : ''}${a.expire ? html`<small class="${bientotPerime(a) ? 'alerte' : ''}">${quand(a.expire)}</small>` : ''}</span></button>
     <button class="rond" data-a="moins" data-v="${a.id}" aria-label="Enlever 1 : ${a.nom}">−</button><b class="qte">${nb(a.qte)}<small>${estNourriture(a.type) || a.format ? '' : inventaire.essentiel(a.type)?.unite ?? ''}</small></b><button class="rond" data-a="plus" data-v="${a.id}" aria-label="Ajouter 1 : ${a.nom}">+</button></li>`;
-const listeManque = (b: Bilan, dans?: string) => html`<ul class="liste manque">${b.manquants.map((l) => html`<li><button class="ligne" data-a="combler" data-v="${l.e.id}" data-c="${dans ?? ''}"><span><b>${l.e.nom}</b><small>${besoinTexte(l)}</small></span><span class="etat ${l.etat}">${l.etat === 'manque' ? 'Manque' : 'Pas assez'}</span></button></li>`)}</ul>`;
+/** Ce qui manque, par groupe : un groupe s'ouvre sur ses choses, avec le compte de chacune. */
+const listeManque = (b: Bilan, dans = MAISON) => html`<div data-dans="${dans}">${grilleRayons(b, true)}</div>`;
 const listeRemplacer = (l: Article[]) => (l.length ? html`<h2>À remplacer</h2><ul class="liste">${l.map((a) => html`<li><button class="ligne" data-a="article" data-v="${a.id}"><span><b>${a.nom}</b><small class="alerte">${quand(a.expire!)}${perime(a) ? '. Ne compte plus dans ta réserve' : ''}</small><small>${inventaire.contenant(endroit(a))?.nom ?? 'Maison'}</small></span>${ico('suite')}</button><button class="renouveler" data-a="renouveler" data-v="${a.id}">Renouvelé</button></li>`)}</ul>` : '');
 const ouEst = (c: Contenant) => c.ou || points.find((p) => c.pos && distance(p, c.pos) < 5)?.nom || (c.pos ? 'Sur la carte' : '');
 const aQui = (c: Contenant) => inventaire.proprietaire(c)?.nom ?? 'Toute la famille';
@@ -763,7 +765,7 @@ function feuilleAliment(a: Partial<Article> = {}, dans = MAISON) {
     ${champEmporte(a, dans)}
     ${regimes.length ? html`<label>Convient à<select name="type"><option value="nourriture">Tout le monde, sans régime spécial</option>${regimes.map((r) => html`<option value="${r.id}" ${r.id === a.type ? 'selected' : ''}>${r.nom}</option>`)}</select></label>` : ''}
     ${a.id || inventaire.contenants.length < 2 ? '' : html`<label>Où<select name="dans">${choixContenant(dans)}</select></label>`}
-    <button class="principal">Enregistrer</button></form>
+    ${enregistrer(!a.id)}</form>
     ${boutonRenouveler(a)}${a.id ? html`${inventaire.contenants.length > 1 ? html`<button class="large" data-a="deplacer" data-v="${a.id}">Déplacer (rangé : ${inventaire.contenant(endroit(a as Article))?.nom ?? 'Maison'})</button>` : ''}<button class="discret" data-a="effacer-article" data-v="${a.id}">Effacer</button>` : ''}`);
   totalAliment();
 }
@@ -898,16 +900,28 @@ function renouvele(id: string, jours?: number) {
 }
 const jourLong = (d: string) => new Date(d + 'T12:00').toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' });
 
+/** Choisir quoi ajouter, en images. `ajout.a` : l'article dont on change la sorte. */
+let ajout: { dans: string; a?: Partial<Article> } = { dans: MAISON };
+const bilanDe = (id: string) => { const c = inventaire.contenant(id); return c?.genre === 'sac' ? inventaire.bilanSac(c, besoinsDuSac(c)) : c?.loin ? undefined : inventaire.bilan(); };
+function feuilleAjout(rayon = '') { feuille(vueAjout(rayon, ajout.dans, bilanDe(ajout.dans), !!ajout.a)); $('#feuille').scrollTop = 0; }
+function choisirType(type: string, nom?: string) {
+  const { a, dans } = ajout; if (!a) { feuilleArticle({ type, nom }, dans); return; }
+  feuilleArticle({ id: a.id, nom: nom ?? (a.nom === inventaire.essentiel(a.type ?? '')?.nom ? undefined : a.nom), qte: a.qte, expire: a.expire, duree: a.duree, dans: a.dans, type }, dans);
+}
+const enregistrer = (neuf: boolean) => html`<button class="principal">Enregistrer</button>${neuf ? html`<button class="large" name="suite">Enregistrer, puis ajouter autre chose</button>` : ''}`;
+
 function feuilleArticle(a: Partial<Article>, dans = MAISON) {
+  if (a.type === undefined) { ajout = { dans }; feuilleAjout(); return; }
+  const il = a.id ? undefined : bilanDe(dans)?.manquants.find((l) => l.e.id === a.type);
   if (estNourriture(a.type ?? '')) return feuilleAliment(a, dans);
-  feuille(html`<h2>${a.id ? 'Modifier' : 'Ajouter'}</h2>${a.id || estSac(dans) || (a.type ?? 'eau') !== 'eau' ? '' : html`<div class="choix" id="modeles"><span>Vite fait</span>${EAUX.map((m, i) => html`<button type="button" data-a="modele-eau" data-v="${i}">${m.nom}</button>`)}</div>`}<form id="article" data-id="${a.id ?? ''}" data-dans="${dans}">
-    <label>Quoi<select name="type">${inventaire.types().filter((e) => !estNourriture(e.id)).map((e) => html`<option value="${e.id}" ${e.id === (a.type ?? 'eau') ? 'selected' : ''}>${e.nom}${e.unite ? ` (${e.unite})` : ''}</option>`)}<optgroup label="Matériel des fiches">${inventaire.desGuides.map((e) => html`<option value="${e.id}" ${e.id === a.type ? 'selected' : ''}>${e.nom}</option>`)}</optgroup><option value="" ${a.type === '' ? 'selected' : ''}>Autre chose</option></select></label>
+  feuille(html`<h2>${a.id ? 'Modifier' : 'Ajouter'}</h2>${a.id || estSac(dans) || a.type !== 'eau' ? '' : html`<div class="choix" id="modeles"><span>Vite fait</span>${EAUX.map((m, i) => html`<button type="button" data-a="modele-eau" data-v="${i}">${m.nom}</button>`)}</div>`}<form id="article" data-id="${a.id ?? ''}" data-dans="${dans}">
+    ${choisi(a.type)}${il ? html`<p class="note">${besoinTexte(il)}.</p>` : ''}
     <label>Nom, si tu veux préciser<input name="nom" maxlength="60" value="${a.nom ?? ''}" placeholder="Bidon bleu"></label>
-    <div id="mesure">${champsMesure(a, a.type ?? 'eau')}</div>
+    <div id="mesure">${champsMesure(a, a.type)}</div>
     ${champsExpire(a)}
     ${champEmporte(a, dans)}
     ${a.id || inventaire.contenants.length < 2 ? '' : html`<label>Où<select name="dans">${choixContenant(dans)}</select></label>`}
-    <button class="principal">Enregistrer</button></form>
+    ${enregistrer(!a.id)}</form>
     ${boutonRenouveler(a)}${a.id ? html`${inventaire.contenants.length > 1 ? html`<button class="large" data-a="deplacer" data-v="${a.id}">Déplacer (rangé : ${inventaire.contenant(endroit(a as Article))?.nom ?? 'Maison'})</button>` : ''}<button class="discret" data-a="effacer-article" data-v="${a.id}">Effacer</button>` : a.type ? html`<button class="discret" data-a="ecarter" data-v="${a.type}" data-c="${dans}">${inventaire.contenant(dans)?.genre === 'sac' ? 'Pas besoin de ça dans ce sac' : 'Je n’ai pas besoin de ça'}</button>` : ''}`);
   totalLitres();
 }
@@ -1350,6 +1364,12 @@ const ACTIONS: Record<string, Action> = {
   'arreter-proches': () => proches.arreter(),
   metronome: () => { rythme(); dessiner(true); },
   'materiel-ajouter': (v) => feuilleArticle({ type: typeDe(materiel(v)) }),
+  ajout: () => feuilleAjout(),
+  'ajout-rayon': (v, e) => { const d = e.closest<HTMLElement>('[data-dans]')?.dataset.dans; if (d) ajout = { dans: d }; feuilleAjout(v); },
+  'ajout-type': (v) => choisirType(v),
+  'ajout-libre': () => choisirType('', $<HTMLInputElement>('#cherche-ajout')?.value.trim() || undefined),
+  'ajout-aliment': (v) => { feuilleAliment({}, ajout.dans); choisirAliment(+v); },
+  'ajout-changer': () => { const f = $<HTMLFormElement>('#article'), a = inventaire.articles.find((x) => x.id === f.dataset.id), d = Object.fromEntries(new FormData(f)) as Record<string, string>; ajout = { dans: f.dataset.dans!, a: { ...a, type: d.type, nom: d.nom.trim() || undefined, qte: lireQuantite(d.qte ?? '') ?? a?.qte, expire: d.expire || undefined, duree: d.expire ? lireDuree(d.duree) : undefined } }; feuilleAjout(); },
   article: (v, e) => feuilleArticle(inventaire.articles.find((a) => a.id === v) ?? {}, e.dataset.c || undefined),
   renouveler: (v) => renouvele(v),
   aliment: (_, e) => feuilleAliment({}, e.dataset.c || undefined),
@@ -1431,14 +1451,13 @@ document.addEventListener('click', (ev) => { const l = (ev.target as Element).cl
 // Garde les listes comme la personne les a laissées, même quand la page se redessine.
 document.addEventListener('click', (ev) => { const d = (ev.target as Element).closest('summary')?.parentElement as HTMLDetailsElement | undefined; if (d?.dataset.phase) phasesTouchees.set(d.dataset.phase, !d.open); });
 document.addEventListener('change', (ev) => { const e = ev.target as HTMLElement;
-  const f = e as HTMLSelectElement;
-  if (f.name === 'type' && f.closest('#article')) { $('#mesure').innerHTML = champsMesure({}, f.value).s; totalLitres(); }
   if (e.dataset.a === 'coche' || e.dataset.a === 'animaux') void ACTIONS[e.dataset.a](e.dataset.v ?? '', e); });
 document.addEventListener('input', (ev) => {
   const e = ev.target as HTMLInputElement;
   saisieOutils(e);
   if (e.form && ['article', 'aliment', 'renouveler'].includes(e.form.id) && lierExpire(e)) return;
   if (e.name === 'emporte') { e.dataset.touche = '1'; proposerFixe(0); return; }
+  if (e.id === 'cherche-ajout') { $('#rayons').innerHTML = trouverAjout(e.value, ajout.dans, bilanDe(ajout.dans), !!ajout.a).s; return; }
   if (e.id === 'cherche') { cherche = e.value; $('#trouvailles').innerHTML = trouvailles().s; }
   else if (e.id === 'q') { recherche = e.value; $('#resultats').innerHTML = resultats().s; chercherDansLivres(); }
   else if (e.closest('#article')) totalLitres();
@@ -1461,6 +1480,7 @@ document.addEventListener('submit', async (ev) => {
     const avant = inventaire.articles.find((a) => a.id === f.dataset.id);
     inventaire.enregistrer({ ...particulier, ...(v ? { volume: v, format: enLitres(v) } : {}), eau: d.type === 'eau' && d.eau !== 'boire' ? (d.eau as UsageEau) : undefined, emporte, type: d.type, nom: d.nom.trim() || inventaire.essentiel(d.type)?.nom || 'Sans nom', qte, expire: d.expire || undefined, duree: d.expire ? lireDuree(d.duree) : undefined, dans: avant ? avant.dans : d.dans ?? f.dataset.dans }, f.dataset.id);
     fermer(); dessiner(true); void permettreRappels(d);
+    if ((ev as SubmitEvent).submitter?.getAttribute('name') === 'suite') feuilleArticle({}, d.dans ?? f.dataset.dans);
   }
   else if (f.id === 'renouveler') {
     const a = inventaire.articles.find((x) => x.id === f.dataset.id), n = lireDuree(d.duree);
@@ -1477,6 +1497,7 @@ document.addEventListener('submit', async (ev) => {
     const avant = inventaire.articles.find((a) => a.id === f.dataset.id);
     inventaire.enregistrer({ type: d.type ?? (avant?.type || 'nourriture'), nom: d.nom.trim(), qte, kcal: kcalEmballage(e), etiquette: e, cuire: !!d.cuire || undefined, gel: !!d.gel || undefined, emporte, expire: d.expire || undefined, duree: d.expire ? lireDuree(d.duree) : undefined, dans: avant ? avant.dans : d.dans ?? f.dataset.dans }, f.dataset.id);
     fermer(); dessiner(true); void permettreRappels(d);
+    if ((ev as SubmitEvent).submitter?.getAttribute('name') === 'suite') feuilleArticle({}, d.dans ?? f.dataset.dans);
   }
   else if (f.id === 'deplacer') {
     const qte = lireQuantite(d.qte);
