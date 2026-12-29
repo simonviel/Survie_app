@@ -1,6 +1,7 @@
 import Constants from '@liamcottle/meshcore.js/src/constants.js';
 import { ecrire, tout } from './db';
 import { ARRET, aSignaler, dernierEtat, lireEtat, type Etat } from './etat';
+import { lireIntention, type Lu } from './intention';
 import { estPositionAuto, type Pos } from './geo';
 import { pref, setPref } from './prefs';
 
@@ -44,6 +45,8 @@ export class Radio {
 
   /** L'état d'un contact vient de changer. */
   surEtat: (nom: string, e: Etat) => void = () => {};
+  /** Un contact annonce, voit ou termine une intention. */
+  surIntention: (fil: string, nom: string, x: Lu) => void = () => {};
 
   constructor(private fabrique: Fabrique, private delai = 8000, private margeAck = 5000) {}
 
@@ -206,9 +209,10 @@ export class Radio {
     const id = `${fil}|${de}|${m.senderTimestamp}|${texte}`;
     if (this.messages.some((x) => x.id === id)) return;
     // L'horloge de l'expéditeur peut être fausse : on classe à l'heure de réception.
-    const e = fil.startsWith('c:') ? lireEtat(texte, Date.now()) : null, change = !!e && aSignaler(dernierEtat(this.messages, fil), e.e);
-    await this.garder({ id, fil, de, texte, temps: Date.now(), etat: 'entrant', lu: e ? !change : estPositionAuto(texte) || texte === ARRET, snr: m.snr });
+    const e = fil.startsWith('c:') ? lireEtat(texte, Date.now()) : null, change = !!e && aSignaler(dernierEtat(this.messages, fil), e.e), i = fil.startsWith('c:') ? lireIntention(texte, Date.now()) : null;
+    await this.garder({ id, fil, de, texte, temps: Date.now(), etat: 'entrant', lu: e ? !change : i?.type === 'suite' && i.suite === 'Vu' ? true : estPositionAuto(texte) || texte === ARRET, snr: m.snr });
     if (e && change) this.surEtat(de, e.e);
+    if (i) this.surIntention(fil, de, i);
   }
 
   private async garder(m: Message) {

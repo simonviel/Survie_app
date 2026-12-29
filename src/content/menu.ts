@@ -108,5 +108,5 @@ export const RANGS: Partial<Record<Categorie, [string, IdGuide[]][]>> = {
   ],
 };
 /** Pages de l'app que la recherche doit trouver, sans doublon. */
-export const PAGES: Choix[] = [...new Map((([...Object.values(THEMES).flat(), CONTACT].flatMap((t) => [...(t.h ? [{ p: t.p, n: t.nom, h: t.h, mots: t.mots }] : []), ...(t.choix ?? [])]).concat(OUTILS)
+export const PAGES: Choix[] = [...new Map((([...Object.values(THEMES).flat(), CONTACT].flatMap((t) => [...(t.h ? [{ p: t.p, n: t.nom, h: t.h, mots: t.mots }] : []), ...(t.choix ?? [])]).concat(OUTILS, { p: 'annoncer', n: 'Annoncer où je vais', h: '#/intention', mots: 'intention mission carte symbole fouiller occuper retour meshcore' })
   .filter((c) => c.h && !c.h.startsWith('#/guide'))) as Choix[]).reverse().map((c) => [c.h!, c])).values()];

@@ -44,3 +44,5 @@ Pictogrammes : [game-icons.net](https://game-icons.net) (Lorc, Delapouite et aut
 Images des guides : voir src/content/images-guides.ts pour les auteurs et les licences.
 
 GPL-3.0, à cause de [libkiwix](https://github.com/kiwix/java-libkiwix). `android/bitchat-mesh` et `android/bitchat-domain` viennent de [bitchat-android](https://github.com/permissionlesstech/bitchat-android) sous licence MIT (voir `android/BITCHAT.md`). Cartes : OpenFreeMap, © OpenMapTiles, © OpenStreetMap.
+
+Symboles des intentions : MIL-STD-2525 et APP-6, redessinés d’après le rendu de [mil-sym-ts](https://github.com/missioncommand/mil-sym-ts) (Apache-2.0).

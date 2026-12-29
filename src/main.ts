@@ -50,6 +50,8 @@ import { couvre, detail, planifier, supprimerZone, telecharger, zones, type Avan
 import { bluetooth, horsLigne, installee, iphone, surWeb } from './lib/web';
 import { entete, Brut, enJours, html, ico, jaugeJours, jusquau, nb } from './ui/html';
 import { choixGuide, grille, picto, roue } from './ui/menu';
+import { ACTIONS_INTENTIONS, apercu, brancherIntentions, feuilleIntention, lesIntentions, listeIntentions, majFeuille, marquesIntentions, saisieIntention, surIntention, vueIntention } from './ui/intentions';
+import { lireIntention } from './lib/intention';
 import { ACTIONS_JOURNAL, brancherJournal, noterJournal, resumeJournal, vueJournal } from './ui/journal';
 import { ecrireHeures, lireHeures, prochainRdv } from './lib/rdv-radio';
 import { signaux } from './lib/signaux';
@@ -597,7 +599,8 @@ function vueMesProches(sous?: string): Brut {
   return html`${entete('Mes proches', true)}
     ${l.map(({ c, r, n }) => html`<section class="proche"><a href="#/messages/loin/${encodeURIComponent(radio.filContact(c))}"><i class="etat-${n?.e ?? 'inconnu'}">${picto(n ? `etat-${n.e}` : 'proches')}</i><span><b>${c.nom}${n ? ` : ${nomEtat(n.e)}` : ''}</b>${n ? html`<small>Dit ${ilYA(n.dit)}</small>${enRetard(n) ? html`<small class="alerte">Pas de nouvelles depuis ${duree(Date.now() - n.recu)}, attendues aux ${n.heures} h</small>` : n.arrete ? html`<small>Envoi arrêté par ${c.nom}</small>` : ''}` : ''}${r ? html`<small>Vu ${ilYA(r.temps)}${f ? `, ${ou(f, r.pos)}` : ''}</small>` : ''}</span></a>${r ? html`<button class="rond" data-a="voir" data-v="${r.pos.lat},${r.pos.lon}" aria-label="${c.nom} sur la carte">${ico('carte')}</button>` : ''}</section>`)}
     ${l.some((x) => x.n && enRetard(x.n)) ? html`<p class="note">Un silence veut souvent dire une radio éteinte ou hors de portée. Écris à la personne avant de conclure.</p>` : ''}
-    <h2>Moi</h2><ul class="liste">${suite('#/proches/etat', position.etat ? `${nomEtat(position.etat.e)}, dit ${ilYA(position.etat.dit)}` : 'Dire comment je vais', position.reglage && position.actif() ? position.phrase() : 'À des gens choisis, par la radio MeshCore')}</ul>
+    ${listeIntentions()}
+    <h2>Moi</h2><ul class="liste">${suite('#/intention', 'Annoncer où je vais', 'Un endroit, une mission et une heure, sur leur carte')}${suite('#/proches/etat', position.etat ? `${nomEtat(position.etat.e)}, dit ${ilYA(position.etat.dit)}` : 'Dire comment je vais', position.reglage && position.actif() ? position.phrase() : 'À des gens choisis, par la radio MeshCore')}</ul>
     <button class="large" data-a="envoyer-position">${ico('envoyer')}Envoyer ma position une fois</button>
     <h2>Tout ce que j’ai noté</h2><ul class="liste">${suite('#/proches/envoyer', 'Envoyer', 'Inventaire, sacs, famille, plan et points')}${suite('#/proches/recevoir', 'Recevoir', 'Par code QR, message ou fichier')}</ul>
     ${partage.dernier() ? html`<p class="note">Reçu de ${partage.dernier()!.de} ${ilYA(partage.dernier()!.temps)}.</p><button class="discret" data-a="partage-annuler">Revenir à avant cette réception</button>` : ''}`;
@@ -1045,12 +1048,13 @@ function vueFil(onglet: string, fil: string): Brut {
     <div id="bulles">${bulles(onglet, fil)}</div>
     <form id="composer"><textarea name="t" rows="2" aria-label="Message" placeholder="Qui, où, état, prochain contact">${aEnvoyer}</textarea><div><small id="reste"></small><button type="button" data-a="inserer-position">${ico('position')}Position</button><button class="principal">Envoyer</button></div></form></div>`;
 }
+const prevu = (t: string, temps: number) => { const x = lireIntention(t, temps); return x?.type === 'plan' ? x.id : ''; };
 function bulles(onglet: string, fil: string): Brut {
   const l: (Pick<Message, 'id' | 'de' | 'texte' | 'temps'> & { moi: boolean; etat: string; rate: boolean })[] = onglet === 'loin'
     ? radio.messages.filter((m) => m.fil === fil).map((m) => ({ ...m, moi: m.etat !== 'entrant', etat: ETATS[m.etat], rate: m.etat === 'echec' || m.etat === 'sans-reponse' }))
     : proches.etat.messages.filter((m) => m.avec === (fil === 'tous' ? null : fil)).map((m) => ({ ...m, etat: m.etat ?? '', rate: false }));
   if (!l.length) return html`<p class="vide">Aucun message. Écris le premier.</p>`;
-  return html`${l.map((m) => { const p = extrairePosition(m.texte); return html`<div class="bulle ${m.moi ? 'moi-dit' : ''}">${m.moi ? '' : html`<b>${m.de}</b>`}<p>${m.texte}</p>${p ? html`<button data-a="voir" data-v="${p.lat},${p.lon}">${ico('carte')}Voir sur la carte</button>` : ''}
+  return html`${l.map((m) => { const p = extrairePosition(m.texte); return html`<div class="bulle ${m.moi ? 'moi-dit' : ''}">${m.moi ? '' : html`<b>${m.de}</b>`}<p>${m.texte}</p>${p ? prevu(m.texte, m.temps) ? html`<a class="bouton" href="#/carte/intention/${encodeURIComponent(`${m.moi ? 'moi' : fil}|${prevu(m.texte, m.temps)}`)}">${ico('carte')}Voir sur la carte</a>` : html`<button data-a="voir" data-v="${p.lat},${p.lon}">${ico('carte')}Voir sur la carte</button>` : ''}
     <small>${heure(m.temps)}${m.etat ? `, ${m.etat.toLowerCase()}` : ''}</small>${m.rate ? html`<button data-a="renvoyer" data-v="${m.id}">Renvoyer</button>` : ''}</div>`; })}`;
 }
 function compterReste() {
@@ -1066,10 +1070,12 @@ async function montrerCarte(sous?: string, arg?: string, nom?: string, genre?: s
   $('#carte').hidden = false;
   ui ??= await import('./ui/carte');
   if (route()[0] !== 'carte') return;
-  await ui.creerCarte($('#carte'), mode !== 'bugout', (p) => feuillePoint(p), majBarre);
+  await ui.creerCarte($('#carte'), mode !== 'bugout', (p) => { if (route()[1] === 'annoncer') aller(`#/intention/${p.lat.toFixed(5)},${p.lon.toFixed(5)}`); else feuillePoint(p); }, majBarre);
   marquer();
   if (sous === 'zones') feuilleZones();
   else if (sous === 'ajouter') avis('Garde le doigt appuyé sur la carte pour placer le point.');
+  else if (sous === 'annoncer') avis('Garde le doigt appuyé à l’endroit où tu vas.');
+  else if (sous === 'intention' && arg) { const v = lesIntentions().find((x) => x.cle === arg); if (v) ui.allerA(v.pos); feuilleIntention(arg); }
   else if (sous === 'voir' && arg) { const [lat, lon] = arg.split(',').map(Number); ui.allerA({ lat, lon }); feuillePoint({ lat, lon, ...(genre ? { nom, genre: genre as Genre } : {}) }); }
   else if (sous === 'trajet') { const t = (arg === 'cours' ? trace.points : trace.gardes.find((x) => x.id === arg)?.points) ?? []; ui.poserChemin(t); if (t.length) ui.cadrer([Math.min(...t.map((p) => p[2])), Math.min(...t.map((p) => p[1])), Math.max(...t.map((p) => p[2])), Math.max(...t.map((p) => p[1]))]); }
   $('#vue').innerHTML = html`<div class="outils"><button class="rond" data-a="centrer" aria-label="Me localiser">${ico('position')}</button><button class="rond" data-a="point-ici" aria-label="Ajouter un point à ma position">${ico('point')}</button><button class="rond" data-a="zones" aria-label="Cartes hors ligne">${ico('telecharger')}</button></div><div class="barre" id="barre"></div>`.s;
@@ -1077,7 +1083,7 @@ async function montrerCarte(sous?: string, arg?: string, nom?: string, genre?: s
 }
 function poserZones() { ui?.poserZones(listeZones, trous(listeZones), (i) => comblerTrou(i)); }
 const cheminVisible = () => (trace.retour ? trace.aSuivre() : trace.points);
-function marquer() { poserZones(); if (route()[1] !== 'trajet') ui?.poserChemin(cheminVisible()); ui?.poserMarques(points, radio.contacts.map(avecPos), (t, id) => { if (t === 'point') { const p = points.find((x) => x.id === id)!; feuillePoint(p, p.id); } else { const c = radio.contacts.find((x) => x.cle === id)!; feuilleContact(c.cle); } }); }
+function marquer() { poserZones(); if (route()[1] !== 'trajet') ui?.poserChemin(cheminVisible()); ui?.poserMarques(points, radio.contacts.map(avecPos), marquesIntentions(), (t, id) => { if (t === 'intention') feuilleIntention(id); else if (t === 'point') { const p = points.find((x) => x.id === id)!; feuillePoint(p, p.id); } else { const c = radio.contacts.find((x) => x.cle === id)!; feuilleContact(c.cle); } }); }
 function majBarre() {
   const b = $('#barre'); if (!b) return;
   const f = gps.fix, d = dest();
@@ -1104,7 +1110,7 @@ function feuillePoint(p: Pos & { nom?: string; genre?: Genre }, id?: string) {
   feuille(html`<h2>${id ? p.nom : 'Nouveau point'}</h2><p class="note">${fmtPos(p)}${f ? ` : ${ou(f, p)}` : ''}</p>
     <form id="point" data-id="${id ?? ''}" data-lat="${p.lat}" data-lon="${p.lon}"><fieldset><legend>Type</legend>${Object.entries(GENRES).map(([k, t]) => html`<label class="puce"><input type="radio" name="genre" value="${k}" ${(p.genre ?? (points.some((x) => x.genre === 'ralliement') ? 'autre' : 'ralliement')) === k ? 'checked' : ''}><span>${t}</span></label>`)}</fieldset>
     <label>Nom<input name="nom" maxlength="40" value="${p.nom ?? ''}" placeholder="Chalet de Marc"></label><button class="principal">Enregistrer</button></form>
-    ${!id && p.nom ? boutonItineraire(p, p.nom) : ''}${id ? html`${boutonItineraire(p, p.nom)}<div class="deux"><button data-a="destination" data-v="${id}">En faire ma destination</button><button data-a="effacer-point" data-v="${id}">Effacer le point</button></div>` : ''}`);
+    <a class="bouton large" href="#/intention/${p.lat.toFixed(5)},${p.lon.toFixed(5)}/${encodeURIComponent(p.nom ?? '')}">Annoncer que j’y vais</a>${!id && p.nom ? boutonItineraire(p, p.nom) : ''}${id ? html`${boutonItineraire(p, p.nom)}<div class="deux"><button data-a="destination" data-v="${id}">En faire ma destination</button><button data-a="effacer-point" data-v="${id}">Effacer le point</button></div>` : ''}`);
 }
 function feuilleContact(cle: string) {
   const c0 = radio.contacts.find((x) => x.cle === cle)!, r = positionsRecues(radio.messages, c0), c = avecPos(c0), f = gps.fix;
@@ -1164,7 +1170,7 @@ function dessiner(garderDefil = false) {
   if (r === 'carte') { void montrerCarte(a, b, route()[3], route()[4]); return; }
   $('#carte').hidden = true;
   if (!garderDefil) fermer();
-  const vues: Record<string, () => Brut> = { '': vueOuverture, preparation: vueAccueil, panne: vueAccueil, bugout: vueAccueil, listes: () => vueListes(a), lieux: vueLieux, trajet: vueTrajet, plan: () => vuePlan(a), proches: () => vueMesProches(a), guides: () => vueGuides(a), guide: () => vueGuide(a), urgence: vueUrgence, sinistres: vueSinistres, outils: () => vueOutils(a), journal: vueJournal, fiche: vueFiche, livres: vueLivres, radio: vueRadio, inventaire: () => vueInventaire(a), sacs: vueSacs, coffre: () => vueCoffre(a), famille: () => vueFamille(a), messages: () => vueMessages(a ?? 'loin', b) };
+  const vues: Record<string, () => Brut> = { '': vueOuverture, preparation: vueAccueil, panne: vueAccueil, bugout: vueAccueil, listes: () => vueListes(a), lieux: vueLieux, trajet: vueTrajet, plan: () => vuePlan(a), proches: () => vueMesProches(a), guides: () => vueGuides(a), guide: () => vueGuide(a), urgence: vueUrgence, sinistres: vueSinistres, intention: () => vueIntention(a, b), outils: () => vueOutils(a), journal: vueJournal, fiche: vueFiche, livres: vueLivres, radio: vueRadio, inventaire: () => vueInventaire(a), sacs: vueSacs, coffre: () => vueCoffre(a), famille: () => vueFamille(a), messages: () => vueMessages(a ?? 'loin', b) };
   v.innerHTML = (vues[r] ?? vueOuverture)().s;
   if (viseur) { $('#viseur')?.append(viseur.video); void viseur.video.play().catch(() => {}); }
   v.scrollTop = garderDefil ? y : 0;
@@ -1172,6 +1178,7 @@ function dessiner(garderDefil = false) {
   libererPiece();
   if (r === 'lieux') void chercherLieux();
   void mesImages();
+  if (r === 'intention') apercu();
   if (r === 'guide' && !garderDefil) void chercherCroixRouge();
   if (r === 'coffre' && a && coffre.ouvert) void montrerPiece(a);
   if (r === 'messages' && b) { const l = $('#bulles'); l.scrollTop = l.scrollHeight; compterReste(); if (a === 'loin') void radio.marquerLu(b); }
@@ -1184,7 +1191,7 @@ function rafraichir() {
   requestAnimationFrame(() => {
     dessinPrevu = false;
     const [r, a, b] = route();
-    if (r === 'carte') { dessinerCadre(); marquer(); majBarre(); return; }
+    if (r === 'carte') { dessinerCadre(); marquer(); majBarre(); majFeuille(); return; }
     if (r === 'messages' && b) {
       dessinerCadre();
       const l = $('#bulles'); if (!l) return;
@@ -1249,7 +1256,7 @@ const ACTIONS: Record<string, Action> = {
   'position-stop': () => position.arreter(),
   'position-maintenant': () => position.envoyer(),
   'je-pars': () => { mode = 'bugout'; setPref('mode', mode); aller('#/listes/bugout'); },
-  ...ACTIONS_OUTILS, ...ACTIONS_JOURNAL,
+  ...ACTIONS_OUTILS, ...ACTIONS_JOURNAL, ...ACTIONS_INTENTIONS,
   'qr-lire': () => lireCamera(),
   'qr-fin': () => { finQr(); dessiner(); },
   'partage-renvoyer': async () => { if (!(await partager(enMessage(fichierPret)))) await envoyerTexte(enMessage(fichierPret), 'Message copié. Colle-le dans Messenger.'); },
@@ -1450,6 +1457,7 @@ document.addEventListener('submit', async (ev) => {
     if (t.getTime() > Date.now() + 60_000) t.setDate(t.getDate() - 1);
     await garderDoses(lesDoses().map((x) => (x.id === f.dataset.id ? prendre(x, t.getTime()) : x))); fermer(); dessiner(true); avis(`Noté à ${aHeure(t.getTime())}.`);
   });
+  else if (f.id === 'intention') await saisieIntention(f);
   else if (f.id === 'position-auto') {
     const a = new FormData(f).getAll('a').map((cle) => { const c = radio.contacts.find((x) => x.cle === cle)!; return { cle: c.cle, nom: c.nom }; });
     if (!a.length || a.length > MAX_GENS) { avis(a.length ? `Choisis ${MAX_GENS} personnes au plus : le réseau radio est lent et partagé.` : 'Choisis au moins une personne.'); return; }
@@ -1519,6 +1527,8 @@ void App.addListener('backButton', () => { if (!$('#feuille').hidden) fermer(); 
 
 let tGps = 0;
 brancherJournal({ redessiner: () => dessiner(true), avis });
+brancherIntentions({ radio, avis, aller, feuille, confirmer, itineraire: boutonItineraire });
+radio.surIntention = surIntention;
 brancherOutils({ redessiner: () => dessiner(true), avis, dest, aller });
 surGps(() => { if (Date.now() - tGps < 500) return; tGps = Date.now(); if (route()[0] === 'outils') { if (gps.fix && document.querySelector('[data-a="outils-gps"]')) dessiner(true); else majOutils(); return; } if (route()[0] === 'carte') majBarre(); else if (surAccueil()) majIci(); });
 setInterval(() => { if (route()[0] === 'panne' && debutPanne && !document.hidden) { const s = $('.chrono'); if (s) s.outerHTML = tetePanne().s; } }, 30000);

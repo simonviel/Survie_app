@@ -139,3 +139,4 @@ etat-ok = m:emoticon-happy
 etat-malade = m:emoticon-sick
 etat-blesse = m:bandage
 etat-aide = m:lifebuoy
+annoncer = m:bullseye-arrow

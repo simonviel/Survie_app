@@ -162,6 +162,28 @@ try {
   await va('#/proches'); verifier('Alex : Malade, dit il y a 2 h', /Alex : Malade\s*Dit il y a (2 h|1 h 59|120 min)/.test((await texte()).replace(/[\u00a0\u202f]/g, ' '))); await photo('35-proches');
   await va('#/messages/loin/' + encodeURIComponent('c:020202020202')); const messages = await texte(); verifier('messages lisibles sans l’app', /🙂 OK, dit le \d+ à \d+ h \d\d\. Nouvelles aux 3 h\./.test(messages) && /🆘 Besoin d’aide/.test(messages));
   await va('#/proches/etat'); await clic('[data-a="position-stop"]'); await att(1500);
+  // Intentions : la mienne part, Alex la voit, puis la sienne arrive sur ma carte.
+  await va('#/intention'); verifier('intention : l’endroit d’abord', /À quel endroit/.test(await texte()));
+  await p.evaluate(() => { location.hash = '#/carte/voir/45.51000,-73.57000'; }); await att(900); await clic('#feuille a[href*="intention"]'); await att(300);
+  await p.$eval('.mission input[value=fouiller]', (e) => e.click()); await p.type('#intention [name=nom]', 'École');
+  await p.$eval('#intention', (f) => { const d = new Date(Date.now() + 864e5), z = (n) => String(n).padStart(2, '0'); f.jour.value = `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; f.debut.value = '17:00'; f.fin.value = '19:00'; f.retour.value = '21:00'; f.nom.dispatchEvent(new Event('input', { bubbles: true })); });
+  const demain = new Date(Date.now() + 864e5).getDate(), attendu = `🎯 Fouiller : École, 45.51000, -73.57000, le ${demain} entre 17 h et 19 h, retour le ${demain} à 21 h #`;
+  verifier('aperçu du message', (await p.$eval('#intention-texte', (e) => e.textContent)).startsWith(attendu)); await photo('36-forme'); await p.$eval('#vue', (e) => { e.scrollTop = 9999; }); await photo('36-forme-bas');
+  await p.$eval('#intention button.principal', (e) => e.click()); await att(2500);
+  const feu = () => p.$eval('#feuille', (e) => e.textContent.replace(/\s+/g, ' ')); verifier('intention partie, rendue, sur ma carte', /Fouiller : École/.test(await feu()) && /Demain, entre 17 h et 19 h/.test(await feu()) && /Alex ?Rendu à sa radio/.test(await feu()) && (await p.$$('.marque.prevue')).length === 1); await photo('36-mienne');
+  const ident = await p.$eval('[data-intention]', (e) => e.dataset.intention.split('|')[1]);
+  await p.evaluate((x) => window.__recu(`🎯 Vu : Fouiller École #${x}`), ident); await att(700); verifier('Alex a répondu Vu', /A répondu « Vu »/.test(await feu()));
+  await p.evaluate((j) => window.__recu(`🎯 Occuper : Chalet <b>, 45.53000, -73.60000, le ${j} à partir de 8 h, retour le ${j} à 20 h #zz9`), demain); await att(700);
+  verifier('intention d’Alex annoncée et posée', /Alex : Occuper : Chalet <b>/.test(await p.$eval('#avis', (e) => e.textContent)) && (await p.$$('.marque.prevue')).length === 2);
+  await p.evaluate(() => { location.hash = '#/carte/intention/' + encodeURIComponent('c:020202020202|zz9'); }); await att(1200); verifier('nom reçu échappé', /Chalet <b>/.test(await feu())); await photo('36-recue');
+  await clic('[data-a="intention-suite"]'); await att(1500); verifier('Vu répondu', /Tu as répondu « Vu »/.test(await feu()));
+  await clic('[data-a="fermer"]'); await att(300); await photo('36-carte');
+  await va('#/proches'); verifier('qui va où', /Qui va où[\s\S]*Alex : Occuper[\s\S]*Moi : Fouiller/.test(await texte()) && /Alex[\s\S]*Malade/.test(await texte())); await photo('36-proches');
+  await p.evaluate(() => window.__recu('🎯 De retour : Occuper Chalet #zz9')); await att(700); verifier('Alex de retour : retiré', !/Alex : Occuper/.test(await texte()));
+  await p.evaluate((x) => { location.hash = '#/carte/intention/' + encodeURIComponent('moi|' + x); }, ident); await att(1200); await clic('#feuille a[href*="modifier"]'); await att(400);
+  verifier('modifier : tout est repris', (await p.$eval('#intention', (f) => [f.nom.value, f.m.value, f.debut.value, f.fin.value, f.retour.value].join())) === 'École,fouiller,17:00,19:00,21:00');
+  await p.$eval('#intention [name=fin]', (e) => { e.value = ''; }); await p.$eval('#intention button.principal', (e) => e.click()); await att(2000); verifier('modifiée, pas doublée', /à partir de 17 h/.test(await feu()) && (await p.$$('.marque.prevue')).length === 1);
+  await clic('[data-v^="De retour"]'); await att(1800); verifier('de retour : plus sur la carte', /Tu es de retour/.test(await feu()) && (await p.$$('.marque.prevue')).length === 0); await clic('[data-a="fermer"]');
   await va('#/messages/loin/' + encodeURIComponent('c:020202020202')); await p.type('#composer textarea', 'Bien reçu'); await clic('#composer .principal'); await att(500); await photo('7-fil');
   const fil = await texte();
   verifier('accusé de réception', /Bien reçu[\s\S]*reçu/.test(fil)); verifier('HTML reçu échappé', fil.includes('<b>ici</b>'));

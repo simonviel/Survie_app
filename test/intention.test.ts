@@ -1,0 +1,46 @@
+import { expect, it, vi } from 'vitest';
+vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} }); vi.stubGlobal('window', new EventTarget());
+import { active, enRetardRetour, intentions, lireIntention, texteIntention, texteSuite, type Intention } from '../src/lib/intention';
+import { MISSIONS } from '../src/content/missions';
+const { positionsRecues } = await import('../src/lib/position');
+import type { Message } from '../src/lib/radio';
+const H = 36e5, t0 = new Date(2026, 11, 29, 14, 5).getTime(), le = (j: number, h: number, m = 0) => new Date(2026, 11, j, h, m).getTime();
+const i: Intention = { id: 'a3k', m: 'fouiller', nom: 'École', pos: { lat: 45.31234, lon: -73.26123 }, debut: le(30, 17), fin: le(30, 19), retour: le(30, 21, 30) };
+let k = 0; const msg = (texte: string, temps: number, etat = 'entrant', fil = 'c:ab') => ({ id: String(k++), fil, de: etat === 'entrant' ? 'Alex' : 'moi', texte, temps, etat, lu: true }) as Message;
+
+it('se lit à l’œil et se relit par l’app', () => {
+  expect(texteIntention(i)).toBe('🎯 Fouiller : École, 45.31234, -73.26123, le 30 entre 17 h et 19 h, retour le 30 à 21 h 30 #a3k');
+  expect(lireIntention(texteIntention(i), t0)).toEqual({ type: 'plan', ...i });
+  const j = { ...i, nom: '', fin: null, retour: null }; expect(texteIntention(j)).toBe('🎯 Fouiller, 45.31234, -73.26123, le 30 à partir de 17 h #a3k'); expect(lireIntention(texteIntention(j), t0)).toEqual({ type: 'plan', ...j });
+});
+it('chaque mission tient dans un message, même avec un long nom', () => {
+  for (const { id } of MISSIONS) {
+    const x = { ...i, m: id, nom: 'Bâtiment désaffecté près de l’église, côté nord-ouest #3', pos: { lat: -45.31234, lon: -173.26123 }, debut: le(30, 17, 45), fin: le(31, 3, 15), retour: le(31, 21, 30) }, t = texteIntention(x), l = lireIntention(t, t0);
+    expect(new TextEncoder().encode(t).length).toBeLessThanOrEqual(133); expect(l).toMatchObject({ type: 'plan', m: id, debut: x.debut, fin: x.fin, retour: x.retour }); expect((l as Intention).nom.length).toBeGreaterThan(10);
+  }
+});
+it('mois suivant, jour impossible, texte ordinaire', () => {
+  const x = { ...i, debut: new Date(2027, 0, 2, 23).getTime(), fin: new Date(2027, 0, 3, 1).getTime(), retour: null }; expect(lireIntention(texteIntention(x), t0)).toEqual({ type: 'plan', ...x });
+  expect(lireIntention('🎯 Fouiller, 45.31234, -73.26123, le 45 à partir de 17 h #a3k', t0)).toBeNull(); expect(lireIntention('🎯 Fouiller, 95.31234, -73.26123, le 30 à partir de 17 h #a3k', t0)).toBeNull(); expect(lireIntention('🎯 Je vais fouiller', t0)).toBeNull();
+});
+it('reçue : modifiée, vue, puis revenue; une autre personne ne peut pas y toucher', () => {
+  const l = [msg(texteIntention(i), t0), msg(texteSuite('De retour', i), t0 + 1, 'entrant', 'c:cd')]; let v = intentions(l);
+  expect(v).toHaveLength(1); expect(v[0]).toMatchObject({ moi: false, de: 'Alex', suite: null, jaiVu: false });
+  l.push(msg(texteSuite('Vu', i), t0 + 2, 'recu-par')); expect(intentions(l)[0].jaiVu).toBe(true);
+  l.push(msg(texteIntention({ ...i, fin: null }), t0 + 3)); v = intentions(l); expect(v).toHaveLength(1); expect(v[0]).toMatchObject({ fin: null, jaiVu: false });
+  l.push(msg(texteSuite('De retour', i), t0 + 4)); expect(intentions(l)[0].suite).toBe('De retour'); expect(active(intentions(l)[0], t0 + 5)).toBe(false);
+});
+it('la mienne : suivi par personne', () => {
+  const l = [msg(texteIntention(i), t0, 'recu-par', 'c:ab'), msg(texteIntention(i), t0 + 1, 'sans-reponse', 'c:cd'), msg(texteSuite('Vu', i), t0 + 2, 'entrant', 'c:ab')], [v] = intentions(l);
+  expect(v.moi).toBe(true); expect(v.envois.map((e) => [e.fil, e.etat, e.vu])).toEqual([['c:ab', 'recu-par', true], ['c:cd', 'sans-reponse', false]]);
+  l.push(msg(texteSuite('Annulé', i), t0 + 3, 'echec', 'c:ab')); expect(intentions(l)[0]).toMatchObject({ suite: 'Annulé' }); expect(intentions(l)[0].envois.find((e) => e.fil === 'c:ab')!.etat).toBe('echec');
+});
+it('retirer une personne ne termine pas l’intention pour les autres', () => {
+  const l = [msg(texteIntention(i), t0, 'recu-par', 'c:ab'), msg(texteIntention(i), t0, 'recu-par', 'c:cd'), msg(texteSuite('Annulé', i), t0 + 5, 'recu-par', 'c:cd'), msg(texteIntention({ ...i, m: 'occuper' }), t0 + 5, 'recu-par', 'c:ab')], [v] = intentions(l);
+  expect(v).toMatchObject({ suite: null, m: 'occuper' }); expect(v.envois.map((e) => [e.fil, e.annule])).toEqual([['c:cd', true], ['c:ab', false]]);
+});
+it('retard, durée de vie, et jamais pris pour la position de la personne', () => {
+  const l = [msg(texteIntention(i), t0)], [v] = intentions(l);
+  expect(enRetardRetour(v, i.retour! + H / 2)).toBe(false); expect(enRetardRetour(v, i.retour! + 2 * H)).toBe(true); expect(active(v, i.retour! + 48 * H)).toBe(true); expect(active(v, i.retour! + 80 * H)).toBe(false);
+  expect(positionsRecues(l, { cle: 'ab', pos: null, vu: 0 } as never)).toBeNull();
+});
