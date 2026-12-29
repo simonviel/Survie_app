@@ -49,7 +49,7 @@ const TOUS: Record<Exclude<Mode, 'mission'>, Theme[]> = {
     { id: 'sacs', nom: 'Mes sacs', p: 'sacs', ton: 'route', h: '#/sacs' },
     { id: 'famille', nom: 'Famille', p: 'famille', ton: 'lien', choix: [
       { p: 'qui-vit-ici', n: 'Qui vit ici', h: '#/famille', mots: 'ma famille enfants âges besoins' }, PLAN, { p: 'partager', n: 'Partager mon setup', h: '#/proches/envoyer', mots: 'qr messenger conjointe' },
-      { p: 'etat-ok', n: 'Mes nouvelles', h: '#/proches/etat', mots: 'mon état statut position auto partager ma position' }, { p: 'fiche', n: 'Ma fiche', h: '#/fiche', mots: 'fiche médicale groupe sanguin allergies' }] },
+      { p: 'etat-ok', n: 'Mes nouvelles', h: '#/proches/etat', mots: 'mon état statut position auto partager ma position' }, { p: 'fiche', n: 'Ma fiche', h: '#/fiche', mots: 'fiche médicale groupe sanguin allergies' }, { p: 'appel', n: 'Faire l’appel', h: '#/proches/appel', mots: 'état de tout le monde comment vas-tu groupe' }] },
     { id: 'papiers', nom: 'Papiers', p: 'papiers', ton: 'papier', h: '#/coffre', mots: 'coffre passeport identité documents mot de passe' },
     { id: 'cartes', nom: 'Cartes', p: 'carte', ton: 'eau', choix: [
       { p: 'zones', n: 'Télécharger', h: '#/carte/zones', mots: 'carte hors ligne zone' }, { p: 'ajouter', n: 'Ajouter un point', h: '#/carte/ajouter' }, LIEUX, TRAJET] },
@@ -114,5 +114,5 @@ export const RANGS: Partial<Record<Categorie, [string, IdGuide[]][]>> = {
   ],
 };
 /** Pages de l'app que la recherche doit trouver, sans doublon. */
-export const PAGES: Choix[] = [...new Map((([...Object.values(THEMES).flat(), CONTACT].flatMap((t) => [...(t.h ? [{ p: t.p, n: t.nom, h: t.h, mots: t.mots }] : []), ...(t.choix ?? [])]).concat(OUTILS, { p: 'mission', n: 'En mission', h: '#/mission', mots: 'eta point de contrôle demi-tour danger rentrer' }, { p: 'annoncer', n: 'Annoncer où je vais', h: '#/intention', mots: 'intention mission carte symbole fouiller occuper retour meshcore' })
+export const PAGES: Choix[] = [...new Map((([...Object.values(THEMES).flat(), CONTACT].flatMap((t) => [...(t.h ? [{ p: t.p, n: t.nom, h: t.h, mots: t.mots }] : []), ...(t.choix ?? [])]).concat(OUTILS, { p: 'signal', n: 'Signal secret', h: '#/proches/signal', mots: 'compromis contrainte forcé mots convenus code' }, { p: 'mission', n: 'En mission', h: '#/mission', mots: 'eta point de contrôle demi-tour danger rentrer' }, { p: 'annoncer', n: 'Annoncer où je vais', h: '#/intention', mots: 'intention mission carte symbole fouiller occuper retour meshcore' })
   .filter((c) => c.h && !c.h.startsWith('#/guide'))) as Choix[]).reverse().map((c) => [c.h!, c])).values()];

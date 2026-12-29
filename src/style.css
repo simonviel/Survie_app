@@ -380,3 +380,9 @@ input[type='time'] { width: 100%; min-height: 3rem; }
 .etas button:nth-child(5):last-child { grid-column: span 4; }
 .depart { justify-content: flex-start; gap: .9rem; text-align: left; } .depart b, .depart small { display: block; } #vue > .large { width: 100%; }
 #feuille .etas + .note { margin-top: .5rem; }
+
+/* L'appel et le signal */
+.demande.signal { border-color: var(--urgent); } .etas.etats { grid-template-columns: 1fr 1fr; } .etas.etats button { display: flex; justify-content: flex-start; gap: .7rem; padding: .5rem .8rem; border: 0; background: var(--pf); color: var(--sur, #fff); text-align: left; } .etas.etats .picto { flex: none; width: 2.4rem; height: 2.4rem; }
+.etas.etats button:nth-child(n) { grid-column: auto; }
+.appele { display: flex; align-items: center; gap: .85rem; padding: .55rem 0; } .appele i { flex: none; display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 10px; background: var(--pf); color: var(--sur, #fff); } .appele .picto { width: 2.2rem; height: 2.2rem; } .appele b, .appele small { display: block; }
+.bouton .picto { width: 2rem; height: 2rem; --pf: var(--accent); }

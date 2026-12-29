@@ -2,6 +2,7 @@ import Constants from '@liamcottle/meshcore.js/src/constants.js';
 import { ecrire, tout } from './db';
 import { ARRET, aSignaler, dernierEtat, lireEtat, type Etat } from './etat';
 import { lireIntention, type Lu } from './intention';
+import { estAppel, repondA } from './appel';
 import { estDanger } from './danger';
 import { estPositionAuto, type Pos } from './geo';
 import { pref, setPref } from './prefs';
@@ -47,6 +48,9 @@ export class Radio {
   /** L'état d'un contact vient de changer. */
   surEtat: (nom: string, e: Etat) => void = () => {};
   /** Un contact annonce, voit ou termine une intention. */
+  surAppel: (fil: string, nom: string, texte: string) => void = () => {};
+  /** Tout message reçu, pour y chercher le signal secret. */
+  surTexte: (m: { id: string; fil: string; de: string; texte: string }) => void = () => {};
   surDanger: (fil: string, nom: string) => void = () => {};
   surIntention: (fil: string, nom: string, x: Lu) => void = () => {};
 
@@ -212,10 +216,12 @@ export class Radio {
     if (this.messages.some((x) => x.id === id)) return;
     // L'horloge de l'expéditeur peut être fausse : on classe à l'heure de réception.
     const e = fil.startsWith('c:') ? lireEtat(texte, Date.now()) : null, change = !!e && aSignaler(dernierEtat(this.messages, fil), e.e), i = fil.startsWith('c:') ? lireIntention(texte, Date.now()) : null;
-    await this.garder({ id, fil, de, texte, temps: Date.now(), etat: 'entrant', lu: e ? !change : i?.type === 'suite' && (i.suite === 'Vu' || i.suite === 'Je t’attends') || i?.type === 'route' ? true : estPositionAuto(texte) || texte === ARRET, snr: m.snr });
+    await this.garder({ id, fil, de, texte, temps: Date.now(), etat: 'entrant', lu: e ? !change : fil.startsWith('c:') && estAppel(texte) ? true : i?.type === 'suite' && (i.suite === 'Vu' || i.suite === 'Je t’attends') || i?.type === 'route' ? true : estPositionAuto(texte) || texte === ARRET, snr: m.snr });
     if (e && change) this.surEtat(de, e.e);
     if (i) this.surIntention(fil, de, i);
     if (fil.startsWith('c:') && estDanger(texte)) this.surDanger(fil, de);
+    if (fil.startsWith('c:') && (estAppel(texte) || repondA(texte))) this.surAppel(fil, de, texte);
+    this.surTexte({ id, fil, de, texte });
   }
 
   private async garder(m: Message) {

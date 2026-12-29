@@ -54,6 +54,7 @@ import { entete, Brut, enJours, html, ico, jaugeJours, jusquau, nb } from './ui/
 import { choixGuide, grille, picto, roue } from './ui/menu';
 import { ACTIONS_INTENTIONS, apercu, brancherIntentions, feuilleIntention, lesIntentions, listeIntentions, majFeuille, marquesIntentions, saisieIntention, saisieRejoindre, surIntention, vueIntention } from './ui/intentions';
 import { lireIntention } from './lib/intention';
+import { ACTIONS_APPEL, brancherAppel, attente, saisieAppel, saisieSignal, surAppel, surTexte, vueAppel, vueSignal } from './ui/appel';
 import { ACTIONS_MISSION, brancherMission, butMission, feuilleDanger, majMission, majQuestions, questions, recus, saisieDanger, sortie, suiteDanger, surDanger, surQuestion, vueMission } from './ui/mission';
 import { ACTIONS_JOURNAL, brancherJournal, noterJournal, resumeJournal, vueJournal } from './ui/journal';
 import { ecrireHeures, lireHeures, prochainRdv } from './lib/rdv-radio';
@@ -603,15 +604,17 @@ const suite = (h: string, t: string, sous: string) => html`<li><a class="ligne" 
 const GRAVITE = (n: Nouvelles | null) => (!n ? 0 : n.e === 'aide' ? 4 : n.e !== 'ok' ? 3 : enRetard(n) ? 2 : 1);
 function vueMesProches(sous?: string): Brut {
   if (sous === 'position' || sous === 'etat') return vueNouvelles(sous === 'etat');
+  if (sous === 'appel' || sous === 'appel-nouveau') return vueAppel(sous === 'appel-nouveau');
+  if (sous === 'signal') return vueSignal();
   if (sous === 'envoyer') return vueEnvoyer();
   if (sous === 'recevoir') return vueRecevoir();
   const f = gps.fix, l = radio.contacts.filter((c) => c.type === 1).map((c) => ({ c, r: positionsRecues(radio.messages, c), n: dernierEtat(radio.messages, radio.filContact(c)) })).filter((x) => x.r || x.n)
     .sort((a, b) => GRAVITE(b.n) - GRAVITE(a.n) || Math.max(b.r?.temps ?? 0, b.n?.recu ?? 0) - Math.max(a.r?.temps ?? 0, a.n?.recu ?? 0));
-  return html`${entete('Mes proches', true)}
+  return html`${entete('Mes proches', true)}${attente()}<a class="bouton principal large" href="#/proches/appel">${picto('appel')}Faire l’appel</a>
     ${l.map(({ c, r, n }) => html`<section class="proche"><a href="#/messages/loin/${encodeURIComponent(radio.filContact(c))}"><i class="etat-${n?.e ?? 'inconnu'}">${picto(n ? `etat-${n.e}` : 'proches')}</i><span><b>${c.nom}${n ? ` : ${nomEtat(n.e)}` : ''}</b>${n ? html`<small>Dit ${ilYA(n.dit)}</small>${enRetard(n) ? html`<small class="alerte">Pas de nouvelles depuis ${duree(Date.now() - n.recu)}, attendues aux ${n.heures} h</small>` : n.arrete ? html`<small>Envoi arrêté par ${c.nom}</small>` : ''}` : ''}${r ? html`<small>Vu ${ilYA(r.temps)}${f ? `, ${ou(f, r.pos)}` : ''}</small>` : ''}</span></a>${r ? html`<button class="rond" data-a="voir" data-v="${r.pos.lat},${r.pos.lon}" aria-label="${c.nom} sur la carte">${ico('carte')}</button>` : ''}</section>`)}
     ${l.some((x) => x.n && enRetard(x.n)) ? html`<p class="note">Un silence veut souvent dire une radio éteinte ou hors de portée. Écris à la personne avant de conclure.</p>` : ''}
     ${listeIntentions()}
-    <h2>Moi</h2><ul class="liste">${suite('#/intention', 'Annoncer où je vais', 'Un endroit, une mission et une heure, sur leur carte')}${suite('#/proches/etat', position.etat ? `${nomEtat(position.etat.e)}, dit ${ilYA(position.etat.dit)}` : 'Dire comment je vais', position.reglage && position.actif() ? position.phrase() : 'À des gens choisis, par la radio MeshCore')}</ul>
+    <h2>Moi</h2><ul class="liste">${suite('#/intention', 'Annoncer où je vais', 'Un endroit, une mission et une heure, sur leur carte')}${suite('#/proches/etat', position.etat ? `${nomEtat(position.etat.e)}, dit ${ilYA(position.etat.dit)}` : 'Dire comment je vais', position.reglage && position.actif() ? position.phrase() : 'À des gens choisis, par la radio MeshCore')}${suite('#/proches/signal', 'Signal secret', 'Deux mots pour dire « on me force à écrire »')}</ul>
     <button class="large" data-a="envoyer-position">${ico('envoyer')}Envoyer ma position une fois</button>
     <h2>Tout ce que j’ai noté</h2><ul class="liste">${suite('#/proches/envoyer', 'Envoyer', 'Inventaire, sacs, famille, plan et points')}${suite('#/proches/recevoir', 'Recevoir', 'Par code QR, message ou fichier')}</ul>
     ${partage.dernier() ? html`<p class="note">Reçu de ${partage.dernier()!.de} ${ilYA(partage.dernier()!.temps)}.</p><button class="discret" data-a="partage-annuler">Revenir à avant cette réception</button>` : ''}`;
@@ -1271,7 +1274,7 @@ const ACTIONS: Record<string, Action> = {
   'position-stop': () => position.arreter(),
   'position-maintenant': () => position.envoyer(),
   'je-pars': () => { mode = 'bugout'; setPref('mode', mode); aller('#/listes/bugout'); },
-  ...ACTIONS_OUTILS, ...ACTIONS_JOURNAL, ...ACTIONS_INTENTIONS, ...ACTIONS_MISSION,
+  ...ACTIONS_OUTILS, ...ACTIONS_JOURNAL, ...ACTIONS_INTENTIONS, ...ACTIONS_MISSION, ...ACTIONS_APPEL,
   'qr-lire': () => lireCamera(),
   'qr-fin': () => { finQr(); dessiner(); },
   'partage-renvoyer': async () => { if (!(await partager(enMessage(fichierPret)))) await envoyerTexte(enMessage(fichierPret), 'Message copié. Colle-le dans Messenger.'); },
@@ -1475,6 +1478,8 @@ document.addEventListener('submit', async (ev) => {
   });
   else if (f.id === 'intention') await saisieIntention(f);
   else if (f.id === 'danger') await saisieDanger(f);
+  else if (f.id === 'appel') await saisieAppel(f);
+  else if (f.id === 'signal' || f.id === 'signal-essai') await saisieSignal(f);
   else if (f.id === 'rejoindre') await saisieRejoindre(f);
   else if (f.id === 'position-auto') {
     const a = new FormData(f).getAll('a').map((cle) => { const c = radio.contacts.find((x) => x.cle === cle)!; return { cle: c.cle, nom: c.nom }; });
@@ -1548,6 +1553,8 @@ brancherJournal({ redessiner: () => dessiner(true), avis });
 brancherIntentions({ radio, avis, aller, feuille, confirmer, itineraire: boutonItineraire, enRoute: (v) => (sortie?.cle === v.cle ? html`<a class="bouton principal large" href="#/mission">Reprendre la mission</a>` : !v.rentre && (v.moi || v.reponse?.quand) && v.debut - Date.now() < 864e5 ? html`<button class="large" data-a="mission-debut" data-v="${v.cle}">${ico('fleche')}Je pars maintenant</button>` : html``) });
 brancherMission({ radio, avis, aller, feuille, fermer, confirmer, redessiner: () => { if (route()[0] === 'carte') marquer(); else dessiner(true); }, tete: teteIci, tuiles: themes });
 radio.surDanger = surDanger;
+brancherAppel({ radio, avis, aller, fermer, confirmer, dessiner: () => dessiner(true), redessiner: rafraichir, montrer: () => { surQuestion(); majQuestions(); }, dire: (e) => { if (position.etat?.e !== e || !position.actif()) void position.dire(e); }, ilYA, heure });
+radio.surAppel = surAppel; radio.surTexte = (m) => void surTexte(m);
 radio.surIntention = surIntention;
 brancherOutils({ redessiner: () => dessiner(true), avis, dest, aller });
 surGps(() => { if (Date.now() - tGps < 500) return; tGps = Date.now(); if (route()[0] === 'outils') { if (gps.fix && document.querySelector('[data-a="outils-gps"]')) dessiner(true); else majOutils(); return; } if (route()[0] === 'carte') majBarre(); else if (surAccueil()) majIci(); });
