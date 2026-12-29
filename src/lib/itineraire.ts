@@ -23,6 +23,8 @@ export interface Trajet {
   ligne: [number, number][]; virages: Virage[]; etapes: { nom: string; metres: number }[]; ponts: (Pos & { nom: string; metres: number })[];
   /** Part du chemin partagée avec le premier trajet proposé, de 0 à 1. */
   commun: number;
+  /** L'auto roule dans l'autre sens : il faut d'abord se retourner. */
+  demiTour?: boolean;
 }
 
 export type Sens = 'demi-tour' | 'serre-gauche' | 'gauche' | 'leger-gauche' | 'leger-droite' | 'droite' | 'serre-droite';
@@ -238,6 +240,7 @@ export function trajets(r: Reseau, de: Pos, a: Pos, style: Style, blocages: Bloc
     const c = chercher(r, cout, d, z, bloques, contre, reel);
     if (!c) break;
     const t = resumer(r, c, premier);
+    if (contre !== null && c[0].sens === contre) t.demiTour = true;
     if (!i || t.commun < 0.7) l.push(t);
     premier ??= new Set(c.map((x) => x.e));
     for (const x of c) cout[x.e] *= 2.5;

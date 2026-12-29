@@ -65,6 +65,7 @@ try {
   await att(8200); const t1 = (await dits()).length, vieux = JSON.stringify(await ligne());
   await clic('[data-a="route-devant"]'); await attendre(async () => (await dits()).slice(t1).some((t) => /Nouveau trajet|Aucun autre/.test(t)));
   verifier('bloqué devant : nouveau trajet', (await dits()).slice(t1).includes('Nouveau trajet.') && JSON.stringify(await ligne()) !== vieux, JSON.stringify((await dits()).slice(t1))); await att(1200); await photo('r7-bloque-devant');
+  { const n = await ligne(), a = Math.atan2((n[1][0] - n[0][0]) * 0.7, n[1][1] - n[0][1]) * 180 / Math.PI, derriere = Math.abs(((a - pts[59].cap + 540) % 360) - 180) > 90; verifier(`demi-tour annoncé seulement s'il le faut (${derriere ? 'il le faut' : 'inutile ici'})`, /Demi-tour/.test(await texte('#route-haut')) === derriere && (await dits()).slice(t1).some((t) => /^Fais demi-tour/.test(t)) === derriere, await texte('#route-haut')); }
   verifier('on peut annuler', /Annuler/.test(await texte('#route')));
   // Aller voir une fiche ne coupe pas le guidage.
   await p.evaluate(() => { location.hash = '#/guide/hemorragie'; }); await att(300); l = await p.evaluate(() => window.__routes.find((r) => r.choisie).ligne); pts = relever(l, 22);

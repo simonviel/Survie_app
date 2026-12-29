@@ -20,6 +20,8 @@ export function dit(m: number): string {
   const k = m < 10000 ? Math.round(m / 500) / 2 : Math.round(m / 1000);
   return `${String(k).replace('.', ',')} ${k < 2 ? 'kilomètre' : 'kilomètres'}`;
 }
+/** Mètres laissés pour trouver où faire demi-tour avant de chercher autre chose. */
+const RETOURNER = 300;
 /** Deux virages si proches qu'il faut les annoncer ensemble. */
 const COLLES = 120;
 
@@ -41,8 +43,10 @@ export class Guide {
     for (const e of trajet.etapes) { this.rues.push({ d, nom: e.nom }); d += e.metres; }
     // Les longueurs des routes et de la ligne simplifiée diffèrent un peu : tout ramener à la ligne.
     this.k = trajet.metres ? this.total / trajet.metres : 1;
+    this.retourner = !!trajet.demiTour;
   }
   private k: number;
+  private retourner: boolean;
 
   /** Point du trajet à d mètres du départ. */
   a(d: number): Pos {
@@ -73,6 +77,14 @@ export class Guide {
 
   suivre(f: Releve): Suivi {
     const v = f.vitesse ?? 0, cap = v > 2.5 && f.cap !== null && !Number.isNaN(f.cap) ? f.cap : null, seuil = Math.max(35, Math.min(80, f.precision * 1.5));
+    if (this.retourner) {
+      const ici = this.coller(f, 0, 1500, cap);
+      if (cap === null || ici.ecart > seuil) {
+        const loin = distance(f, this.a(0)) > RETOURNER;
+        return { etat: loin ? 'hors' : 'route', fait: 0, reste: this.total, minutes: this.trajet.minutes, prochain: { ...this.a(0), d: 0, sens: 'demi-tour', nom: '' }, dans: 0, ensuite: null, rue: '', dire: loin ? null : this.une('demi', 'Fais demi-tour dès que possible.') };
+      }
+      this.retourner = false; this.fait = ici.d;
+    }
     let p = this.coller(f, this.fait - 60, this.fait + 1500, cap);
     if (p.ecart > seuil) { const q = this.coller(f, 0, Infinity, cap); if (q.ecart <= 25) p = q; }
     if (p.ecart > seuil) {
@@ -98,8 +110,9 @@ export class Guide {
     return s;
   }
 
+  private une(cle: string, t: string): string | null { if (this.dits.has(cle)) return null; this.dits.add(cle); return t; }
   private parler(s: Suivi, i: number, v: number): string | null {
-    const une = (cle: string, t: string) => { if (this.dits.has(cle)) return null; this.dits.add(cle); return t; };
+    const une = (cle: string, t: string) => this.une(cle, t);
     if (s.etat === 'arrive') return une('fin', 'Destination atteinte.');
     if (!s.prochain) return s.dans < Math.max(150, v * 12) ? une('presque', `Tu arrives dans ${dit(s.dans)}.`) : une('droit', `Continue ${dit(s.dans)} jusqu’à destination.`);
     const proche = Math.max(50, v * 7), loin = Math.max(300, v * 35);

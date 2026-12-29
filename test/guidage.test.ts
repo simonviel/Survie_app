@@ -52,6 +52,18 @@ describe('guidage', () => {
     expect(distance(f, { lon: u.ligne[0][0], lat: u.ligne[0][1] })).toBeLessThan(40);
     expect(u.metres).toBeLessThan(t.metres + 15000);
   });
+  it('dit de faire demi-tour quand le nouveau chemin repart derrière', () => {
+    const t = calc(DE, A), l = t.ligne; let k = 1; while (distance({ lon: l[k - 1][0], lat: l[k - 1][1] }, { lon: l[k][0], lat: l[k][1] }) < 200) k++;
+    // Rouler à l'envers du trajet, au milieu d'un long morceau droit.
+    const p = { lon: l[k - 1][0], lat: l[k - 1][1] }, q = { lon: l[k][0], lat: l[k][1] }, m = { lon: (p.lon + q.lon) / 2, lat: (p.lat + q.lat) / 2 };
+    const envers = [...rouler([[m.lon, m.lat], [p.lon, p.lat]], 40)], droit = [...rouler([[m.lon, m.lat], [q.lon, q.lat]], 40)];
+    const b = { lon: p.lon, lat: p.lat, rayon: 25 }, u = calc({ ...m, ...envers[1], lon: m.lon, lat: m.lat }, A, [b], envers[1].cap);
+    expect(u.demiTour).toBe(true); expect(calc(m, A, [b], droit[1].cap).demiTour).toBeFalsy();
+    const g = new Guide(u), un = g.suivre(envers[0]); expect(un.dire).toMatch(/^Fais demi-tour/); expect(un.prochain?.sens).toBe('demi-tour');
+    // Arrêté, puis en avançant un peu pour trouver où tourner : on attend.
+    expect(g.suivre({ ...envers[0], vitesse: 0, cap: null }).prochain?.sens).toBe('demi-tour'); expect(g.suivre(envers[2]).etat).toBe('route');
+    const apres = g.suivre(droit[2]); expect(apres.etat).toBe('route'); expect(apres.prochain?.sens).not.toBe('demi-tour');
+  });
   it('garde son calme si le GPS saute une fois ou si l’auto est arrêtée', () => {
     const t = calc(DE, A), g = new Guide(t); let n = 0;
     for (const f of rouler(t.ligne.slice(0, 40), 40)) { const s = g.suivre(n++ === 20 ? { ...f, lat: f.lat + 0.002 } : f); expect(s.etat).not.toBe('hors'); }

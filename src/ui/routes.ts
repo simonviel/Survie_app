@@ -161,12 +161,15 @@ function demander(b: Bloque, metres = 0) {
 }
 
 // ------------------------------------------------------------------ Guidage
+/** Direction de l'auto. Arrêtée devant un barrage, c'est celle où elle roulait en arrivant. */
+let roulait: (Pos & { cap: number }) | null = null;
+const capAuto = () => (gps.fix && roulait && distance(gps.fix, roulait) < 60 ? roulait.cap : null);
 async function contourner(b: Bloque | null) {
   const f = gps.fix, avant = e.guide?.trajet; if (!f || !e.a || !avant || e.calcul) return;
   const n = ++e.tour; e.calcul = true; e.dernierCalcul = Date.now(); peindre();
   let t: Trajet | null = null;
   try {
-    const r = await calculer({ de: f, a: e.a, style: e.style, blocages: e.blocages, nombre: 1, cap: (f.vitesse ?? 0) > 2.5 ? f.cap : null });
+    const r = await calculer({ de: f, a: e.a, style: e.style, blocages: e.blocages, nombre: 1, cap: capAuto() });
     if ('trajets' in r) t = r.trajets[0];
   } catch { /* Le calcul est tombé : un trajet préparé d'avance peut encore servir. */ t = secours(e.trajets, gps.fix ?? f, e.blocages); }
   if (n !== e.tour) return;
@@ -188,6 +191,7 @@ function avancer(force = false) {
   if (!force && f.temps === e.dernierFix) { return; }
   e.dernierFix = f.temps;
   if (f.precision > 120) return;
+  if ((f.vitesse ?? 0) > 2.5 && f.cap !== null && !Number.isNaN(f.cap)) roulait = { lat: f.lat, lon: f.lon, cap: f.cap };
   const s = (e.suivi = e.guide.suivre(f));
   if (e.annulable && Date.now() > e.annulable.jusqua) e.annulable = null;
   if (s.dire) void dire(s.dire);
@@ -203,7 +207,7 @@ async function partir() {
   const p = await maPosition();
   if (!p) { l.avis(gps.erreur ?? 'Pas encore de signal GPS.'); return; }
   bip ??= new AudioContext(); void bip.resume(); // Permis seulement pendant un toucher.
-  e.guide = new Guide(t); e.suivi = null; e.annulable = null; e.dernierCalcul = 0; e.dernierFix = 0;
+  e.guide = new Guide(t); e.suivi = null; e.annulable = null; e.dernierCalcul = 0; e.dernierFix = 0; roulait = null;
   veiller(true); await demarrerGps(); await precipiterGps(true);
   ui?.conduire(true); await dire(`En route vers ${e.a!.nom}.`); avancer(true); peindre();
 }
@@ -231,6 +235,7 @@ function hautGuide(): Brut {
   if (e.calcul || s.etat === 'hors') return html`<div class="guide-haut cherche">${fleche('demi-tour')}<span><b>${e.calcul ? 'Je cherche un autre chemin' : 'Hors du trajet'}</b></span></div>`;
   if (s.etat === 'arrive') return html`<div class="guide-haut">${fleche('arrivee')}<span><b>${e.a!.nom}</b><small>Destination atteinte</small></span></div>`;
   if (!estRecent(gps.fix) || Date.now() - gps.fix!.temps > 15_000) return html`<div class="guide-haut cherche">${fleche('tout-droit')}<span><b>GPS perdu</b><small>${s.prochain ? `Ensuite : ${motVirage(s.prochain.sens)}${s.prochain.nom ? `, ${s.prochain.nom}` : ''}` : 'Continue'}</small></span></div>`;
+  if (s.prochain?.sens === 'demi-tour' && !s.dans) return html`<div class="guide-haut">${fleche('demi-tour')}<span><b class="grand">Demi-tour</b><strong>dès que possible</strong></span></div>`;
   const v = s.prochain, puis = v && s.ensuite && s.ensuite.d - v.d < 150 ? s.ensuite : null;
   return html`<div class="guide-haut">${fleche(v ? v.sens : 'arrivee')}<span><b class="grand">${pas(s.dans)}</b><strong>${v ? v.nom || maj(motVirage(v.sens)) : e.a!.nom}</strong>${puis ? html`<small>puis ${motVirage(puis.sens)}</small>` : ''}</span></div>`;
 }
