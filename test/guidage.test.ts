@@ -64,6 +64,14 @@ describe('guidage', () => {
     expect(g.suivre({ ...envers[0], vitesse: 0, cap: null }).prochain?.sens).toBe('demi-tour'); expect(g.suivre(envers[2]).etat).toBe('route');
     const apres = g.suivre(droit[2]); expect(apres.etat).toBe('route'); expect(apres.prochain?.sens).not.toBe('demi-tour');
   });
+  it('à pied : annonce de près, et ajuste l’arrivée à la vraie vitesse', async () => {
+    const f = readFileSync('public/sentiers-qc.bin'), p = await ouvrirReseau(f.buffer.slice(f.byteOffset, f.byteOffset + f.length) as ArrayBuffer, 'pied');
+    const x = trajets(p, DE, { lat: 45.31, lon: -73.233 }, 'tranquille', [], 1); if ('erreur' in x) throw new Error(x.erreur);
+    const g = new Guide(x.trajets[0]); let s!: Suivi, mi: Suivi | null = null, n = 0;
+    for (const r of rouler(x.trajets[0].ligne, 2.5)) { s = g.suivre(r); expect(s.etat).not.toBe('hors'); if (/^Dans/.test(s.dire ?? '')) { n++; expect(s.dans).toBeLessThan(90); } if (!mi && s.fait > 1000) mi = s; }
+    expect(s.etat).toBe('arrive'); expect(n).toBeGreaterThan(1);
+    expect(mi!.minutes / (mi!.reste / 1000 / 2.5 * 60)).toBeCloseTo(1, 0); expect(g.rythme).toBeGreaterThan(1.8);
+  }, 20000);
   it('garde son calme si le GPS saute une fois ou si l’auto est arrêtée', () => {
     const t = calc(DE, A), g = new Guide(t); let n = 0;
     for (const f of rouler(t.ligne.slice(0, 40), 40)) { const s = g.suivre(n++ === 20 ? { ...f, lat: f.lat + 0.002 } : f); expect(s.etat).not.toBe('hors'); }

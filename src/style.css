@@ -393,6 +393,11 @@ input[type='time'] { width: 100%; min-height: 3rem; }
 .route-liste { list-style: none; } .route-liste li { display: grid; grid-template-columns: 2.4rem 1fr auto; align-items: center; gap: .8rem; padding: .5rem 0; border-top: 1px solid var(--trait); } .route-liste .virage { width: 2.2rem; height: 2.2rem; } .route-liste b, .route-liste span small { display: block; }
 #ou-aller { width: 100%; }
 
+.route-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; } .route-modes button { flex-direction: column; gap: .15rem; min-height: 4.5rem; padding: .35rem .1rem; font: 600 1.1rem/1.05 var(--condense); } .route-modes .picto { width: 2.3rem; height: 2.3rem; }
+.route-modes [aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--sur-accent); --pf: var(--accent); }
+.route-tete { display: flex; align-items: center; justify-content: space-between; gap: .6rem; } .route-tete h2 { min-width: 0; overflow-wrap: anywhere; }
+.route-tete .route-modes { flex: none; grid-template-columns: repeat(3, 3rem); } .route-tete .route-modes button { min-height: 3rem; padding: .2rem; } .route-tete .route-modes .picto { width: 1.9rem; height: 1.9rem; } .route-tete .route-modes span { display: none; }
+
 /* En mission */
 .limite { display: grid; justify-items: center; gap: .15rem; padding: .7rem 1rem .8rem; border-radius: 14px; background: var(--surface); text-align: center; } .limite b { font: 600 3.4rem/1 var(--condense); color: var(--accent); } .limite small { font-size: 1rem; }
 .limite.bientot { background: var(--accent); } .limite.bientot * { color: var(--sur-accent); } .limite.tard { background: var(--urgent); } .limite.tard * { color: var(--sur-urgent); }

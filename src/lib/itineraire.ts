@@ -1,17 +1,27 @@
 import type { Pos } from './geo';
 
-/** Trajets en auto calculés sur le cell, sans réseau. Données : outils/routes. */
-export type Style = 'rapide' | 'sans-autoroute' | 'petites';
+/** Trajets calculés sur le cell, sans réseau. Données : outils/routes, un fichier pour l'auto, un autre pour la marche et le vélo. */
+export type Mode = 'auto' | 'velo' | 'pied';
+export type Style = 'rapide' | 'sans-autoroute' | 'petites' | 'tranquille' | 'court';
 /** Classes de route : autoroute, voie rapide, route principale (132, 116), secondaire, collectrice, rang, rue. */
-const POIDS: Record<Style, number[]> = {
+const POIDS: Record<'rapide' | 'sans-autoroute' | 'petites', number[]> = {
   rapide: [1, 1, 1, 1, 1, 1, 1],
   'sans-autoroute': [30, 8, 1, 1, 1, 1, 1.2],
   petites: [60, 25, 6, 2.5, 1, 1.1, 1.8],
 };
+/** À pied et à vélo : voie rapide, principale, secondaire, collectrice ou rang, rue, piste cyclable, sentier à pied, chemin ou sentier de bois. */
+const ACTIF = {
+  // km/h; à vélo, un sentier réservé aux piétons se fait à côté du vélo. Mêmes vitesses de marche que src/lib/marche.ts.
+  vitesse: { pied: [5, 5, 5, 5, 5, 5, 5, 4], velo: [18, 18, 18, 18, 16, 17, 4, 10] },
+  tranquille: { pied: [12, 4, 2.2, 1.2, 1, 0.9, 0.9, 1], velo: [15, 5, 2.5, 1.2, 1, 0.75, 1, 1.5] },
+  court: { pied: [2, 1.1, 1, 1, 1, 1, 1, 1], velo: [3, 1.2, 1, 1, 1, 1, 1, 1] },
+};
+const SANS_NOM = ['', '', '', '', '', 'Piste cyclable', 'Sentier', 'Chemin'];
 /** Une route au-delà de cette distance ne sert pas de départ ni d'arrivée. */
 const PORTEE = 3000;
 
 export interface Reseau {
+  mode: Mode; /** Attributs du fichier, avant le choix du mode. */ brut: Uint8Array;
   n: number; m: number; lon: Int32Array; lat: Int32Array; a: Int32Array; b: Int32Array; long: Int32Array; nom: Int32Array;
   debut: Int32Array; glon: Int32Array; glat: Int32Array; attr: Uint8Array; vit: Uint8Array; pont: Uint8Array; noms: string[];
   /** Arcs qui partent de chaque nœud. Un arc = 2 × tronçon + sens (0 : de a vers b). */ tete: Int32Array; arcs: Int32Array;
@@ -23,6 +33,7 @@ export interface Trajet {
   ligne: [number, number][]; virages: Virage[]; etapes: { nom: string; metres: number }[]; ponts: (Pos & { nom: string; metres: number })[];
   /** Part du chemin partagée avec le premier trajet proposé, de 0 à 1. */
   commun: number;
+  /** Absent : en auto. */ mode?: Mode; /** Mètres de sentiers, de chemins et de pistes cyclables. */ sentier?: number;
   /** L'auto roule dans l'autre sens : il faut d'abord se retourner. */
   demiTour?: boolean;
 }
@@ -33,7 +44,22 @@ export interface Virage extends Pos { d: number; sens: Sens; nom: string }
 
 const M = 1.11195; // mètres par cent-millième de degré de latitude
 const ecartCap = (a: number, b: number) => ((b - a + 540) % 360) - 180;
-export async function ouvrirReseau(gz: ArrayBuffer): Promise<Reseau> {
+/** Arcs permis à partir de chaque nœud. */
+function etoile(n: number, m: number, a: Int32Array, b: Int32Array, attr: Uint8Array) {
+  const tete = new Int32Array(n + 1);
+  for (let e = 0; e < m; e++) { if (attr[e] & 8) tete[a[e] + 1]++; if (attr[e] & 16) tete[b[e] + 1]++; }
+  for (let i = 0; i < n; i++) tete[i + 1] += tete[i];
+  const place = tete.slice(), arcs = new Int32Array(tete[n]);
+  for (let e = 0; e < m; e++) { if (attr[e] & 8) arcs[place[a[e]]++] = e * 2; if (attr[e] & 16) arcs[place[b[e]]++] = e * 2 + 1; }
+  return { tete, arcs };
+}
+/** Le même réseau, vu à pied ou à vélo. Dans le fichier, les sens notés sont ceux du vélo; à pied, un seul bit (64) vaut pour les deux sens. */
+export function pourMode(r: Reseau, mode: Mode): Reseau {
+  if (mode === r.mode) return r;
+  const attr = mode === 'pied' ? r.brut.map((x) => (x & 0xe7) | (x & 64 ? 24 : 0)) : r.brut;
+  return { ...r, mode, attr, ...etoile(r.n, r.m, r.a, r.b, attr) };
+}
+export async function ouvrirReseau(gz: ArrayBuffer, mode: Mode = 'auto'): Promise<Reseau> {
   const t = new Uint8Array(gz);
   // Un serveur web peut avoir déjà décompressé le fichier.
   const brut = t[0] === 0x1f && t[1] === 0x8b ? await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : gz;
@@ -45,11 +71,6 @@ export async function ouvrirReseau(gz: ArrayBuffer): Promise<Reseau> {
   const octets = (k: number) => { const s = new Uint8Array(brut, o, k); o += k; return s; };
   const lon = suite(n), lat = suite(n), a = suite(m), b = suite(m), long = suite(m), nom = suite(m), debut = suite(m + 1), glon = suite(g), glat = suite(g);
   const attr = octets(m), vit = octets(m), pont = octets(m), vi = suite(k), vv = suite(k), noms = new TextDecoder().decode(octets(l)).split('\n');
-  const tete = new Int32Array(n + 1);
-  for (let e = 0; e < m; e++) { if (attr[e] & 8) tete[a[e] + 1]++; if (attr[e] & 16) tete[b[e] + 1]++; }
-  for (let i = 0; i < n; i++) tete[i + 1] += tete[i];
-  const place = tete.slice(), arcs = new Int32Array(tete[n]);
-  for (let e = 0; e < m; e++) { if (attr[e] & 8) arcs[place[a[e]]++] = e * 2; if (attr[e] & 16) arcs[place[b[e]]++] = e * 2 + 1; }
   const interdits = new Map<number, number[]>();
   for (let i = 0; i < k; i++) { const q = interdits.get(vi[i]); if (q) q.push(vv[i]); else interdits.set(vi[i], [vv[i]]); }
   // Cap mesuré sur les 25 premiers mètres : le tout premier bout d'un coin est souvent de travers.
@@ -64,11 +85,14 @@ export async function ouvrirReseau(gz: ArrayBuffer): Promise<Reseau> {
     }
     capArc[e * 2 + s] = Math.round((Math.atan2(x, y) * 180) / Math.PI);
   }
-  return { n, m, lon, lat, a, b, long, nom, debut, glon, glat, attr, vit, pont, noms, tete, arcs, capArc, interdits };
+  const r: Reseau = { mode: mode === 'auto' ? 'auto' : 'velo', brut: attr, n, m, lon, lat, a, b, long, nom, debut, glon, glat, attr, vit, pont, noms, ...etoile(n, m, a, b, attr), capArc, interdits };
+  return pourMode(r, mode);
 }
 
 const classe = (r: Reseau, e: number) => r.attr[e] & 7;
+const nommer = (r: Reseau, e: number) => r.noms[r.nom[e]] || (r.mode === 'auto' ? '' : SANS_NOM[classe(r, e)]);
 function minutes(r: Reseau, e: number) {
+  if (r.mode !== 'auto') return (r.long[e] / 1000 / (r.attr[e] & 128 ? 2.5 : ACTIF.vitesse[r.mode][classe(r, e)] * (r.mode === 'velo' && r.attr[e] & 32 && classe(r, e) !== 7 ? 0.75 : 1))) * 60;
   return (r.long[e] / 1000 / (r.vit[e] * (r.attr[e] & 32 ? 0.75 : 1) * (classe(r, e) < 2 ? 1 : 0.92))) * 60;
 }
 /** Points d'un tronçon, de a vers b, en cent-millièmes de degré. */
@@ -108,7 +132,7 @@ interface Accroche { e: number; d: number; i: number; t: number; f: number }
 function accrocher(r: Reseau, p: Pos): Accroche | null {
   for (const rayon of [30, 300, PORTEE]) {
     let m: Accroche | null = null;
-    autour(r, p, rayon, (e, d, i, t) => { if (classe(r, e) > (rayon < 100 ? -1 : 1) && (!m || d < m.d)) m = { e, d, i, t, f: 0 }; });
+    autour(r, p, rayon, (e, d, i, t) => { if (r.attr[e] & 24 && classe(r, e) > (r.mode !== 'auto' || rayon < 100 ? -1 : 1) && (!m || d < m.d)) m = { e, d, i, t, f: 0 }; });
     if (m) {
       const k = m as Accroche;
       k.f = fraction(r, k.e, k.i, k.t);
@@ -129,11 +153,11 @@ type Bout = { e: number; sens: 0 | 1; part: number; ligne: [number, number][] };
 /** Endroits bloqués sur un tronçon, en fractions. */
 type Bloques = Map<number, number[]>;
 /** Minutes : un demi-tour doit en valoir la peine, et chaque coin fait perdre du temps. */
-const DEMI_TOUR = 4, COIN = 0.2;
+const DEMI_TOURS: Record<Mode, number> = { auto: 4, velo: 0.5, pied: 0 }, COINS: Record<Mode, number> = { auto: 0.2, velo: 0.1, pied: 0.05 };
 function chercher(r: Reseau, cout: Float64Array, d: Accroche, z: Accroche, bloques: Bloques, contre: 0 | 1 | null, reel: Map<number, number>): Bout[] | null {
   const permis = (e: number, sens: number) => r.attr[e] & (sens ? 16 : 8);
   const libre = (e: number, x: number, y: number) => !bloques.get(e)?.some((q) => q >= Math.min(x, y) && q <= Math.max(x, y));
-  const brut = (e: number) => reel.get(e)!;
+  const brut = (e: number) => reel.get(e)!, DEMI_TOUR = DEMI_TOURS[r.mode], COIN = COINS[r.mode];
   if (d.e === z.e && permis(d.e, d.f <= z.f ? 0 : 1) && libre(d.e, d.f, z.f)) {
     const l = d.f <= z.f ? morceau(r, d.e, d, z) : morceau(r, d.e, z, d).reverse();
     return [{ e: d.e, sens: d.f <= z.f ? 0 : 1, part: Math.abs(z.f - d.f), ligne: l }];
@@ -203,13 +227,13 @@ function virage(r: Reseau, x: Bout, y: Bout): Sens | null {
 }
 
 function resumer(r: Reseau, l: Bout[], premier: Set<number> | null): Trajet {
-  const t: Trajet = { metres: 0, minutes: 0, autoroute: 0, principale: 0, nonPave: 0, ligne: [], virages: [], etapes: [], ponts: [], commun: 0 };
+  const t: Trajet = { metres: 0, minutes: 0, autoroute: 0, principale: 0, nonPave: 0, ligne: [], virages: [], etapes: [], ponts: [], commun: 0, ...(r.mode === 'auto' ? {} : { mode: r.mode, sentier: 0 }) };
   for (const [i, { e, part, ligne }] of l.entries()) {
     const v = i ? virage(r, l[i - 1], l[i]) : null;
-    if (v) t.virages.push({ d: t.metres, sens: v, nom: r.noms[r.nom[e]] || '', lon: ligne[0][0] / 1e5, lat: ligne[0][1] / 1e5 });
-    const m = r.long[e] * part, c = classe(r, e), nom = r.noms[r.nom[e]] || 'Route sans nom';
+    if (v) t.virages.push({ d: t.metres, sens: v, nom: nommer(r, e), lon: ligne[0][0] / 1e5, lat: ligne[0][1] / 1e5 });
+    const m = r.long[e] * part, c = classe(r, e), nom = nommer(r, e) || 'Route sans nom';
     t.metres += m; t.minutes += minutes(r, e) * part;
-    if (c === 0) t.autoroute += m; else if (c <= 2) t.principale += m;
+    if (r.mode !== 'auto') { if (c > 4) t.sentier! += m; else if (c <= 2) t.principale += m; } else if (c === 0) t.autoroute += m; else if (c <= 2) t.principale += m;
     if (r.attr[e] & 32) t.nonPave += m;
     if (premier?.has(e)) t.commun += m;
     for (const [x, y] of t.ligne.length ? ligne.slice(1) : ligne) t.ligne.push([x / 1e5, y / 1e5]);
@@ -224,13 +248,14 @@ function resumer(r: Reseau, l: Bout[], premier: Set<number> | null): Trajet {
 export type Resultat = { trajets: Trajet[] } | { erreur: 'depart' | 'arrivee' | 'aucun' };
 /** Jusqu'à `nombre` trajets, le meilleur d'abord. Les routes qui passent dans un blocage sont fermées. */
 export function trajets(r: Reseau, de: Pos, a: Pos, style: Style, blocages: Blocage[] = [], nombre = 3, /** Direction où roule l'auto. */ cap: number | null = null): Resultat {
+  const poids = r.mode === 'auto' ? POIDS[style as keyof typeof POIDS] ?? POIDS.petites : ACTIF[style === 'court' ? 'court' : 'tranquille'][r.mode];
   const cout = new Float64Array(r.m), bloques: Bloques = new Map();
   for (const b of blocages) autour(r, b, b.rayon, (e, _, i, t) => { const l = bloques.get(e) ?? []; l.push(fraction(r, e, i, t)); bloques.set(e, l); });
   const d = accrocher(r, de), z = accrocher(r, a);
   if (!d) return { erreur: 'depart' };
   if (!z) return { erreur: 'arrivee' };
   const contre = cap === null ? null : Math.abs(ecartCap(cap, capSegment(r, d))) > 90 ? 0 : 1;
-  for (let e = 0; e < r.m; e++) cout[e] = minutes(r, e) * POIDS[style][classe(r, e)] * (style === 'petites' && r.attr[e] & 32 ? 1.3 : 1);
+  for (let e = 0; e < r.m; e++) cout[e] = minutes(r, e) * poids[classe(r, e)] * (style === 'petites' && r.attr[e] & 32 ? 1.3 : 1);
   // Le départ et l'arrivée peuvent être sur une route bloquée plus loin : on garde le coût du morceau libre.
   const reel = new Map([d.e, z.e].map((e) => [e, cout[e]]));
   for (const e of bloques.keys()) cout[e] = Infinity;
@@ -254,5 +279,5 @@ export function routeProche(r: Reseau, p: Pos, rayon: number): (Pos & { nom: str
   autour(r, p, rayon, (e, d, i, t) => { if (!m || d < m.d) m = { e, d, i, t }; });
   if (!m) return null;
   const { e, i, t } = m as { e: number; i: number; t: number }, g = forme(r, e);
-  return { lon: (g[i][0] + (g[i + 1][0] - g[i][0]) * t) / 1e5, lat: (g[i][1] + (g[i + 1][1] - g[i][1]) * t) / 1e5, nom: r.noms[r.nom[e]] || 'Route sans nom' };
+  return { lon: (g[i][0] + (g[i + 1][0] - g[i][0]) * t) / 1e5, lat: (g[i][1] + (g[i + 1][1] - g[i][1]) * t) / 1e5, nom: nommer(r, e) || 'Route sans nom' };
 }

@@ -7,7 +7,7 @@ App Android personnelle pour les pannes prolongées et les évacuations. Tout ma
 - Coffre chiffré (AES-256-GCM, phrase secrète) pour les papiers importants, avec copie de secours chiffrée.
 - Inventaire par sacs et par lieux, selon la famille (âges, besoins particuliers) : ce qu’il y a, où, combien de jours ça dure à la maison et avec les sacs seuls, ce qui manque. Rappel hors ligne pour vérifier les sacs aux 6 mois.
 - Lieux utiles tirés des cartes, trajet enregistré pour revenir sur ses pas, plan familial à partager.
-- Trajets en auto calculés sans réseau (petites routes, sans autoroute ou rapide), guidage à voix haute, routes bloquées contournées, trajets gardés. Sud du Québec seulement, d'environ Montréal à Mont-Joli.
+- Trajets à pied, à vélo ou en auto calculés sans réseau (petites routes ou sentiers), guidage à voix haute, routes bloquées contournées, trajets gardés. Sud du Québec seulement, d'environ Montréal à Mont-Joli.
 - Images de la personne ajoutées aux guides, gardées sur son téléphone seulement.
 - Messages par radio MeshCore (Bluetooth) et de proche en proche avec bitchat.
 - Livres Kiwix, fréquences radio et prévisions gardées.
@@ -40,7 +40,7 @@ Codes QR : jsQR (Apache-2.0) et qrcode-generator (MIT).
 
 Relief : Terrain Tiles sur AWS (Mapzen, USGS, Ressources naturelles Canada). Courbes : maplibre-contour (BSD-3).
 
-Trajets en auto : `public/routes-qc.bin` et `public/lieux-qc.json` viennent d'[Overture Maps](https://overturemaps.org), © contributeurs OpenStreetMap, sous licence ODbL. `outils/routes/LISEZMOI.md` dit comment les refaire. `node test/routes-ecrans.mjs` simule une conduite réseau coupé, après `npx vite build`.
+Trajets : `public/routes-qc.bin` (auto), `public/sentiers-qc.bin` (à pied et à vélo) et `public/lieux-qc.json` viennent d'[Overture Maps](https://overturemaps.org), © contributeurs OpenStreetMap, sous licence ODbL. `outils/routes/LISEZMOI.md` dit comment les refaire. `node test/routes-ecrans.mjs` simule une conduite réseau coupé, après `npx vite build`.
 
 Pictogrammes : [game-icons.net](https://game-icons.net) (Lorc, Delapouite et autres, CC BY 3.0, modifiés), Health Icons (MIT), Material Design Icons (Apache-2.0). Composés par `outils/pictos.py` à partir de `outils/pictos.txt`.
 

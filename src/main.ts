@@ -200,7 +200,7 @@ function tetePanne(): Brut {
 const ou = (a: Pos & { precision?: number }, b: Pos) => { const d = distance(a, b); return d < Math.max(20, a.precision ?? 0) ? 'tu y es' : `${fmtDistance(d)} au ${direction(cap(a, b))}`; };
 /** Le calcul d'itinéraire se fait dans l'app de navigation installée (CoMaps, Organic Maps…), même sans réseau. */
 const lienItineraire = (p: Pos, nom = '') => { if (iphone) return `https://maps.apple.com/?daddr=${p.lat.toFixed(6)},${p.lon.toFixed(6)}`; const c = `${p.lat.toFixed(6)},${p.lon.toFixed(6)}`; return `geo:${c}?q=${c}${nom ? `(${encodeURIComponent(nom)})` : ''}`; };
-const boutonItineraire = (p: Pos, nom?: string) => html`<a class="bouton" href="${lienRoute(p, nom)}">${picto('petites-routes')}Y aller en auto</a><a class="bouton" href="${lienItineraire(p, nom)}">${ico('fleche')}Itinéraire dans ${iphone ? 'Plans' : 'CoMaps'}</a>`;
+const boutonItineraire = (p: Pos, nom?: string) => html`<a class="bouton" href="${lienRoute(p, nom)}">${picto('petites-routes')}Y aller</a><a class="bouton" href="${lienItineraire(p, nom)}">${ico('fleche')}Itinéraire dans ${iphone ? 'Plans' : 'CoMaps'}</a>`;
 const dest = () => points.find((p) => p.id === destination) ?? points.find((p) => p.genre === 'ralliement') ?? null;
 /** Ce que la flèche vise : le chemin du retour s'il est demandé, sinon la destination. */
 function but(): (Pos & { nom: string; reste?: number; arrive?: boolean }) | null {

@@ -42,6 +42,7 @@ const PLAN: Choix = { p: 'plan', n: 'Point de rencontre', h: '#/plan', mots: 'pl
 const PROCHES: Choix = { p: 'proches', n: 'Mes proches', h: '#/proches', mots: 'partage setup position conjointe' };
 const ROUTE: Choix = { p: 'petites-routes', n: 'Petites routes', h: '#/route', mots: 'trajet auto itinéraire navigation guidage éviter autoroute pont bloqué détour' };
 const VEHICULES: Choix = { p: 'vehicules', n: 'Mes véhicules', h: '#/vehicules', mots: 'auto camion essence consommation réservoir plein autonomie bidon litres' };
+const A_PIED: Choix = { p: 'tranquille', n: 'Trajet à pied', h: '#/route/pied', mots: 'sentier piste marche vélo itinéraire guidage chemin' };
 const VISEE: Choix = { p: 'visee', n: 'Situer un point', h: '#/outils/visee', mots: 'trianguler fumée tour' };
 const JE_SUIS: Choix = { p: 'envoyer-position', n: 'Envoyer où je suis', a: 'envoyer-position', mots: 'position gps coordonnées' };
 
@@ -76,7 +77,7 @@ const TOUS: Record<Exclude<Mode, 'mission'>, Theme[]> = {
     { id: 'partir', nom: 'Partir', p: 'bugout', ton: 'route', choix: [{ p: 'liste', n: 'Quoi emporter', h: '#/listes/bugout', mots: 'liste départ checklist' }, SACS, ...g('couper-services'), PLAN, { p: 'papiers', n: 'Mes papiers', h: '#/coffre', mots: 'coffre' }, LIEUX] },
     { id: 'reperer', nom: 'Me repérer', p: 'orientation', ton: 'savoir', choix: [...g('perdu', 'boussole'), TRAJET, VISEE, LIEUX] },
     { id: 'marcher', nom: 'Marcher', p: 'marcher', ton: 'reserve', choix: [
-      { p: 'marche', n: 'Combien de temps', h: '#/outils/marche', mots: 'durée à pied' }, { p: 'demi-tour', n: 'Avant la noirceur', h: '#/outils/demi-tour', mots: 'demi-tour coucher soleil' }, { p: 'pente', n: 'Pente', h: '#/outils/pente', mots: 'avalanche inclinaison' }, TRAJET] },
+      { p: 'marche', n: 'Combien de temps', h: '#/outils/marche', mots: 'durée à pied' }, { p: 'demi-tour', n: 'Avant la noirceur', h: '#/outils/demi-tour', mots: 'demi-tour coucher soleil' }, { p: 'pente', n: 'Pente', h: '#/outils/pente', mots: 'avalanche inclinaison' }, A_PIED, TRAJET] },
     { id: 'eau', nom: 'Eau', p: 'eau', ton: 'eau', choix: [...g('eau-trouver', 'eau-traiter', 'eau-pluie', 'deshydratation'), { ...LIEUX, p: 'famille-carte', n: 'Eau proche' }] },
     { id: 'abri', nom: 'Feu, abri', p: 'feu-abri', ton: 'feu', choix: g('feu', 'abri', 'abri-neige', 'noeuds', 'hypothermie') },
     { id: 'manger', nom: 'Manger', p: 'nourriture', ton: 'manger', choix: [{ ...SACS, n: 'Dans mes sacs' }, ...g('plantes', 'cuisiner', 'reserves')] },

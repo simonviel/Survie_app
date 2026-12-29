@@ -5,7 +5,7 @@ import { calculer, lireLieux, route as routeSous, type Lieu } from '../lib/calcu
 import { cap, direction, distance, fmtDistance, type Pos } from '../lib/geo';
 import { demarrerGps, estRecent, gps, precipiterGps, surGps } from '../lib/gps';
 import { Guide, motVirage, secours, type Suivi } from '../lib/guidage';
-import type { Blocage, Sens, Style, Trajet } from '../lib/itineraire';
+import type { Blocage, Mode, Sens, Style, Trajet } from '../lib/itineraire';
 import { pref, setPref } from '../lib/prefs';
 import { points } from '../lib/points';
 import { normaliser } from '../lib/recherche';
@@ -15,20 +15,25 @@ import { Brut, entete, html, ico } from './html';
 import { picto } from './menu';
 import { essencePour } from './vehicules';
 
-/** Trajets en auto calculés sur le cell, et guidage virage par virage. Tout sans réseau. */
+/** Trajets à pied, à vélo ou en auto calculés sur le cell, et guidage virage par virage. Tout sans réseau. */
 interface Lien { avis: (t: string) => void; aller: (h: string) => void; feuille: (c: Brut) => void; fermer: () => void; confirmer: (e: HTMLElement) => boolean; /** Dangers connus : les miens et ceux des autres. */ dangers: () => { nom: string; pos: Pos }[]; /** Vrai si la carte détaillée de cet endroit est sur le cell. */ couvert: (p: Pos) => boolean }
 let l: Lien;
-interface Garde { id: string; nom: string; a: Pos; style: Style; blocages: Bloque[]; trajets: Trajet[]; temps: number }
+interface Garde { id: string; nom: string; a: Pos; /** Absent : en auto. */ mode?: Mode; style: Style; blocages: Bloque[]; trajets: Trajet[]; temps: number }
 type Bloque = Blocage & { nom: string };
 const GARDES_MAX = 6, NOMBRE = 5, RAYON_PONT = 60, RAYON_ROUTE = 25;
+const MODES: [Mode, Picto, string][] = [['pied', 'a-pied', 'À pied'], ['velo', 'a-velo', 'À vélo'], ['auto', 'en-auto', 'En auto']];
+const ACTIFS: [Style, Picto, string][] = [['tranquille', 'tranquille', 'Loin des autos'], ['court', 'court', 'Plus court']];
+const ZOOM: Record<Mode, number> = { auto: 15.5, velo: 16, pied: 17 };
 const STYLES: [Style, Picto, string][] = [['petites', 'petites-routes', 'Petites routes'], ['sans-autoroute', 'sans-autoroute', 'Sans autoroute'], ['rapide', 'autoroute', 'Rapide']];
 
 const natif = registerPlugin<{ dire(o: { texte: string }): Promise<{ oui: boolean }>; veiller(o: { oui: boolean }): Promise<void> }>('Outils');
 const surCell = Capacitor.isNativePlatform();
 
+const cleStyle = (m: Mode) => (m === 'auto' ? 'routeStyle' : 'routeStyleActif');
+function styleDe(m: Mode) { return pref<Style>(cleStyle(m), m === 'auto' ? 'petites' : 'tranquille'); }
 const e = {
   a: null as (Pos & { nom: string }) | null, arg: '',
-  style: pref<Style>('routeStyle', 'petites'), blocages: [] as Bloque[], trajets: [] as Trajet[], choisi: 0,
+  mode: pref<Mode>('routeMode', 'auto'), style: styleDe(pref<Mode>('routeMode', 'auto')), blocages: [] as Bloque[], trajets: [] as Trajet[], choisi: 0,
   calcul: false, erreur: '', viser: false, tour: 0,
   guide: null as Guide | null, suivi: null as Suivi | null, dernierCalcul: 0, dernierFix: 0, annulable: null as { b: Bloque; jusqua: number; avant: Trajet } | null, muet: pref('routeMuette', false), sansVoix: false,
 };
@@ -37,8 +42,8 @@ const surPage = () => location.hash.startsWith('#/carte') && !!document.querySel
 export const guidageActif = () => !!e.guide;
 export const lienRoute = (p: Pos, nom = '') => `#/carte/route/${p.lat.toFixed(5)},${p.lon.toFixed(5)}/${encodeURIComponent(nom || 'Destination')}`;
 
-const heures = (min: number) => { const m = Math.max(1, Math.round(min)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
-const aHeure = (min: number) => { const d = new Date(Date.now() + min * 6e4); return `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`; };
+const heures = (min: number) => { const m = Math.max(1, Math.round(min)); return m >= 1440 ? `${Math.round(m / 60)} h` : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
+const aHeure = (min: number) => { if (min >= 1440) return `${Math.round(min / 1440)} j`; const d = new Date(Date.now() + min * 6e4); return `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`; };
 
 // ------------------------------------------------------------------ Voix
 let bip: AudioContext | null = null;
@@ -64,16 +69,20 @@ function veiller(oui: boolean) {
   if (surCell) void natif.veiller({ oui }).catch(() => {});
   if (!oui) { void veille?.release().catch(() => {}); veille = null; } else if (!veille || veille.released) void navigator.wakeLock?.request('screen').then((v) => { if (e.guide) veille = v; else void v.release(); }).catch(() => {});
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && e.guide) veiller(true); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && e.guide && e.mode !== 'pied') veiller(true); });
 
 // ------------------------------------------------------------------ Destination
+const choixMode = () => html`<div class="route-modes" role="group" aria-label="Je me déplace">${MODES.map(([m, p, n]) => html`<button data-a="route-mode" data-v="${m}" aria-pressed="${m === e.mode}" aria-label="${n}">${picto(p)}<span>${n}</span></button>`)}</div>`;
+function changerMode(m: Mode) { if (m !== e.mode && !surPage()) e.arg = ''; e.mode = m; e.style = styleDe(m); setPref('routeMode', m); }
 export function vueRoute(): Brut {
+  const voulu = MODES.find(([m]) => location.hash === `#/route/${m}`)?.[0];
+  if (voulu && !e.guide) { changerMode(voulu); history.replaceState(null, '', '#/route'); }
   const recents = pref<(Pos & { nom: string })[]>('routeRecents', []), g = pref<Garde[]>('routesGardees', []);
   const ligne = (h: string, p: Picto, nom: string, sous = '') => html`<li><a class="ligne avec-picto" href="${h}"><i class="ton-route">${picto(p)}</i><span><b>${nom}</b>${sous ? html`<small>${sous}</small>` : ''}</span>${ico('suite')}</a></li>`;
-  return html`${entete('Où vas-tu?', true)}${e.guide && e.a ? html`<a class="bouton principal large" href="${lienRoute(e.a, e.a.nom)}">${ico('fleche')}Continuer vers ${e.a.nom}</a>` : ''}
+  return html`${entete('Où vas-tu?', true)}${e.guide && e.a ? html`<a class="bouton principal large" href="${lienRoute(e.a, e.a.nom)}">${ico('fleche')}Continuer vers ${e.a.nom}</a>` : choixMode()}
     <label class="cache" for="ou-aller">Ville ou village</label><input id="ou-aller" type="search" placeholder="Ville ou village" autocomplete="off" enterkeyhint="search">
     <ul class="liste" id="ou-trouve"></ul>
-    <div id="ou-reste">${g.length ? html`<h2>Trajets gardés</h2><ul class="liste">${g.map((x) => html`${ligne(`#/carte/route/garde/${x.id}`, 'garder-trajet', x.nom, `${x.trajets.length} ${x.trajets.length > 1 ? 'trajets' : 'trajet'}, ${fmtDistance(x.trajets[0].metres)}`)}`)}</ul>` : ''}
+    <div id="ou-reste">${g.length ? html`<h2>Trajets gardés</h2><ul class="liste">${g.map((x) => html`${ligne(`#/carte/route/garde/${x.id}`, 'garder-trajet', x.nom, `${MODES.find(([m]) => m === (x.mode ?? 'auto'))![2]}, ${x.trajets.length} ${x.trajets.length > 1 ? 'trajets' : 'trajet'}, ${fmtDistance(x.trajets[0].metres)}`)}`)}</ul>` : ''}
     ${recents.length ? html`<h2>Récents</h2><ul class="liste">${recents.map((x) => ligne(lienRoute(x, x.nom), 'petites-routes', x.nom))}</ul>` : ''}
     ${points.length ? html`<h2>Mes points</h2><ul class="liste">${points.filter((p) => p.genre !== 'danger').map((p) => ligne(lienRoute(p, p.nom), 'position', p.nom))}</ul>` : ''}
     <a class="bouton large" href="#/carte">${ico('carte')}Ou garde le doigt sur la carte</a></div>`;
@@ -110,7 +119,7 @@ async function lancer() {
   try {
     const de = await maPosition(); if (n !== e.tour) return;
     if (!de) { e.erreur = gps.erreur ?? 'Je ne sais pas où tu es. Va dehors, puis réessaie.'; return; }
-    const r = await calculer({ de, a: e.a, style: e.style, blocages: e.blocages, nombre: NOMBRE }); if (n !== e.tour) return;
+    const r = await calculer({ mode: e.mode, de, a: e.a, style: e.style, blocages: e.blocages, nombre: NOMBRE }); if (n !== e.tour) return;
     if ('erreur' in r) { e.trajets = []; e.erreur = { depart: 'Aucune route connue près de toi. L’app connaît le Québec, de Montréal à Mont-Joli.', arrivee: 'Aucune route connue près de là. L’app connaît le Québec, de Montréal à Mont-Joli.', aucun: 'Aucun chemin sans passer par ce qui est bloqué. Débloque un endroit.' }[r.erreur]; return; }
     e.trajets = r.trajets; e.choisi = 0;
   } catch (x) { if (n === e.tour) e.erreur = `Le calcul a échoué. ${(x as Error).message}`; }
@@ -127,10 +136,10 @@ export function ouvrirRoute(carte: typeof CarteUI, arg?: string, nom?: string) {
   ui.surToucher.f = (p) => void toucher(p);
   document.querySelector('#vue')!.innerHTML = html`<div id="route-haut"></div><div class="outils"><button class="rond" data-a="route-centrer" aria-label="Me suivre">${ico('position')}</button></div><div id="route"></div>`.s;
   peint = ['', '', ''];
-  if (e.guide) { ui.conduire(true); peindre(); return; }
+  if (e.guide) { ui.conduire(true, ZOOM[e.mode]); peindre(); return; }
   if (arg === 'garde') {
     const g = pref<Garde[]>('routesGardees', []).find((x) => x.id === nom); if (!g) { l.aller('#/route'); return; }
-    if (e.arg !== g.id) { e.tour++; Object.assign(e, { arg: g.id, a: { ...g.a, nom: g.nom }, style: g.style, blocages: g.blocages, trajets: g.trajets, choisi: 0, calcul: false, erreur: '', viser: false }); }
+    if (e.arg !== g.id) { e.tour++; Object.assign(e, { arg: g.id, a: { ...g.a, nom: g.nom }, mode: g.mode ?? 'auto', style: g.style, blocages: g.blocages, trajets: g.trajets, choisi: 0, calcul: false, erreur: '', viser: false }); }
     cadrer(); return;
   }
   const [lat, lon] = (arg ?? '').split(',').map(Number);
@@ -150,7 +159,7 @@ async function bloquer(b: Bloque) {
 }
 async function toucher(p: Pos) {
   if (!e.viser || !ui) return;
-  const r = await routeSous(p, Math.max(40, ui.parPixel() * 30)).catch(() => null);
+  const r = await routeSous(p, Math.max(40, ui.parPixel() * 30), e.mode).catch(() => null);
   if (!r) { l.avis('Pas de route ici. Rapproche la carte et touche la route.'); return; }
   e.viser = false; peindre();
   demander({ ...r, rayon: RAYON_ROUTE });
@@ -170,7 +179,7 @@ async function contourner(b: Bloque | null) {
   const n = ++e.tour; e.calcul = true; e.dernierCalcul = Date.now(); peindre();
   let t: Trajet | null = null;
   try {
-    const r = await calculer({ de: f, a: e.a, style: e.style, blocages: e.blocages, nombre: 1, cap: capAuto() });
+    const r = await calculer({ mode: e.mode, de: f, a: e.a, style: e.style, blocages: e.blocages, nombre: 1, cap: capAuto() });
     if ('trajets' in r) t = r.trajets[0];
   } catch { /* Le calcul est tombé : un trajet préparé d'avance peut encore servir. */ t = secours(e.trajets, gps.fix ?? f, e.blocages); }
   if (n !== e.tour) return;
@@ -182,7 +191,7 @@ async function contourner(b: Bloque | null) {
     peindre(); return;
   }
   if (b) e.annulable = { b, jusqua: Date.now() + 20_000, avant };
-  e.guide = new Guide(t); e.suivi = null;
+  const rythme = e.guide.rythme; e.guide = new Guide(t); e.guide.rythme = rythme; e.suivi = null;
   await dire('Nouveau trajet.');
   avancer(true);
 }
@@ -209,8 +218,9 @@ async function partir() {
   if (!p) { l.avis(gps.erreur ?? 'Pas encore de signal GPS.'); return; }
   bip ??= new AudioContext(); void bip.resume(); // Permis seulement pendant un toucher.
   e.guide = new Guide(t); e.suivi = null; e.annulable = null; e.dernierCalcul = 0; e.dernierFix = 0; roulait = null;
-  veiller(true); await demarrerGps(); await precipiterGps(true);
-  ui?.conduire(true); await dire(`En route vers ${e.a!.nom}.`); avancer(true); peindre();
+  if (e.mode !== 'pied') veiller(true); // À pied, un écran allumé des heures viderait la pile.
+  await demarrerGps(); await precipiterGps(true);
+  ui?.conduire(true, ZOOM[e.mode]); await dire(`En route vers ${e.a!.nom}.`); avancer(true); peindre();
 }
 async function arreter() {
   e.guide = null; e.suivi = null; e.annulable = null; e.tour++; e.calcul = false;
@@ -251,16 +261,21 @@ function basGuide(): Brut {
 function basPlan(): Brut {
   const t = e.trajets[e.choisi], gardee = pref<Garde[]>('routesGardees', []).some((g) => g.id === e.arg);
   if (e.viser) return html`<div class="route-panneau"><p><b>Touche la route bloquée sur la carte.</b></p><button class="large" data-a="route-viser">Annuler</button></div>`;
-  const styles = html`<div class="route-styles" role="group" aria-label="Genre de routes">${STYLES.map(([s, p, n]) => html`<button data-a="route-style" data-v="${s}" aria-pressed="${s === e.style}">${picto(p)}<span>${n}</span></button>`)}</div>`;
+  const styles = html`<div class="route-styles" role="group" aria-label="Genre de routes">${(e.mode === 'auto' ? STYLES : ACTIFS).map(([s, p, n]) => html`<button data-a="route-style" data-v="${s}" aria-pressed="${s === e.style}">${picto(p)}<span>${n}</span></button>`)}</div>`;
   const hors = t ? Math.round(partCouverte(t) * 100) : 100, menaces = t ? surMonChemin(t) : [];
-  return html`<div class="route-panneau"><h2>${e.a?.nom}</h2>${styles}
+  return html`<div class="route-panneau"><div class="route-tete"><h2>${e.a?.nom}</h2>${choixMode()}</div>${styles}
     ${e.calcul ? html`<p class="note" role="status">${estRecent(gps.fix) ? 'Je cherche les chemins…' : 'Je cherche ta position…'}</p>` : e.erreur ? html`<p class="alerte">${e.erreur}</p><button class="large" data-a="route-encore">Réessayer</button>` : ''}
     ${t && !e.calcul ? html`<div class="route-choix" role="group" aria-label="Trajets">${e.trajets.map((x, i) => html`<button data-a="route-choisir" data-v="${i}" aria-pressed="${i === e.choisi}"><b>${heures(x.minutes)}</b><small>${fmtDistance(x.metres)}</small></button>`)}</div>
-      <p class="note">${[t.autoroute > 500 ? `${fmtDistance(t.autoroute)} d’autoroute` : 'Aucune autoroute', t.nonPave > 500 ? `${fmtDistance(t.nonPave)} non pavés` : ''].filter(Boolean).join(', ')}.${hors < 90 ? html` <a href="#/carte/zones">Carte détaillée : ${hors} % du chemin.</a>` : ''}</p>
-      ${essencePour(t.metres)}
+      <p class="note">${(t.mode ? resumeActif(t) : [t.autoroute > 500 ? `${fmtDistance(t.autoroute)} d’autoroute` : 'Aucune autoroute', t.nonPave > 500 ? `${fmtDistance(t.nonPave)} non pavés` : '']).filter(Boolean).join(', ')}.${hors < 90 ? html` <a href="#/carte/zones">Carte détaillée : ${hors} % du chemin.</a>` : ''}</p>
+      ${t.mode ? '' : essencePour(t.metres)}
       ${menaces.map((m) => html`<p class="alerte menace">${m.nom} sur ce chemin <button data-a="route-danger" data-v="${m.i}">Éviter</button></p>`)}
       <div class="route-gestes"><button data-a="route-viser">${picto('route-bloquee')}<span>Bloquer</span></button><button data-a="${gardee ? 'route-oublier' : 'route-garder'}" aria-pressed="${gardee}">${picto('garder-trajet')}<span>${gardee ? 'Gardé' : 'Garder'}</span></button><button data-a="route-etapes">${picto('liste')}<span>Étapes</span></button><button data-a="route-gpx">${ico('envoyer')}<span>Envoyer</span></button></div>
       <button class="principal large partir" data-a="route-partir">${ico('fleche', true)}Partir</button>` : ''}</div>`;
+}
+/** De novembre à avril, un sentier est rarement déneigé : le dire avant de partir. */
+function resumeActif(t: Trajet) {
+  const s = t.sentier ?? 0, hiver = [10, 11, 0, 1, 2, 3].includes(new Date().getMonth());
+  return [s > 200 ? `${fmtDistance(s)} de sentiers et de pistes${hiver ? ', peut-être pas déneigés' : ''}` : 'Tout le long des rues', t.principale > 500 ? `${fmtDistance(t.principale)} sur de grosses routes` : ''];
 }
 let couverture: { t: Trajet; v: number } | null = null;
 function partCouverte(t: Trajet) {
@@ -299,7 +314,13 @@ function gpx(t: Trajet, nom: string) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Survie" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>${x(nom)}</name><trkseg>\n${t.ligne.map(([lon, lat]) => `<trkpt lat="${lat.toFixed(5)}" lon="${lon.toFixed(5)}"/>`).join('\n')}\n</trkseg></trk></gpx>\n`;
 }
 export const ACTIONS_ROUTES: Record<string, (v: string, el: HTMLElement) => void | Promise<void>> = {
-  'route-style': (v) => { if (v === e.style && e.trajets.length) return; e.style = v as Style; setPref('routeStyle', v); if (e.arg.length > 30 && !e.arg.includes(',')) e.arg = ''; return lancer(); },
+  'route-mode': (v) => {
+    if (v === e.mode || e.guide) return;
+    changerMode(v as Mode); document.querySelectorAll<HTMLElement>('[data-a="route-mode"]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+    if (!surPage()) return;
+    if (e.arg.length > 30 && !e.arg.includes(',')) e.arg = ''; e.trajets = []; return lancer();
+  },
+  'route-style': (v) => { if (v === e.style && e.trajets.length) return; e.style = v as Style; setPref(cleStyle(e.mode), v); if (e.arg.length > 30 && !e.arg.includes(',')) e.arg = ''; return lancer(); },
   'route-choisir': (v) => { e.choisi = +v; cadrer(); peindre(); },
   'route-encore': () => lancer(),
   'route-partir': () => partir(),
@@ -308,8 +329,8 @@ export const ACTIONS_ROUTES: Record<string, (v: string, el: HTMLElement) => void
   'route-viser': () => { e.viser = !e.viser; peindre(); },
   'route-bloquer-oui': async () => { const b = propose; propose = null; l.fermer(); if (b) await bloquer(b); },
   'route-danger': async (v) => { const d = l.dangers()[+v]; if (d) await bloquer({ ...d.pos, nom: d.nom, rayon: 100 }); },
-  // Une centaine de mètres devant : ce que la personne voit de son auto arrêtée.
-  'route-devant': async () => { if (!e.guide) return; const p = e.guide.devant(100); await bloquer({ ...p, nom: e.suivi?.rue || 'Route', rayon: RAYON_ROUTE }); },
+  // Ce que la personne voit d'où elle est arrêtée : une centaine de mètres en auto, moins à pied.
+  'route-devant': async () => { if (!e.guide) return; const p = e.guide.devant(e.mode === 'auto' ? 100 : 40); await bloquer({ ...p, nom: e.suivi?.rue || 'Route', rayon: RAYON_ROUTE }); },
   'route-annuler': () => { const a = e.annulable; if (!a) return; e.blocages = e.blocages.filter((x) => x !== a.b); e.annulable = null; e.tour++; e.calcul = false; e.guide = new Guide(a.avant); avancer(true); peindre(); },
   'route-voix': () => { e.muet = !e.muet; setPref('routeMuette', e.muet); if (!e.muet) void dire('Voix activée.'); peindre(); },
   'route-etapes': () => {
@@ -319,7 +340,7 @@ export const ACTIONS_ROUTES: Record<string, (v: string, el: HTMLElement) => void
   },
   'route-gpx': async () => { const t = e.trajets[e.choisi]; if (t) await partagerFichier(`trajet-${normaliser(e.a!.nom).replace(/[^a-z0-9]+/g, '-')}.gpx`, gpx(t, e.a!.nom)); },
   'route-garder': () => {
-    const g: Garde = { id: crypto.randomUUID(), nom: e.a!.nom, a: { lat: e.a!.lat, lon: e.a!.lon }, style: e.style, blocages: e.blocages, temps: Date.now(), trajets: e.trajets.map((t) => ({ ...t, ligne: t.ligne.map(([x, y]) => [+x.toFixed(5), +y.toFixed(5)] as [number, number]) })) };
+    const g: Garde = { id: crypto.randomUUID(), nom: e.a!.nom, a: { lat: e.a!.lat, lon: e.a!.lon }, mode: e.mode, style: e.style, blocages: e.blocages, temps: Date.now(), trajets: e.trajets.map((t) => ({ ...t, ligne: t.ligne.map(([x, y]) => [+x.toFixed(5), +y.toFixed(5)] as [number, number]) })) };
     const avant = pref<Garde[]>('routesGardees', []);
     try { setPref('routesGardees', [g, ...avant].slice(0, GARDES_MAX)); } catch { l.avis('Plus de place. Oublie un vieux trajet gardé.'); return; }
     e.arg = g.id; history.replaceState(null, '', `#/carte/route/garde/${g.id}`);

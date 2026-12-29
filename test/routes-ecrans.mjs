@@ -34,7 +34,7 @@ try {
   await gps({ lat: 45.3066, lon: -73.2545 });
   // Mode avion : le service worker ne sert pas ici, donc on précharge les fichiers de route comme l'app installée les a.
   await p.evaluate(() => { location.hash = '#/route'; }); await p.waitForSelector('#ou-aller');
-  await p.evaluate(async () => { const f = window.fetch, c = {}; for (const n of ['routes-qc.bin', 'lieux-qc.json']) c[n] = await (await f(n)).arrayBuffer(); window.fetch = (u, ...a) => (c[u] ? Promise.resolve(new Response(c[u].slice(0))) : f(u, ...a)); });
+  await p.evaluate(async () => { const f = window.fetch, c = {}; for (const n of ['routes-qc.bin', 'sentiers-qc.bin', 'lieux-qc.json']) c[n] = await (await f(n)).arrayBuffer(); window.fetch = (u, ...a) => (c[u] ? Promise.resolve(new Response(c[u].slice(0))) : f(u, ...a)); });
   await p.evaluate(() => { location.hash = '#/carte'; }); await att(1200); await p.evaluate(() => { location.hash = '#/route'; }); await p.waitForSelector('#ou-aller');
   await p.type('#ou-aller', 'rimou'); await attendre(async () => /Rimouski/.test(await texte('#ou-trouve')));
   verifier('Rimouski trouvé en tapant', /^Rimouski/.test(await texte('#ou-trouve')), await texte('#ou-trouve')); await photo('r1-destination');
@@ -75,6 +75,17 @@ try {
   await attendre(async () => /Destination atteinte/.test(await texte('#route-haut'))); verifier('arrivée', (await dits()).includes('Destination atteinte.'), JSON.stringify((await dits()).slice(-6))); await photo('r8-arrivee');
   await clic('[data-a="route-stop"]'); await att(400); verifier('retour au choix, trajet gardé offert', /Trajets gardés[\s\S]*Rimouski/.test(await texte('#vue')));
   await clic('#ou-reste a[href*="garde"]'); await attendre(async () => !!(await p.$('.route-choix button'))); verifier('trajet gardé rouvert sans calcul ni réseau', /Gardé/.test(await texte('#route')));
+  // À pied et à vélo, toujours sans réseau.
+  await gps({ lat: 45.3066, lon: -73.2545 }); const debut = (await dits()).length;
+  await p.evaluate(() => { location.hash = '#/route/pied'; }); await attendre(async () => !!(await p.$('.route-modes [data-v="pied"][aria-pressed="true"]'))); verifier('choix du mode', /À pied[\s\S]*À vélo[\s\S]*En auto/.test(await texte('#vue'))); await photo('r9-modes');
+  await p.evaluate(() => { location.hash = '#/carte/route/45.44960,-73.28700/Chambly'; }); const chemin = async () => { await attendre(async () => !!(await p.$('.route-choix button'))); return { t: await texte('#route'), l: await ligne() }; };
+  const aPied = await chemin(); verifier('à pied : par les sentiers', /de sentiers et de pistes/.test(aPied.t) && /Loin des autos/.test(aPied.t), aPied.t); await att(800); await photo('r10-pied');
+  await clic('.route-tete [data-v="velo"]'); const aVelo = await chemin(); verifier('à vélo : un autre temps', aVelo.t !== aPied.t && await p.$('.route-tete [data-v="velo"][aria-pressed="true"]') !== null, aVelo.t);
+  await clic('.route-tete [data-v="auto"]'); verifier('en auto : retour aux petites routes', /Petites routes/.test((await chemin()).t));
+  await p.evaluate(() => { location.hash = '#/route'; }); await att(200); await clic('[data-a="route-mode"][data-v="pied"]'); await p.evaluate(() => { location.hash = '#/carte/route/45.31000,-73.23300/Iberville'; }); await chemin();
+  pts = relever(await ligne(), 8).map((q) => ({ ...q, v: q.v && 1.4 })); await clic('[data-a="route-partir"]'); await attendre(async () => !!(await p.$('.guide-haut')));
+  for (i = 0; i < pts.length; i++) { await gps(pts[i]); await att(4); if (i === 90) { await att(1000); await photo('r11-guidage-pied'); } }
+  await attendre(async () => /Destination atteinte/.test(await texte('#route-haut'))); verifier('à pied : guidé jusqu’au bout', (await dits()).slice(debut).includes('Destination atteinte.'), JSON.stringify((await dits()).slice(debut)));
   const large = await p.evaluate(() => document.documentElement.scrollWidth); verifier('rien ne dépasse', large <= 390, large);
   verifier('aucune erreur', !erreurs.length, erreurs.join('\n'));
   console.log((await dits()).slice(0, 14).join('\n'));
