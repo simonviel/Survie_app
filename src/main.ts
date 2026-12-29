@@ -27,8 +27,8 @@ import { maj } from './lib/maj';
 import { saison } from './lib/saison';
 import { meteo, type Lieu, type Meteo } from './lib/meteo';
 import { Geolocation } from '@capacitor/geolocation';
-import { croixRouge, partager, partagerFichier } from './lib/apps';
-import { partage, type Fusion, type Paquet } from './lib/partage';
+import { coller, croixRouge, partager, partagerFichier, surTexteRecu } from './lib/apps';
+import { estPartage, partage, type Fusion, type Paquet } from './lib/partage';
 import { creerPosition, HEURES, MAX_GENS, positionsRecues, releverPosition } from './lib/position';
 import { sinistre, sinistresDe } from './content/sinistres';
 import { SCENES } from './content/scenes';
@@ -530,6 +530,20 @@ async function lireCamera() {
   if (route()[1] !== 'recevoir') { v.arreter(); return; }
   viseur = v; garderAllume(true); dessiner();
 }
+/** Un message Messenger accepte environ 20 000 caractères. Au-delà, le partage part en fichier. */
+const MAX_MESSAGE = 15000;
+const enMessage = (t: string) => `Mon setup Survie, chiffré. Garde le doigt sur ce message, touche Copier, puis dans Survie : Mes proches, Recevoir, Coller le message.\nPas encore Survie (Android)? ${LIEN}\n\n${t}`;
+/** Partage arrivé, pas encore déchiffré. */
+let arrive: string | null = null;
+async function ouvrirPartage(t: string) {
+  if (!estPartage(t)) throw new Error('Ce n’est pas un partage de Survie. Copie tout le message, jusqu’au bout.');
+  if (t.length > 20e6) throw new Error('C’est trop gros pour être un partage de Survie.');
+  arrive = t; recu = null;
+  const code = partage.codeFoyer();
+  // Le code de la maison est déjà connu si les deux téléphones ont échangé une fois.
+  if (code) try { recu = await partage.lire(t, code); arrive = null; } catch { /* un autre code : on le demande */ }
+  dessiner();
+}
 let codeMontre: { code: string; foyer: boolean } | null = null, recu: { p: Paquet; f: Fusion } | null = null;
 const suite = (h: string, t: string, sous: string) => html`<li><a class="ligne" href="${h}"><span><b>${t}</b><small>${sous}</small></span>${ico('suite')}</a></li>`;
 function vueMesProches(sous?: string): Brut {
@@ -541,7 +555,7 @@ function vueMesProches(sous?: string): Brut {
     ${l.length ? html`<h2>Dernière position connue</h2><ul class="liste">${l.map(({ c, r }) => html`<li><button class="ligne" data-a="voir" data-v="${r!.pos.lat},${r!.pos.lon}"><span><b>${c.nom}</b><small>${ilYA(r!.temps)}${f ? `, ${ou(f, r!.pos)}` : ''}</small></span>${ico('carte')}</button></li>`)}</ul>` : ''}
     <h2>Ma position</h2><ul class="liste">${suite('#/proches/position', 'L’envoyer toutes les X heures', position.reglage && position.actif() ? position.phrase() : 'À des gens choisis, par la radio MeshCore')}</ul>
     <button class="large" data-a="envoyer-position">${ico('envoyer')}L’envoyer une fois maintenant</button>
-    <h2>Tout ce que j’ai noté</h2><ul class="liste">${suite('#/proches/envoyer', 'Envoyer', 'Inventaire, sacs, famille, plan et points')}${suite('#/proches/recevoir', 'Recevoir', 'Par code QR ou par fichier')}</ul>
+    <h2>Tout ce que j’ai noté</h2><ul class="liste">${suite('#/proches/envoyer', 'Envoyer', 'Inventaire, sacs, famille, plan et points')}${suite('#/proches/recevoir', 'Recevoir', 'Par code QR, message ou fichier')}</ul>
     ${partage.dernier() ? html`<p class="note">Reçu de ${partage.dernier()!.de} ${ilYA(partage.dernier()!.temps)}.</p><button class="discret" data-a="partage-annuler">Revenir à avant cette réception</button>` : ''}`;
 }
 const ETATS_POS = { recu: 'Reçue', envoye: 'Envoyée, sans accusé de réception', rate: 'Pas partie' };
@@ -567,16 +581,17 @@ function vueEnvoyer(): Brut {
     <p>Sur l’autre cell : <b>Survie, Mes proches, Recevoir, Lire le code QR</b>. Tiens-le à une largeur de main de cet écran.</p>
     <p class="note">${defile.l.length > 1 ? `Le code change sans arrêt, c’est normal : tout tient dans ${defile.l.length} images. ` : ''}Aucun réseau nécessaire.${defile.foyer ? ' Pour combiner vos deux inventaires, faites ensuite l’inverse.' : ''} Ne le montre qu’à la personne voulue.</p>
     <button class="large" data-a="partager-app">L’autre cell n’a pas encore Survie</button><button class="discret" data-a="qr-fin">Terminé</button>`;
-  if (codeMontre) return html`${entete('Le code', true)}<p>Donne ce code de vive voix. Ne l’écris pas dans le même message que le fichier.</p><p class="code-partage">${codeMontre.code}</p>
-    <p class="note">${codeMontre.foyer ? 'C’est le code de votre maison : il reste le même la prochaine fois, et l’autre téléphone le retient.' : 'Il sert pour ce fichier seulement.'}</p>
-    <p class="note">L’autre personne ouvre Survie, Mes proches, Recevoir, choisit le fichier et tape le code.</p><button class="large" data-a="partage-renvoyer">${ico('envoyer')}Envoyer le fichier encore</button>`;
+  if (codeMontre) return html`${entete('Le code', true)}<p>Dis ce code au téléphone. Ne l’écris pas dans la même conversation que l’envoi : qui a les deux peut tout lire.</p><p class="code-partage">${codeMontre.code}</p>
+    <p class="note">${codeMontre.foyer ? 'C’est le code de votre maison : il reste le même la prochaine fois, et l’autre téléphone le retient.' : 'Il sert pour cet envoi seulement.'}</p>
+    <p class="note">L’autre personne copie le message au complet, puis touche Survie, Mes proches, Recevoir, Coller le message.</p>
+    ${fichierPret.length <= MAX_MESSAGE ? html`<button class="large" data-a="partage-renvoyer">${ico('envoyer')}Envoyer le message encore</button>` : html`<p class="note">Ton setup est trop long pour un message : il part en fichier.</p>`}<button class="large" data-a="partage-fichier">Envoyer comme fichier</button>`;
   return html`${entete('Envoyer', true)}<form id="partage-envoi">
     <fieldset><legend>À qui</legend><label class="case"><input type="radio" name="foyer" value="1" checked><span><b>Quelqu’un de ma maison</b><small>Inventaire, sacs, famille, plan, points et réglages. Vos changements se combinent.</small></span></label>
     <label class="case"><input type="radio" name="foyer" value=""><span><b>Quelqu’un d’ailleurs</b><small>Seulement tes points sur la carte, sans tes réserves.</small></span></label></fieldset>
     <label>Ton prénom<input name="nom" required maxlength="30" value="${partage.nom()}"></label>
     ${famille.special.liste.length ? html`<label class="case" id="avec-sante"><input type="checkbox" name="sante"><span>Ajouter ce qu’il faut avoir pour la santé, sans dire pour qui</span></label>` : ''}
-    <button class="principal" value="qr">Montrer un code QR</button><button value="fichier">Envoyer un fichier</button></form>
-    <p class="note"><b>Code QR</b> : l’autre personne est à côté de toi. <b>Fichier</b> : elle est loin. Il est chiffré, et tu lui dis le code de vive voix. Le coffre, ta fiche médicale et tes images ne partent pas. Les cartes sont trop lourdes : l’autre téléphone reçoit la liste des zones à télécharger.</p>`;
+    <button class="principal" value="qr">On est ensemble : code QR</button><button class="principal" value="loin">On est loin : Messenger, courriel…</button></form>
+    <p class="note">À distance, l’envoi est chiffré et tu dis le code au téléphone. Le coffre, ta fiche médicale et tes images ne partent pas. Les cartes sont trop lourdes : l’autre téléphone reçoit la liste des zones à télécharger.</p>`;
 }
 function vueRecevoir(): Brut {
   if (recu) {
@@ -587,12 +602,15 @@ function vueRecevoir(): Brut {
       ${rien && !f.zones.length ? html`<button class="principal large" data-a="partage-refuser">Fermer</button>` : html`<button class="principal large" data-a="partage-accepter">Ajouter à ce téléphone</button><button class="discret" data-a="partage-refuser">Ne rien changer</button>`}
       <p class="note">Le changement le plus récent gagne, d’un côté comme de l’autre. Tu pourras revenir en arrière.</p>`;
   }
+  if (arrive) return vueCode();
   if (viseur) return html`${entete('Vise le code', true)}<div id="viseur"></div><p id="qr-compte" class="compte-qr" role="status">Place tout le code dans le carré.</p><button class="discret" data-a="qr-fin">Arrêter</button>`;
   return html`${entete('Recevoir', true)}<button class="principal large" data-a="qr-lire">Lire le code QR</button><p class="note">Sur l’autre cell : Mes proches, Envoyer, Montrer un code QR.</p>
-    <h2>Tu as reçu un fichier?</h2><form id="partage-recu"><label>Fichier reçu<input name="f" type="file" required data-choix></label>
-    <label>Code<input name="code" required maxlength="20" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${partage.codeFoyer()}" placeholder="ABCD-EFGH-JKMN"></label><button class="principal">Ouvrir le fichier</button></form>
+    <h2>On est loin</h2><p>Dans Messenger, garde le doigt sur le message reçu et touche <b>Copier</b>. Puis reviens ici.</p><button class="principal large" data-a="partage-coller">Coller le message</button>
+    <details><summary>J’ai reçu un fichier</summary><form id="partage-fichier"><label>Fichier reçu<input name="f" type="file" required data-choix></label><button>Ouvrir le fichier</button></form></details>
     <p class="note">Rien ne change avant que tu acceptes.</p>`;
 }
+const vueCode = () => html`${entete('Partage reçu', true)}<p>Demande le code à la personne qui te l’envoie.</p><form id="partage-recu">
+    <label>Code<input name="code" required maxlength="20" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABCD-EFGH-JKMN"></label><button class="principal">Ouvrir</button></form><button class="discret" data-a="partage-refuser">Ne pas l’ouvrir</button>`;
 /** Zones de l'autre téléphone qu'on n'a pas encore. */
 const zonesOffertes = () => partage.zonesVoulues().filter((z) => !listeZones.some((y) => y.id === z.id));
 
@@ -1160,8 +1178,10 @@ const ACTIONS: Record<string, Action> = {
   'je-pars': () => { mode = 'bugout'; setPref('mode', mode); aller('#/listes'); },
   'qr-lire': () => lireCamera(),
   'qr-fin': () => { finQr(); dessiner(); },
-  'partage-renvoyer': () => { if (fichierPret) void partagerFichier(NOM_FICHIER, fichierPret); },
-  'partage-refuser': () => { recu = null; aller('#/proches'); },
+  'partage-renvoyer': async () => { if (!(await partager(enMessage(fichierPret)))) await envoyerTexte(enMessage(fichierPret), 'Message copié. Colle-le dans Messenger.'); },
+  'partage-fichier': () => partagerFichier(NOM_FICHIER, fichierPret),
+  'partage-coller': async () => { const t = await coller(); if (t && estPartage(t)) { await ouvrirPartage(t); return; } feuille(html`<h2>Coller le message</h2>${t ? html`<p>Ce que tu as copié n’est pas un partage de Survie.</p>` : ''}<form id="partage-colle"><label>Le message au complet<textarea name="t" rows="6" required></textarea></label><button class="principal">Ouvrir</button></form>`); },
+  'partage-refuser': () => { recu = null; arrive = null; aller('#/proches'); },
   'partage-accepter': async () => { const { p, f } = recu!; recu = null; await partage.appliquer(p, f, listeZones); void rappel.suivre(); const z = zonesOffertes().length; aller('#/proches'); avis(`Ajouté.${z ? ` ${z > 1 ? `${z} zones` : 'Une zone'} de carte à télécharger : Carte, Cartes hors ligne.` : ''}`); },
   'partage-annuler': async () => { await partage.annuler(); void rappel.suivre(); dessiner(true); avis('Remis comme avant.'); },
   'zone-offerte': async (v) => { const z = zonesOffertes().find((x) => x.id === v); if (z && (await lancerZone(z))) { partage.oublierZone(z.id); feuilleZones(); } },
@@ -1333,15 +1353,20 @@ document.addEventListener('submit', async (ev) => {
   }
   else if (f.id === 'partage-envoi') await essayer(f, async () => {
     const choix = { nom: d.nom.trim(), foyer: !!d.foyer, sante: !!d.sante, zones: listeZones };
-    if (((ev as SubmitEvent).submitter as HTMLButtonElement | null)?.value !== 'fichier') { defile = { l: decouper(await partage.preparerQr(choix)).map(carres), i: 0, foyer: choix.foyer }; garderAllume(true); dessiner(); return; }
+    if (((ev as SubmitEvent).submitter as HTMLButtonElement | null)?.value !== 'loin') { defile = { l: decouper(await partage.preparerQr(choix)).map(carres), i: 0, foyer: choix.foyer }; garderAllume(true); dessiner(); return; }
     const r = await partage.preparer(choix);
-    fichierPret = r.texte; codeMontre = { code: r.code, foyer: !!d.foyer }; dessiner(); await partagerFichier(NOM_FICHIER, r.texte);
+    fichierPret = r.texte; codeMontre = { code: r.code, foyer: !!d.foyer }; dessiner();
+    if (r.texte.length > MAX_MESSAGE) await partagerFichier(NOM_FICHIER, r.texte); else await envoyerTexte(enMessage(r.texte), 'Message copié. Colle-le dans Messenger.');
   });
   else if (f.id === 'partage-recu') await essayer(f, async () => {
+    recu = await partage.lire(arrive!, d.code); arrive = null; dessiner();
+  });
+  else if (f.id === 'partage-fichier') await essayer(f, async () => {
     const x = new FormData(f).get('f') as File;
     if (x.size > 20e6) throw new Error('Ce fichier est trop gros pour être un partage de Survie.');
-    recu = await partage.lire(await x.text(), d.code); dessiner();
+    await ouvrirPartage(await x.text());
   });
+  else if (f.id === 'partage-colle') await essayer(f, async () => { await ouvrirPartage(d.t); fermer(); });
   else if (f.id === 'coffre-creer') await essayer(f, async () => { nouvellePhrase(d); await coffre.creer(d.phrase); dessiner(); });
   else if (f.id === 'coffre-ouvrir') await essayer(f, async () => { await coffre.ouvrir(d.phrase); dessiner(); });
   else if (f.id === 'coffre-changer') await essayer(f, async () => { nouvellePhrase(d); await coffre.changer(d.ancienne, d.phrase); f.reset(); avis('Phrase changée. Fais une nouvelle copie chiffrée.'); });
@@ -1369,13 +1394,13 @@ document.addEventListener('submit', async (ev) => {
     else await proches.envoyer(t, fil === 'tous' ? undefined : fil).catch((e) => { avis(`Pas envoyé. ${(e as Error).message}`); $<HTMLTextAreaElement>('#composer textarea').value = t; });
   }
 });
-window.addEventListener('hashchange', () => { finQr(); if (route()[1] !== 'recevoir') recu = null; if (route()[1] !== 'envoyer') { codeMontre = null; fichierPret = ''; } if (metronome && route()[0] !== 'guide') rythme(); dessiner(); });
+window.addEventListener('hashchange', () => { finQr(); if (route()[1] !== 'recevoir') { recu = null; arrive = null; } if (route()[1] !== 'envoyer') { codeMontre = null; fichierPret = ''; } if (metronome && route()[0] !== 'guide') rythme(); dessiner(); });
 for (const n of ['pointerdown', 'keydown', 'scroll']) document.addEventListener(n, () => coffre.activite(), { capture: true, passive: true });
 document.addEventListener('click', (e) => { if ((e.target as Element).closest('[data-choix]')) coffre.vaChoisir(); }, true);
 document.addEventListener('visibilitychange', () => { if (document.hidden && viseur) { finQr(); dessiner(); } });
 document.addEventListener('visibilitychange', () => coffre.cache(document.hidden));
 // Jamais pendant une panne en cours ni quand une radio est branchée.
-document.addEventListener('visibilitychange', () => { if (document.hidden && !debutPanne && radio.statut !== 'connecte' && !proches.etat.actif && !dl && !trace.actif && !position.reglage && !defile && !viseur) maj.quitter(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !debutPanne && radio.statut !== 'connecte' && !proches.etat.actif && !dl && !trace.actif && !position.reglage && !defile && !viseur && !codeMontre && route()[0] !== 'proches') maj.quitter(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (!route()[0]) void releverGps(); void trace.relire(); void maj.verifier(); void majMeteo(false); void livres.rafraichir(); void radio.connecter(); void position.verifier(); if (radio.statut === 'connecte') void radio.recevoir(); if (!route()[0]) dessiner(true); } });
 void App.addListener('backButton', () => { if (!$('#feuille').hidden) fermer(); else if (route()[0]) history.back(); else void App.minimizeApp(); });
 
@@ -1396,6 +1421,7 @@ void (async () => {
   await Promise.all([trace.charger(), coffre.charger(), chargerPoints(), radio.charger(), zones().then((z) => { listeZones = z; })]);
   if (route()[0] !== 'carte') dessiner(true); else marquer();
   partage.suivre();
+  surTexteRecu((t) => { if (!estPartage(t)) { avis('Ce n’est pas un partage de Survie.'); return; } aller('#/proches/recevoir'); setTimeout(() => void ouvrirPartage(t).catch((e) => avis((e as Error).message)), 100); });
   void radio.connecter();
   void position.init();
   void horsLigne.preparer();

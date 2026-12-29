@@ -233,13 +233,14 @@ try {
   await p.$eval('#cherche', (e) => e.scrollIntoView()); await photo('19-cherche');
   await va('#/'); await clic('[data-v="bugout"]'); verifier('bugout : où est le sac, dès l’accueil', /Mes sacs\s*Sac d’Alex : Garde-robe <b>/.test(await texte())); await photo('19-bugout');
   // Tout le setup passe à un deuxième téléphone, vide, puis revient.
-  await p.evaluate(() => { navigator.canShare = () => true; navigator.share = async (o) => { window.__f = await o.files[0].text(); }; });
-  await va('#/proches/envoyer'); await photo('28-envoyer'); await p.type('#partage-envoi [name=nom]', 'Alex <b>'); await clic('#partage-envoi button[value=fichier]'); await p.waitForSelector('.code-partage', { timeout: 8000 }); await photo('28-code');
+  await p.evaluate(() => { navigator.canShare = () => true; navigator.share = async (o) => { window.__f = o.files ? await o.files[0].text() : o.text; }; });
+  await va('#/proches/envoyer'); await photo('28-envoyer'); await p.type('#partage-envoi [name=nom]', 'Alex <b>'); await clic('#partage-envoi button[value=loin]'); await p.waitForSelector('.code-partage', { timeout: 8000 }); await photo('28-code');
   const code = await p.$eval('.code-partage', (e) => e.textContent), fichier = await p.evaluate(() => window.__f);
-  verifier('fichier chiffré', fichier.length > 500 && !/Riz|Sac|Chili/.test(fichier)); writeFileSync('/tmp/partage-survie.txt', fichier);
+  verifier('message chiffré, assez court pour Messenger', fichier.length > 500 && fichier.length < 15000 && /survie\.apk/.test(fichier) && !/Riz|Sac|Chili/.test(fichier)); writeFileSync('/tmp/partage-survie.txt', fichier);
   const ctx2 = await nav.createBrowserContext(), q = await ctx2.newPage(); q.on('pageerror', (e) => erreurs.push('2e : ' + e.message)); await q.setViewport({ width: 390, height: 844 });
   await q.goto('http://localhost:4179/#/proches/recevoir', { waitUntil: 'load' }); await att(600);
-  await (await q.$('#partage-recu [name=f]')).uploadFile('/tmp/partage-survie.txt'); await q.type('#partage-recu [name=code]', 'AAAA-AAAA-AAAA'); await q.$eval('#partage-recu button.principal', (e) => e.click()); await att(1500);
+  await q.evaluate(() => { navigator.clipboard.readText = async () => 'allo'; }); await q.$eval('[data-a="partage-coller"]', (e) => e.click()); await q.waitForSelector('#partage-colle'); await q.evaluate(() => document.querySelector('#feuille [data-a="fermer"]').click());
+  await q.screenshot({ path: `${out}/31-recevoir.png` }); await q.evaluate((t) => { navigator.clipboard.readText = async () => 'Alex :\n' + t; }, fichier); await q.$eval('[data-a="partage-coller"]', (e) => e.click()); await q.waitForSelector('#partage-recu [name=code]'); await q.screenshot({ path: `${out}/31-code.png` }); await q.type('#partage-recu [name=code]', 'AAAA-AAAA-AAAA'); await q.$eval('#partage-recu button.principal', (e) => e.click()); await att(1500);
   verifier('mauvais code refusé', /Code incorrect/.test(await q.evaluate(() => document.body.innerText)));
   await q.$eval('#partage-recu [name=code]', (e, c) => { e.value = c.toLowerCase(); }, code); await q.$eval('#partage-recu button.principal', (e) => e.click()); await q.waitForSelector('[data-a="partage-accepter"]', { timeout: 8000 }); await q.screenshot({ path: `${out}/28-recevoir.png` });
   verifier('aperçu avant d’accepter', /De Alex <b>[\s\S]*choses ajoutées/.test(await q.evaluate(() => document.body.innerText)));
@@ -248,6 +249,8 @@ try {
   verifier('même inventaire, mêmes sacs, même famille', (await compte(q)) === (await compte(p)) && !/^0/.test(await compte(q)));
   await q.evaluate(() => { location.hash = '#/sacs'; }); await att(300); verifier('sacs visibles sur l’autre téléphone', /Sac d’Alex/.test(await q.evaluate(() => document.body.innerText)));
   await q.evaluate(() => { location.hash = '#/proches'; }); await att(300); await q.$eval('[data-a="partage-annuler"]', (e) => e.click()); await att(500); verifier('retour en arrière', /^0,1,0$/.test(await compte(q)));
+  // Deuxième envoi, par fichier : le code de la maison est déjà connu, rien à taper.
+  await q.evaluate(() => { location.hash = '#/proches/recevoir'; }); await att(300); await (await q.$('#partage-fichier [name=f]')).uploadFile('/tmp/partage-survie.txt'); await q.$eval('#partage-fichier button', (e) => e.click()); await q.waitForSelector('[data-a="partage-accepter"]', { timeout: 8000 }); verifier('deuxième envoi : ouvert sans code', true); await q.evaluate(() => { location.hash = '#/'; }); await att(300);
   // Le même setup, d'écran à caméra. La caméra simulée voit l'écran du premier téléphone un peu flou et de travers.
   await va('#/'); await va('#/proches/envoyer'); await clic('#partage-envoi button.principal'); await p.waitForSelector('#qr-defile'); await att(400); await photo('30-montrer');
   const total = await p.evaluate(() => +(/dans (\d+) images/.exec(document.body.innerText)?.[1] ?? 1)), vues = new Set();

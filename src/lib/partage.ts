@@ -110,11 +110,12 @@ export async function emballer(p: Paquet, code: string): Promise<string> {
   const brut = new TextEncoder().encode(JSON.stringify(p)), petit = typeof CompressionStream === 'function';
   const sel = crypto.getRandomValues(new Uint8Array(16)), s = await sceller(await clePhrase(codePur(code), sel, ITER), petit ? await passer(brut, new CompressionStream('gzip')) : brut, LIEN);
   const o = new Uint8Array(29 + s.d.length); o[0] = petit ? 1 : 0; o.set(sel, 1); o.set(s.iv, 17); o.set(s.d, 29);
-  return `Partage de l’app Survie. Dans Survie, ouvre Mes proches, puis Recevoir, et choisis ce fichier.\n${MARQUE}${versB64(o)}\n`;
+  return `${MARQUE}${versB64(o)}\n`;
 }
+export const estPartage = (t: string) => t.includes(MARQUE);
 export async function deballer(t: string, code: string): Promise<Paquet> {
   const m = new RegExp(MARQUE + '\\s*([\\w\\s-]+)').exec(t);
-  if (!m) throw new Error('Ce n’est pas un partage de Survie. Choisis le fichier reçu, sans le modifier.');
+  if (!m) throw new Error('Ce n’est pas un partage de Survie. Copie tout le message, jusqu’au bout, ou choisis le fichier reçu.');
   let o: Uint8Array;
   try { o = Uint8Array.from(atob(m[1].replace(/\s/g, '').replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)); } catch { throw new Error('Ce partage est abîmé ou incomplet. Demande un nouvel envoi.'); }
   let d: Uint8Array;
