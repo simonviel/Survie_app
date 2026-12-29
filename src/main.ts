@@ -54,6 +54,7 @@ import { entete, Brut, enJours, html, ico, jaugeJours, jusquau, nb } from './ui/
 import { choixGuide, grille, picto, roue } from './ui/menu';
 import { ACTIONS_INTENTIONS, apercu, brancherIntentions, feuilleIntention, lesIntentions, listeIntentions, majFeuille, marquesIntentions, saisieIntention, saisieRejoindre, surIntention, vueIntention } from './ui/intentions';
 import { lireIntention } from './lib/intention';
+import { ACTIONS_MISSION, brancherMission, butMission, feuilleDanger, majMission, majQuestions, questions, recus, saisieDanger, sortie, suiteDanger, surDanger, surQuestion, vueMission } from './ui/mission';
 import { ACTIONS_JOURNAL, brancherJournal, noterJournal, resumeJournal, vueJournal } from './ui/journal';
 import { ecrireHeures, lireHeures, prochainRdv } from './lib/rdv-radio';
 import { signaux } from './lib/signaux';
@@ -113,7 +114,7 @@ const lienGuide = (g: Guide) => html`<li><a class="ligne avec-picto" href="#/gui
 /** Phases que la personne a ouvertes ou fermées elle-même. Sinon, la première pas finie est ouverte. */
 const phasesTouchees = new Map<string, boolean>();
 /** Écran d'ouverture : dire où on en est, en un toucher. */
-const vueOuverture = () => html`<div id="maj">${blocMaj()}</div>${blocInstaller()}<h1 class="question">Où en es-tu?</h1><div class="situations">${SITUATIONS.map((s) => html`<button class="situation s-${s.id}" data-a="mode" data-v="${s.id}">${picto(s.id)}<span><b>${s.nom}</b><small>${s.sous}</small></span></button>`)}</div>`;
+const vueOuverture = () => html`<div id="maj">${blocMaj()}</div>${blocInstaller()}${questions()}<h1 class="question">Où en es-tu?</h1><div class="situations">${SITUATIONS.map((s) => html`<button class="situation s-${s.id}" data-a="mode" data-v="${s.id}">${picto(s.id)}<span><b>${s.nom}</b><small>${s.id === 'mission' && sortie ? 'En cours : reprendre' : s.sous}</small></span></button>`)}</div>`;
 
 /** Ce que l'app sait déjà, écrit en deux mots sous le pictogramme. */
 function infoTheme(t: Theme): { info?: string; alerte?: boolean } {
@@ -152,7 +153,7 @@ function poserRoue() {
 const fermerRoue = () => { if (history.length > 1) history.back(); else aller(accueil()); };
 function vueListes(quoi?: string): Brut {
   const m = quoi && estMode(quoi) ? quoi : mode;
-  return m === 'preparation' ? html`${entete('À préparer', true)}${preparation()}` : html`${entete(m === 'panne' ? 'Liste de panne' : 'Sac et départ', true)}${blocListes(m)}`;
+  return m === 'preparation' ? html`${entete('À préparer', true)}${preparation()}` : html`${entete(m === 'panne' ? 'Liste de panne' : 'Sac et départ', true)}${blocListes(m === 'panne' ? 'panne' : 'bugout')}`;
 }
 function blocListes(m: Crise): Brut {
   const faites = (p: (typeof PHASES)[Crise][number]) => p.taches.filter((t) => coches.has(t.id)).length;
@@ -202,7 +203,7 @@ const dest = () => points.find((p) => p.id === destination) ?? points.find((p) =
 /** Ce que la flèche vise : le chemin du retour s'il est demandé, sinon la destination. */
 function but(): (Pos & { nom: string; reste?: number; arrive?: boolean }) | null {
   const l = trace.retour ? trace.aSuivre() : [];
-  if (!l.length) return dest();
+  if (!l.length) return (mode === 'mission' && butMission()) || dest();
   const v = gps.fix ? retourVers(l, gps.fix) : null;
   return v ? { ...v.cible, nom: 'Retour sur tes pas', reste: v.reste, arrive: v.arrive } : { lat: l[0][1], lon: l[0][2], nom: 'Retour sur tes pas' };
 }
@@ -223,7 +224,7 @@ function texteIci(): Brut {
 }
 const boutonGps = () => html`${ico('position')}${gps.actif && !gps.auto ? 'Arrêter' : 'Localiser'}`;
 function teteIci(): Brut {
-  const d = dest(), k = etatCadran();
+  const d = (mode === 'mission' && butMission()) || dest(), k = etatCadran();
   return html`<section class="ici"><div class="ici-haut">
       <svg id="cadran" class="${k.classe}" style="${k.style}" viewBox="0 0 120 120" role="img" aria-label="Boussole"><circle cx="60" cy="60" r="56"/><g class="rose">${[0, 45, 90, 135, 180, 225, 270, 315].map((a) => html`<path d="M60 7V${a % 90 ? 12 : 9}" transform="rotate(${a} 60 60)"/>`)}<text x="60" y="26" class="nord">N</text><text x="101" y="66">E</text><text x="60" y="107">S</text><text x="19" y="66">O</text></g><path class="vers" d="M60 32 78 80 60 70 42 80z"/><path class="aig" d="M60 34 66 60H54z"/></svg>
       <div id="ici-texte">${texteIci()}</div></div>
@@ -1089,6 +1090,7 @@ async function montrerCarte(sous?: string, arg?: string, nom?: string, genre?: s
   else if (sous === 'ajouter') avis('Garde le doigt appuyé sur la carte pour placer le point.');
   else if (sous === 'annoncer') avis('Garde le doigt appuyé à l’endroit où tu vas.');
   else if (sous === 'intention' && arg) { const v = lesIntentions().find((x) => x.cle === arg); if (v) ui.allerA(v.pos); feuilleIntention(arg); }
+  else if (sous === 'danger' && arg) { const d = recus().find((x) => x.cle === arg); if (d) ui.allerA(d.pos); feuilleDanger(arg); }
   else if (sous === 'voir' && arg) { const [lat, lon] = arg.split(',').map(Number); ui.allerA({ lat, lon }); feuillePoint({ lat, lon, ...(genre ? { nom, genre: genre as Genre } : {}) }); }
   else if (sous === 'trajet') { const t = (arg === 'cours' ? trace.points : trace.gardes.find((x) => x.id === arg)?.points) ?? []; ui.poserChemin(t); if (t.length) ui.cadrer([Math.min(...t.map((p) => p[2])), Math.min(...t.map((p) => p[1])), Math.max(...t.map((p) => p[2])), Math.max(...t.map((p) => p[1]))]); }
   $('#vue').innerHTML = html`<div class="outils"><button class="rond" data-a="centrer" aria-label="Me localiser">${ico('position')}</button><button class="rond" data-a="point-ici" aria-label="Ajouter un point à ma position">${ico('point')}</button><button class="rond" data-a="zones" aria-label="Cartes hors ligne">${ico('telecharger')}</button></div><div class="barre" id="barre"></div>`.s;
@@ -1096,7 +1098,7 @@ async function montrerCarte(sous?: string, arg?: string, nom?: string, genre?: s
 }
 function poserZones() { ui?.poserZones(listeZones, trous(listeZones), (i) => comblerTrou(i)); }
 const cheminVisible = () => (trace.retour ? trace.aSuivre() : trace.points);
-function marquer() { poserZones(); if (route()[1] !== 'trajet') ui?.poserChemin(cheminVisible()); ui?.poserMarques(points, radio.contacts.map(avecPos), marquesIntentions(), (t, id) => { if (t === 'intention') feuilleIntention(id); else if (t === 'point') { const p = points.find((x) => x.id === id)!; feuillePoint(p, p.id); } else { const c = radio.contacts.find((x) => x.cle === id)!; feuilleContact(c.cle); } }); }
+function marquer() { poserZones(); if (route()[1] !== 'trajet') ui?.poserChemin(cheminVisible()); ui?.poserMarques(points, radio.contacts.map(avecPos), marquesIntentions(), (t, id) => { if (t === 'intention') feuilleIntention(id); else if (t === 'danger') feuilleDanger(id); else if (t === 'point') { const p = points.find((x) => x.id === id)!; feuillePoint(p, p.id); } else { const c = radio.contacts.find((x) => x.cle === id)!; feuilleContact(c.cle); } }, recus()); }
 function majBarre() {
   const b = $('#barre'); if (!b) return;
   const f = gps.fix, d = dest();
@@ -1123,7 +1125,7 @@ function feuillePoint(p: Pos & { nom?: string; genre?: Genre }, id?: string) {
   feuille(html`<h2>${id ? p.nom : 'Nouveau point'}</h2><p class="note">${fmtPos(p)}${f ? ` : ${ou(f, p)}` : ''}</p>
     <form id="point" data-id="${id ?? ''}" data-lat="${p.lat}" data-lon="${p.lon}"><fieldset><legend>Type</legend>${Object.entries(GENRES).map(([k, t]) => html`<label class="puce"><input type="radio" name="genre" value="${k}" ${(p.genre ?? (points.some((x) => x.genre === 'ralliement') ? 'autre' : 'ralliement')) === k ? 'checked' : ''}><span>${t}</span></label>`)}</fieldset>
     <label>Nom<input name="nom" maxlength="40" value="${p.nom ?? ''}" placeholder="Chalet de Marc"></label><button class="principal">Enregistrer</button></form>
-    <a class="bouton large" href="#/intention/${p.lat.toFixed(5)},${p.lon.toFixed(5)}/${encodeURIComponent(p.nom ?? '')}">Annoncer que j’y vais</a>${!id && p.nom ? boutonItineraire(p, p.nom) : ''}${id ? html`${boutonItineraire(p, p.nom)}<div class="deux"><button data-a="destination" data-v="${id}">En faire ma destination</button><button data-a="effacer-point" data-v="${id}">Effacer le point</button></div>` : ''}`);
+    <a class="bouton large" href="#/intention/${p.lat.toFixed(5)},${p.lon.toFixed(5)}/${encodeURIComponent(p.nom ?? '')}">Annoncer que j’y vais</a>${id ? suiteDanger(id) : html`<button class="large" data-a="danger-ici" data-v="${p.lat},${p.lon}">Signaler un danger ici</button>`}${!id && p.nom ? boutonItineraire(p, p.nom) : ''}${id ? html`${boutonItineraire(p, p.nom)}<div class="deux"><button data-a="destination" data-v="${id}">En faire ma destination</button><button data-a="effacer-point" data-v="${id}">Effacer le point</button></div>` : ''}`);
 }
 function feuilleContact(cle: string) {
   const c0 = radio.contacts.find((x) => x.cle === cle)!, r = positionsRecues(radio.messages, c0), c = avecPos(c0), f = gps.fix;
@@ -1180,10 +1182,11 @@ function dessiner(garderDefil = false) {
   dessinerCadre();
   document.body.dataset.vue = r === 'messages' && b ? 'fil' : r ? (estMode(r) ? 'accueil' : r) : 'ouverture';
   poserRoue();
+  if (r === 'mission') majMission();
   if (r === 'carte') { void montrerCarte(a, b, route()[3], route()[4]); return; }
   $('#carte').hidden = true; quitterRoute();
   if (!garderDefil) fermer();
-  const vues: Record<string, () => Brut> = { '': vueOuverture, preparation: vueAccueil, panne: vueAccueil, bugout: vueAccueil, listes: () => vueListes(a), lieux: vueLieux, route: vueRoute, trajet: vueTrajet, plan: () => vuePlan(a), proches: () => vueMesProches(a), guides: () => vueGuides(a), guide: () => vueGuide(a), urgence: vueUrgence, sinistres: vueSinistres, intention: () => vueIntention(a, b), outils: () => vueOutils(a), journal: vueJournal, fiche: vueFiche, livres: vueLivres, radio: vueRadio, inventaire: () => vueInventaire(a), sacs: vueSacs, coffre: () => vueCoffre(a), famille: () => vueFamille(a), messages: () => vueMessages(a ?? 'loin', b) };
+  const vues: Record<string, () => Brut> = { '': vueOuverture, preparation: vueAccueil, panne: vueAccueil, bugout: vueAccueil, mission: vueMission, listes: () => vueListes(a), lieux: vueLieux, route: vueRoute, trajet: vueTrajet, plan: () => vuePlan(a), proches: () => vueMesProches(a), guides: () => vueGuides(a), guide: () => vueGuide(a), urgence: vueUrgence, sinistres: vueSinistres, intention: () => vueIntention(a, b), outils: () => vueOutils(a), journal: vueJournal, fiche: vueFiche, livres: vueLivres, radio: vueRadio, inventaire: () => vueInventaire(a), sacs: vueSacs, coffre: () => vueCoffre(a), famille: () => vueFamille(a), messages: () => vueMessages(a ?? 'loin', b) };
   v.innerHTML = (vues[r] ?? vueOuverture)().s;
   if (viseur) { $('#viseur')?.append(viseur.video); void viseur.video.play().catch(() => {}); }
   v.scrollTop = garderDefil ? y : 0;
@@ -1204,7 +1207,9 @@ function rafraichir() {
   requestAnimationFrame(() => {
     dessinPrevu = false;
     const [r, a, b] = route();
+    surQuestion(); majQuestions();
     if (r === 'carte') { dessinerCadre(); marquer(); majBarre(); majFeuille(); return; }
+    if ((r === 'mission' || !r) && !document.querySelector('#vue [data-sur], #vue details[open]')) { dessiner(true); return; }
     if (r === 'messages' && b) {
       dessinerCadre();
       const l = $('#bulles'); if (!l) return;
@@ -1254,7 +1259,7 @@ const ACTIONS: Record<string, Action> = {
   'trajet-debut': (_, e) => essayer(e, async () => { await trace.demarrer(); avis(surWeb ? 'Trajet commencé. Garde l’app ouverte à l’écran.' : 'Trajet commencé. Tu peux éteindre l’écran.'); }),
   'trajet-pause': async () => { await trace.arreter(); },
   'trajet-jeter': async (_, e) => { if (confirmer(e)) { delete e.dataset.sur; await trace.jeter(); } },
-  'trajet-retour': async (v) => { trace.revenir(v || null); if (v) { await demarrerGps(); aller('#/bugout'); } },
+  'trajet-retour': async (v) => { trace.revenir(v || null); if (v) { await demarrerGps(); aller(sortie ? '#/mission' : '#/bugout'); } },
   'trajet-effacer': async (v, e) => { if (confirmer(e)) { delete e.dataset.sur; await trace.effacer(v); } },
   'plan-partager': async () => { const t = plan.texte(plan.lire()); await envoyerTexte(t, 'Plan copié. Colle-le dans un texto ou un courriel.'); },
   'mon-etat': async (v, el) => {
@@ -1269,7 +1274,7 @@ const ACTIONS: Record<string, Action> = {
   'position-stop': () => position.arreter(),
   'position-maintenant': () => position.envoyer(),
   'je-pars': () => { mode = 'bugout'; setPref('mode', mode); aller('#/listes/bugout'); },
-  ...ACTIONS_OUTILS, ...ACTIONS_JOURNAL, ...ACTIONS_INTENTIONS, ...ACTIONS_ROUTES,
+  ...ACTIONS_OUTILS, ...ACTIONS_JOURNAL, ...ACTIONS_INTENTIONS, ...ACTIONS_MISSION, ...ACTIONS_ROUTES,
   'qr-lire': () => lireCamera(),
   'qr-fin': () => { finQr(); dessiner(); },
   'partage-renvoyer': async () => { if (!(await partager(enMessage(fichierPret)))) await envoyerTexte(enMessage(fichierPret), 'Message copié. Colle-le dans Messenger.'); },
@@ -1472,6 +1477,7 @@ document.addEventListener('submit', async (ev) => {
     await garderDoses(lesDoses().map((x) => (x.id === f.dataset.id ? prendre(x, t.getTime()) : x))); fermer(); dessiner(true); avis(`Noté à ${aHeure(t.getTime())}.`);
   });
   else if (f.id === 'intention') await saisieIntention(f);
+  else if (f.id === 'danger') await saisieDanger(f);
   else if (f.id === 'rejoindre') await saisieRejoindre(f);
   else if (f.id === 'position-auto') {
     const a = new FormData(f).getAll('a').map((cle) => { const c = radio.contacts.find((x) => x.cle === cle)!; return { cle: c.cle, nom: c.nom }; });
@@ -1527,14 +1533,14 @@ document.addEventListener('submit', async (ev) => {
     else await proches.envoyer(t, fil === 'tous' ? undefined : fil).catch((e) => { avis(`Pas envoyé. ${(e as Error).message}`); $<HTMLTextAreaElement>('#composer textarea').value = t; });
   }
 });
-window.addEventListener('hashchange', () => { finQr(); if (route()[0] !== 'bugout') quitterOutils(); if (route()[1] !== 'recevoir') { recu = null; arrive = null; } if (route()[1] !== 'envoyer') { codeMontre = null; fichierPret = ''; } if (metronome && route()[0] !== 'guide') rythme(); dessiner(); });
+window.addEventListener('hashchange', () => { finQr(); if (route()[0] !== 'bugout' && route()[0] !== 'mission') quitterOutils(); if (route()[1] !== 'recevoir') { recu = null; arrive = null; } if (route()[1] !== 'envoyer') { codeMontre = null; fichierPret = ''; } if (metronome && route()[0] !== 'guide') rythme(); dessiner(); });
 for (const n of ['pointerdown', 'keydown', 'scroll']) document.addEventListener(n, () => coffre.activite(), { capture: true, passive: true });
 document.addEventListener('click', (e) => { if ((e.target as Element).closest('[data-choix]')) coffre.vaChoisir(); }, true);
 document.addEventListener('visibilitychange', () => { if (document.hidden && viseur) { finQr(); dessiner(); } });
 document.addEventListener('visibilitychange', () => coffre.cache(document.hidden));
 // Après une demi-heure, la situation a pu changer : on redemande, sauf pendant un trajet.
 let cacheDepuis = 0;
-document.addEventListener('visibilitychange', () => { if (document.hidden) cacheDepuis = Date.now(); else if (cacheDepuis && Date.now() - cacheDepuis > 18e5 && surAccueil() && !trace.actif && !trace.retour) aller('#/'); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) cacheDepuis = Date.now(); else if (cacheDepuis && Date.now() - cacheDepuis > 18e5 && surAccueil() && !trace.actif && !trace.retour && !sortie) aller('#/'); });
 // Jamais pendant une panne en cours ni quand une radio est branchée.
 document.addEventListener('visibilitychange', () => { if (document.hidden && !guidageActif() && !debutPanne && radio.statut !== 'connecte' && !proches.etat.actif && !dl && !trace.actif && !position.reglage && !defile && !viseur && !codeMontre && route()[0] !== 'proches') maj.quitter(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (surAccueil()) void releverGps(); void trace.relire(); void maj.verifier(); void majMeteo(false); void livres.rafraichir(); void radio.connecter(); void position.verifier(); if (radio.statut === 'connecte') void radio.recevoir(); if (surAccueil()) dessiner(true); } });
@@ -1542,9 +1548,11 @@ void App.addListener('backButton', () => { if (!$('#feuille').hidden) fermer(); 
 
 let tGps = 0;
 brancherJournal({ redessiner: () => dessiner(true), avis });
-brancherIntentions({ radio, avis, aller, feuille, confirmer, itineraire: boutonItineraire });
+brancherIntentions({ radio, avis, aller, feuille, confirmer, itineraire: boutonItineraire, enRoute: (v) => (sortie?.cle === v.cle ? html`<a class="bouton principal large" href="#/mission">Reprendre la mission</a>` : !v.rentre && (v.moi || v.reponse?.quand) && v.debut - Date.now() < 864e5 ? html`<button class="large" data-a="mission-debut" data-v="${v.cle}">${ico('fleche')}Je pars maintenant</button>` : html``) });
+brancherMission({ radio, avis, aller, feuille, fermer, confirmer, redessiner: () => { if (route()[0] === 'carte') marquer(); else dessiner(true); }, tete: teteIci, tuiles: themes });
+radio.surDanger = surDanger;
 radio.surIntention = surIntention;
-brancherRoutes({ avis, aller, feuille, fermer, confirmer, dangers: () => points.filter((p) => p.genre === 'danger').map((p) => ({ nom: p.nom, pos: p })), couvert: (p) => couvre(listeZones, p) });
+brancherRoutes({ avis, aller, feuille, fermer, confirmer, dangers: () => [...points.filter((p) => p.genre === 'danger').map((p) => ({ nom: p.nom, pos: p })), ...recus().map((d) => ({ nom: d.quoi, pos: d.pos }))], couvert: (p) => couvre(listeZones, p) });
 brancherOutils({ redessiner: () => dessiner(true), avis, dest, aller });
 surGps(() => { if (Date.now() - tGps < 500) return; tGps = Date.now(); if (route()[0] === 'outils') { if (gps.fix && document.querySelector('[data-a="outils-gps"]')) dessiner(true); else majOutils(); return; } if (route()[0] === 'carte') majBarre(); else if (surAccueil()) majIci(); });
 setInterval(() => { if (route()[0] === 'panne' && debutPanne && !document.hidden) { const s = $('.chrono'); if (s) s.outerHTML = tetePanne().s; } }, 30000);

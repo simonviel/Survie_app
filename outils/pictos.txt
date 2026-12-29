@@ -76,6 +76,7 @@ glissement = m:landslide
 preparation = m:clipboard-check
 panne = m:home-lightning-bolt+m:close-thick
 bugout = m:hiking
+mission = m:bullseye-arrow
 # Thèmes
 eau = m:water
 nourriture = m:silverware-fork-knife

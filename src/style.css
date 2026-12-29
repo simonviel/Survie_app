@@ -10,6 +10,8 @@
   --accent: #bf3f06; --sur-accent: #ffffff; --urgent: #a51d14; --sur-urgent: #ffffff; --eau: #1d5f8a;
   color-scheme: light;
 }
+/* En mission, souvent le soir : sombre pour garder la vue de nuit, sans blanc pur. */
+:root[data-mode='mission'] { --fond: #0e1722; --surface: #172433; --texte: #dfe7ee; --doux: #a3b4c4; --trait: #33485c; --accent: #f0a63c; --sur-accent: #1b1206; }
 :root[data-mode='preparation'] { --fond: #16281f; --surface: #20372b; --texte: #edf3ea; --doux: #afc4b4; --trait: #3c5748; --accent: #9ed48a; --sur-accent: #12230f; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -311,13 +313,13 @@ input[type='time'] { width: 100%; min-height: 3rem; }
 #nav .urgence .picto { box-sizing: content-box; width: 1.9rem; height: 1.9rem; padding: .3rem 1rem; border-radius: 2rem; background: var(--pf); color: #fff; }
 #nav .pastille { position: absolute; top: .25rem; left: 55%; }
 
-/* Ouverture : trois situations, tout l'écran */
+/* Ouverture : quatre situations, tout l'écran */
 [data-vue='ouverture'] #vue { display: flex; flex-direction: column; padding: calc(1rem + env(safe-area-inset-top)) 1rem 2rem; grid-row: 1 / 3; }
 .question { font-size: 2.4rem; }
-.situations { flex: 1; display: grid; grid-template-rows: repeat(3, minmax(8.5rem, 1fr)); gap: .8rem; width: 100%; }
+.situations { flex: 1; display: grid; grid-template-rows: repeat(4, minmax(7rem, 1fr)); gap: .7rem; width: 100%; }
 .situation { justify-content: flex-start; gap: 1.25rem; padding: 1rem 1.25rem; border: 0; border-radius: 20px; background: var(--pf); color: var(--sur, #fff); text-align: left; }
-.situation .picto { flex: none; width: 5.5rem; height: 5.5rem; } .situation b { display: block; font: 600 2.6rem/1 var(--condense); } .situation small { display: block; margin-top: .4rem; font-size: 1.1rem; font-weight: 400; color: inherit; }
-.s-preparation { --pf: #2f6b45; } .s-panne { --pf: #f2c14e; --sur: #1b1a10; } .s-bugout { --pf: #c2450f; }
+.situation .picto { flex: none; width: 4.75rem; height: 4.75rem; } .situation b { display: block; font: 600 2.6rem/1 var(--condense); } .situation small { display: block; margin-top: .4rem; font-size: 1.1rem; font-weight: 400; color: inherit; }
+.s-preparation { --pf: #2f6b45; } .s-panne { --pf: #f2c14e; --sur: #1b1a10; } .s-bugout { --pf: #c2450f; } .s-mission { --pf: #24527f; }
 .situation:active, .carreau:active { background: var(--pf); filter: brightness(1.15); }
 
 /* Carreaux : un pictogramme, un mot */
@@ -390,3 +392,12 @@ input[type='time'] { width: 100%; min-height: 3rem; }
 .route-plaque { background: #a51d14; color: #fff; --pf: #a51d14; }
 .route-liste { list-style: none; } .route-liste li { display: grid; grid-template-columns: 2.4rem 1fr auto; align-items: center; gap: .8rem; padding: .5rem 0; border-top: 1px solid var(--trait); } .route-liste .virage { width: 2.2rem; height: 2.2rem; } .route-liste b, .route-liste span small { display: block; }
 #ou-aller { width: 100%; }
+
+/* En mission */
+.limite { display: grid; justify-items: center; gap: .15rem; padding: .7rem 1rem .8rem; border-radius: 14px; background: var(--surface); text-align: center; } .limite b { font: 600 3.4rem/1 var(--condense); color: var(--accent); } .limite small { font-size: 1rem; }
+.limite.bientot { background: var(--accent); } .limite.bientot * { color: var(--sur-accent); } .limite.tard { background: var(--urgent); } .limite.tard * { color: var(--sur-urgent); }
+.demande { padding: 1rem; border-radius: 14px; border: 3px solid var(--accent); background: var(--surface); } .demande > * + * { margin-top: .7rem; }
+.etas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; } .etas button { min-height: 4rem; padding: .3rem; } .etas button:has(b) { display: grid; gap: 0; align-content: center; } .etas b { font: 600 1.9rem/1 var(--condense); } .etas button:nth-child(n + 5) { grid-column: span 2; }
+.etas button:nth-child(5):last-child { grid-column: span 4; }
+.depart { justify-content: flex-start; gap: .9rem; text-align: left; } .depart b, .depart small { display: block; } #vue > .large { width: 100%; }
+#feuille .etas + .note { margin-top: .5rem; }
