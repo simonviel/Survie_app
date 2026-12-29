@@ -184,10 +184,12 @@ export function cuisson(articles: Article[], f: Foyer, maintenant = new Date()):
 }
 
 const froidDehors = () => saison(new Date(), meteo.de('ici')) === 'froid';
+/** Jours de panne en cours. */
+const ecoule = () => { const d = pref<number | null>('debutPanne', null); return d ? Math.max(0, Date.now() - d) / MS_JOUR : 0; };
 const aLaMaison = () => inventaire.articles.filter((a) => !inventaire.contenant(endroit(a))?.loin);
 /** Le bilan, corrigé par ce qui est vraiment utilisable : eau qu'on peut traiter, nourriture qu'on peut cuire. */
-export function bilanReel(articles: Article[], f: Foyer, ignores: string[] = [], maintenant = new Date(), froid = false): Bilan {
-  const b = bilan(articles, f, ignores, maintenant), s = systeme(articles, f, maintenant, { froid });
+export function bilanReel(articles: Article[], f: Foyer, ignores: string[] = [], maintenant = new Date(), froid = false, ecoule = 0): Bilan {
+  const b = bilan(articles, f, ignores, maintenant), s = systeme(articles, f, maintenant, { froid, ecoule });
   const reel: Record<string, number> = { eau: Math.round((s.eau.prete + s.eau.traites + s.eau.bouillis) * 10) / 10, nourriture: Math.floor(s.nourriture.kcal) };
   const lignes = b.lignes.map((l): Ligne => {
     if (l.e.id === 'traitement' && l.a && s.eau.perdus >= 1 && s.eau.jours < f.jours) return { ...l, etat: 'partiel' };
@@ -238,10 +240,10 @@ export const inventaire = {
   lieux: () => inventaire.contenants.filter((c) => c.genre === 'lieu'),
   dans: (id: string) => inventaire.articles.filter((a) => endroit(a) === id),
   /** À la maison : tout ce qui n'est pas rangé au loin, sacs compris. */
-  bilan: () => bilanReel(aLaMaison(), inventaire.foyer(), inventaire.reglages.ignores, undefined, froidDehors()),
+  bilan: () => bilanReel(aLaMaison(), inventaire.foyer(), inventaire.reglages.ignores, undefined, froidDehors(), ecoule()),
   /** `plus` : un article pas encore enregistré, pour voir ce qu'il changerait. */
-  systeme: (plus?: Article) => systeme([...aLaMaison().filter((a) => a.id !== plus?.id), ...(plus ? [plus] : [])], inventaire.foyer(), undefined, { froid: froidDehors() }),
-  conseils: () => conseils(aLaMaison(), inventaire.foyer(), undefined, { froid: froidDehors() }),
+  systeme: (plus?: Article) => systeme([...aLaMaison().filter((a) => a.id !== plus?.id), ...(plus ? [plus] : [])], inventaire.foyer(), undefined, { froid: froidDehors(), ecoule: ecoule() }),
+  conseils: () => conseils(aLaMaison(), inventaire.foyer(), undefined, { froid: froidDehors(), ecoule: ecoule() }),
   froid: froidDehors,
   tenirAvecSacs: () => tenirAvecSacs(inventaire.articles.filter((a) => inventaire.contenant(endroit(a))?.genre === 'sac'), inventaire.foyer(), undefined, froidDehors()),
   tenirEnAuto: () => tenirEnAuto(aLaMaison(), inventaire.foyer(), undefined, froidDehors()),

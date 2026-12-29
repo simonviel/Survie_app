@@ -45,3 +45,8 @@ const D: Record<string, string> = {
 export const ico = (n: string, plein = false) => new Brut(`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="${plein ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${D[n]}"/></svg>`);
 
 export const entete = (titre: string, retour = false) => html`<div class="titre">${retour ? html`<button class="rond" data-a="retour" aria-label="Retour">${ico('retour')}</button>` : ''}<h1>${titre}</h1></div>`;
+
+export const nb = (n: number) => n.toLocaleString('fr-CA', { maximumFractionDigits: 2 }).replace(/[\u00a0\u202f]/g, '\u00a0');
+export const enJours = (n: number) => `${n} ${n > 1 ? 'jours' : 'jour'}`;
+export const jaugeJours = (nom: string, j: number, but: number) => html`<li class="${j >= but ? '' : 'court'}"><span>${nom}</span><b>${enJours(j)}</b><i style="--p:${Math.min(1, j / but)}"></i></li>`;
+export const jusquau = (j: number) => { const d = new Date(); d.setDate(d.getDate() + j); return d.toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }); };

@@ -165,7 +165,7 @@ const point = (o: Objet): Point | undefined => { const id = ident(o.id), p = lie
 function lirePlan(v: unknown): Plan | undefined {
   const o = obj(v); if (!Array.isArray(o.rdv)) return;
   const s = (x: unknown, n = 500) => txt(x, n) ?? '';
-  return { rdv: [0, 1, 2].map((i) => { const r = obj((o.rdv as unknown[])[i]); return sans({ texte: s(r.texte, 120), pos: lieu(r.pos) }); }) as Plan['rdv'], hors: s(o.hors, 60), horsTel: s(o.horsTel, 30), contacts: s(o.contacts), enfants: s(o.enfants), consigne: s(o.consigne), change: nbr(o.change, 1e14) ?? 0 };
+  return { rdv: [0, 1, 2].map((i) => { const r = obj((o.rdv as unknown[])[i]); return sans({ texte: s(r.texte, 120), pos: lieu(r.pos) }); }) as Plan['rdv'], hors: s(o.hors, 60), horsTel: s(o.horsTel, 30), contacts: s(o.contacts), enfants: s(o.enfants), consigne: s(o.consigne), radioCanal: s(o.radioCanal, 60), radioHeures: s(o.radioHeures, 120), change: nbr(o.change, 1e14) ?? 0 };
 }
 const special = (o: Objet): Special | undefined => { const id = txt(o.id), nom = txt(o.nom); return id && nom ? sans<Special>({ id, nom, unite: txt(o.unite, 20) ?? '', fixe: nbr(o.fixe), repas: nbr(o.repas), note: txt(o.note, 200) }) : undefined; };
 /** Une horloge en avance sur l'autre téléphone ne doit pas gagner pour toujours. */

@@ -16,24 +16,23 @@ import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 
-/** « Fais demi-tour » : un seul avis à la fois, pour la journée. */
+/** Avis à heure dite, un par sujet : 6 demi-tour, 7 rendez-vous radio. */
 class AvisOutils : BroadcastReceiver() {
     companion object {
         private const val CANAL = "outils"
-        private const val ID = 6
-        private fun attente(c: Context, i: Intent) = PendingIntent.getBroadcast(c, 6, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        fun programmer(c: Context, quand: Long, titre: String, texte: String) {
+        private fun attente(c: Context, id: Int, i: Intent) = PendingIntent.getBroadcast(c, id, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        fun programmer(c: Context, id: Int, quand: Long, titre: String, texte: String) {
             val am = c.getSystemService(AlarmManager::class.java)
-            val p = attente(c, Intent(c, AvisOutils::class.java).putExtra("titre", titre).putExtra("texte", texte))
+            val p = attente(c, id, Intent(c, AvisOutils::class.java).putExtra("id", id).putExtra("titre", titre).putExtra("texte", texte))
             if (quand > 0) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, quand, p) else am.cancel(p)
         }
     }
 
     override fun onReceive(c: Context, i: Intent) {
         val n = c.getSystemService(NotificationManager::class.java)
-        n.createNotificationChannel(NotificationChannel(CANAL, "Demi-tour", NotificationManager.IMPORTANCE_HIGH).apply { enableVibration(true); vibrationPattern = longArrayOf(0, 600, 300, 600, 300, 600) })
+        n.createNotificationChannel(NotificationChannel(CANAL, "Avis des outils", NotificationManager.IMPORTANCE_HIGH).apply { enableVibration(true); vibrationPattern = longArrayOf(0, 600, 300, 600, 300, 600) })
         val ouvrir = PendingIntent.getActivity(c, 6, Intent(c, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        n.notify(ID, NotificationCompat.Builder(c, CANAL).setSmallIcon(R.drawable.ic_notification).setContentTitle(i.getStringExtra("titre")).setContentText(i.getStringExtra("texte"))
+        n.notify(i.getIntExtra("id", 6), NotificationCompat.Builder(c, CANAL).setSmallIcon(R.drawable.ic_notification).setContentTitle(i.getStringExtra("titre")).setContentText(i.getStringExtra("texte"))
             .setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_ALARM).setAutoCancel(true).setContentIntent(ouvrir).build())
     }
 }
@@ -69,7 +68,7 @@ class OutilsPlugin : Plugin() {
 
     @PluginMethod
     fun avis(call: PluginCall) {
-        AvisOutils.programmer(context, call.getLong("quand") ?: 0, call.getString("titre").orEmpty(), call.getString("texte").orEmpty())
+        AvisOutils.programmer(context, call.getInt("id") ?: 6, call.getLong("quand") ?: 0, call.getString("titre").orEmpty(), call.getString("texte").orEmpty())
         call.resolve()
     }
 

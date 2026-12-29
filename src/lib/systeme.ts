@@ -21,7 +21,7 @@ export type Genre = 'pastilles' | 'filtre' | 'javel';
 /** Litres traités par boîte, filtre ou bouteille. */
 export const traiteParUnite = (g: Genre, contenu: number, litres = 1) => (g === 'pastilles' ? contenu * litres : g === 'javel' ? contenu * LITRES_PAR_JAVEL : contenu);
 
-export interface Options { froid?: boolean; /** Litres consommés par jour. Absent : 4 L par personne. */ eauJour?: number }
+export interface Options { froid?: boolean; /** Litres consommés par jour. Absent : 4 L par personne. */ eauJour?: number; /** Jours déjà passés sans courant : le congelé a fondu d'autant. */ ecoule?: number }
 export interface Systeme {
   eau: { jours: number; prete: number; aTraiter: number; /** Traités sans feu. */ traites: number; bouillis: number; /** Rien pour les rendre potables. */ perdus: number; capacite: number };
   nourriture: { jours: number; kcal: number; /** Kcal sèches qui restent crues, faute de gaz. */ crues: number; joursCrus: number };
@@ -52,7 +52,7 @@ export function systeme(articles: Article[], f: Foyer, maintenant = new Date(), 
   cuire(sec - cuites);
   const generatrices = de('generatrice'), litres = somme(de('essence'), apport), conso = generatrices.length ? Math.min(...generatrices.map((a) => a.conso ?? CONSO)) : 0;
   const heures = conso ? litres / conso : 0, jours = heures / HEURES_JOUR;
-  const gele = Math.min(somme(mange.filter((a) => a.gel), apport), kcalJour * (JOURS_CONGELE + jours));
+  const gele = Math.min(somme(mange.filter((a) => a.gel), apport), kcalJour * Math.max(0, JOURS_CONGELE + jours - (o.ecoule ?? 0)));
   const kcal = pretes + cuites + gele, j = (n: number, d: number) => (d ? Math.floor(n / d + 1e-6) : 0);
   return {
     eau: { jours: j(prete + traites + bouillis, eauJour), prete, aTraiter, traites, bouillis, perdus: Math.max(0, aTraiter - traites - bouillis), capacite },

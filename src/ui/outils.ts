@@ -1,14 +1,15 @@
 import { ageDe, famille } from '../lib/famille';
 import { cap, direction, distance, fmtDistance, fmtPos, type Pos } from '../lib/geo';
 import { demarrerGps, gps } from '../lib/gps';
-import { inventaire, poids } from '../lib/inventaire';
+import { eauParJour, inventaire, poids } from '../lib/inventaire';
 import { croiser, demiTour, dureeMarche, EAU_HEURE, pente, relief, soleil, TERRAINS, type Terrain, type Visee } from '../lib/marche';
 import { garderPoint, points } from '../lib/points';
+import { eauDePluie } from '../lib/pluie';
 import { pref, setPref } from '../lib/prefs';
 import { rappel } from '../lib/rappel';
 import { signaux } from '../lib/signaux';
 import { trace } from '../lib/trace';
-import { Brut, entete, html, ico } from './html';
+import { Brut, enJours, entete, html, ico, nb } from './html';
 
 /** Outils qui se servent du cell lui-même : lampe, son, boussole, inclinaison, heure du soleil. */
 interface Lien { redessiner: () => void; avis: (t: string) => void; dest: () => (Pos & { nom: string }) | null; aller: (h: string) => void }
@@ -28,6 +29,7 @@ export function vueOutils(sous?: string): Brut {
   if (sous === 'marche') return vueMarche();
   if (sous === 'visee') return vueVisee();
   if (sous === 'pente') return vuePente();
+  if (sous === 'pluie') return vuePluie();
   const s = gps.fix && soleil(Date.now(), gps.fix);
   return html`${entete('Outils', true)}${boutonsSignaux()}
     <p class="note">Le sifflet donne trois coups, puis recommence. Monte le volume au maximum. Un vrai sifflet porte plus loin et ne vide pas la pile.</p>
@@ -35,6 +37,7 @@ export function vueOutils(sous?: string): Brut {
       ${ligne('#/outils/marche', 'Combien de temps à pied', 'Avec les enfants, les sacs et les montées')}
       ${ligne('#/outils/visee', 'Situer ce que je vois', 'Fumée, tour, lumière au loin, ou ma propre position sans GPS')}
       ${ligne('#/outils/pente', 'Mesurer une pente', 'Risque d’avalanche, terrain pour un abri')}
+      ${ligne('#/outils/pluie', 'Eau de pluie', 'Combien de litres mon toit peut donner')}
       ${ligne('#/trajet', 'Revenir sur mes pas', 'Noter mon chemin en marchant')}</ul>`;
 }
 
@@ -91,6 +94,25 @@ function majMarche() {
   document.querySelector('#duree')!.innerHTML = duree(n(d.km), Math.max(0, n(d.montee)), d.terrain as Terrain, [...famille.personnes.map((p) => ageDe(p)).filter((a) => a >= 12), ...(d.jeune.trim() ? [n(d.jeune)] : [])], Math.max(0, n(d.kg))).s;
 }
 
+// ------------------------------------------------------------------ Eau de pluie
+interface MonToit { m2: number; place: number }
+const monToit = () => pref<MonToit>('toit', { m2: 80, place: 0 });
+let mm = 10;
+const resultatPluie = (): Brut => {
+  const t = monToit(); if (!(t.m2 > 0) || !(mm > 0)) return html`<p class="note">Écris la surface et la pluie.</p>`;
+  const r = eauDePluie({ m2: t.m2, mm, place: t.place || undefined }), j = Math.floor(r.garde / eauParJour(inventaire.foyer()));
+  if (!r.tombe) return html`<p class="note">Trop peu de pluie : tout sert à rincer le toit.</p>`;
+  return html`<section class="ici"><p class="grand">${nb(r.garde)} L</p><p>${j ? `${enJours(j)} d’eau pour ta maison, une fois traitée.` : 'Moins d’un jour d’eau pour ta maison.'}</p>${r.perdu ? html`<p>${nb(r.perdu)} L déborderont, faute de contenants.</p>` : html`<p>Il te faut des contenants pour tout ça : ${Math.ceil(r.garde / 200)} ${r.garde > 200 ? 'barils' : 'baril'} de 200 L.</p>`}</section>
+    <p>Laisse couler les ${nb(r.rincage)} premiers litres : ils lavent le toit.</p><button class="principal large" data-a="pluie-noter" data-v="${r.garde}">Ajouter ${nb(r.garde)} L à l’inventaire</button><p class="note">Ajoute seulement ce que tu as vraiment ramassé. L’eau sera notée « à traiter » et fixe à la maison.</p>`;
+};
+const vuePluie = () => { const t = monToit(); return html`${entete('Eau de pluie', true)}<form id="pluie"><div class="deux"><label>Toit vu d’en haut, en m²<input name="m2" inputmode="decimal" value="${nb(t.m2)}"></label><label>Pluie, en mm<input name="mm" inputmode="decimal" value="${nb(mm)}"></label></div>
+    <label>Contenants vides, en litres<input name="place" inputmode="decimal" value="${t.place ? nb(t.place) : ''}" placeholder="Vide : assez pour tout"></label></form><div id="eau-toit">${resultatPluie()}</div>
+    <p class="note">Longueur par largeur de la maison, sans compter la pente. Une bonne averse donne 5 à 15 mm. J’enlève 20 % pour les pertes.</p><a class="bouton" href="#/guide/eau-pluie">Comment la ramasser et la traiter</a>`; };
+function lirePluie(f: HTMLFormElement) {
+  const d = new FormData(f), n = (k: string) => Math.min(1e5, Math.max(0, Number(String(d.get(k)).replace(/[\s\u00a0]/g, '').replace(',', '.')) || 0));
+  mm = Math.min(500, n('mm')); setPref('toit', { m2: n('m2'), place: n('place') }); document.querySelector('#eau-toit')!.innerHTML = resultatPluie().s;
+}
+
 // ------------------------------------------------------------------ Visées
 let visees: Visee[] = [], sansGps = false;
 const capMaintenant = () => gps.boussole;
@@ -125,7 +147,7 @@ export function majOutils() {
 }
 /** En quittant la page : le GPS et les signaux ne doivent pas rester allumés sans qu'on le voie. */
 export const quitterOutils = () => { signaux.arreter(); };
-export const saisieOutils = (e: HTMLInputElement) => { if (e.closest('#marche')) { e.dataset.touche = '1'; majMarche(); } else if (e.closest('#demi-tour')) garderTour(lireTour()); };
+export const saisieOutils = (e: HTMLInputElement) => { const p = e.closest<HTMLFormElement>('#pluie'); if (p) return lirePluie(p); if (e.closest('#marche')) { e.dataset.touche = '1'; majMarche(); } else if (e.closest('#demi-tour')) garderTour(lireTour()); };
 
 export const ACTIONS_OUTILS: Record<string, (v: string) => unknown> = {
   lampe: async (v) => { const m = v as 'fixe' | 'sos'; await signaux.allumer(signaux.lampe === m ? 'non' : m); l.redessiner(); },
@@ -137,6 +159,11 @@ export const ACTIONS_OUTILS: Record<string, (v: string) => unknown> = {
     await signaux.aviser(Math.round(h), 'Fais demi-tour maintenant', `Il fera noir à ${hm(s.noir)}. Le retour est aussi long que l’aller.`); garderTour({ ...t, avis: h });
   },
   'tour-annuler': async () => { await signaux.aviser(0); garderTour(lireTour()); },
+  'pluie-noter': (v) => {
+    const a = inventaire.articles.find((x) => x.type === 'eau' && x.nom === 'Eau de pluie' && x.eau === 'traiter' && !x.format);
+    if (a) inventaire.changer(a.id, +v); else inventaire.enregistrer({ type: 'eau', nom: 'Eau de pluie', qte: +v, eau: 'traiter', emporte: 0, dans: 'maison' });
+    l.avis('Ajouté à l’inventaire, à traiter avant de boire.'); l.aller('#/inventaire');
+  },
   'visee-mode': async (v) => { visees = []; sansGps = !!v; l.redessiner(); },
   'visee-noter': () => {
     const c = capMaintenant(); if (c === null) { l.avis('Pas de boussole pour l’instant. Bouge le cell en forme de 8.'); return; }

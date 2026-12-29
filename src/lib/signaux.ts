@@ -1,7 +1,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 
 /** Lampe, sifflet et avis de demi-tour (OutilsPlugin.kt). Sans lampe, c'est l'écran qui clignote. */
-const natif = registerPlugin<{ lampe(o: { mode: 'non' | 'fixe' | 'sos' }): Promise<{ oui: boolean }>; avis(o: { quand: number; titre: string; texte: string }): Promise<void> }>('Outils');
+const natif = registerPlugin<{ lampe(o: { mode: 'non' | 'fixe' | 'sos' }): Promise<{ oui: boolean }>; avis(o: { quand: number; titre: string; texte: string; id: number }): Promise<void> }>('Outils');
 const surCell = Capacitor.isNativePlatform();
 
 /** SOS en morse : allumé, éteint, en unités de 200 ms. */
@@ -46,6 +46,6 @@ export const signaux = {
   },
   arreter() { if (this.lampe !== 'non') void this.allumer('non'); if (this.siffle) this.siffler(false); },
   /** 0 retire l'avis. Android peut le donner quelques minutes en retard, écran éteint. */
-  aviser: (quand: number, titre = '', texte = '') => (surCell ? natif.avis({ quand, titre, texte }) : Promise.resolve()),
+  aviser: (quand: number, titre = '', texte = '', /** 6 : demi-tour. 7 : rendez-vous radio. */ id = 6) => (surCell ? natif.avis({ quand, titre, texte, id }) : Promise.resolve()),
   avisPossible: surCell,
 };

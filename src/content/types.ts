@@ -13,13 +13,13 @@ export interface Guide {
   etapes: string[];
   eviter?: string[];
   savoir?: string[];
-  outil?: 'metronome' | 'signaux';
+  outil?: 'metronome' | 'signaux' | 'pluie' | 'doses';
   /** Vide = rédigé sans source officielle; l'app l'affiche. */
   sources: string[];
 }
 
 export const CATEGORIES: { id: Categorie; nom: string; desc: string }[] = [
-  { id: 'soins', nom: 'Premiers soins', desc: 'Blessures, malaises, froid, chaleur' },
+  { id: 'soins', nom: 'Soins', desc: 'Blessures, malaises, fièvre, gastro' },
   { id: 'sinistres', nom: 'Sinistres', desc: 'Feu, inondation, tornade, fuite toxique' },
   { id: 'eau', nom: 'Eau', desc: 'Trouver, traiter, conserver' },
   { id: 'nourriture', nom: 'Nourriture', desc: 'Garder, jeter, cuisiner, rationner' },

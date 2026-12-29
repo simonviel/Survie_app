@@ -38,6 +38,11 @@ try {
   await p.evaluate(() => [...document.querySelectorAll('.liste a')].find((x) => x.innerText.includes('Tom')).click()); await att(400);
   await p.$eval('#besoins [value=diabete-insuline]', (e) => { e.checked = true; }); await p.$eval('#besoins [value=vegetarien]', (e) => { e.checked = true; }); await photo('f2-besoins');
   await remplir('besoins', { medicaments: 'Fauxmédic', notes: 'NOTE-PRIVÉE' });
+  // Carnet de doses, dans le coffre.
+  await p.evaluate(() => [...document.querySelectorAll('.liste a')].find((x) => x.innerText.includes('Tom')).click()); await att(400);
+  await p.click('[data-a="dose"]'); await remplir('dose', { nom: 'Sirop-FAUXDOSE <b>', dose: '5 ml', heures: '4', max: '2' }); verifier('médicament au carnet', /Sirop-FAUXDOSE <b>, 5 ml\s*Aucune prise notée/.test(await texte()));
+  await p.click('[data-a="dose-prise"]'); await att(300); await p.$eval('#dose-prise button', (b) => b.click()); await att(1200); verifier('prochaine heure permise', /Pas avant (demain à )?\d+ h \d\d\s*Dernière : \d+ h \d\d\. 1 en 24 heures/.test(await texte())); await photo('f4-doses');
+  await p.click('[data-a="dose-prise"]'); await att(300); verifier('trop tôt', /Trop tôt/.test(await texte())); await photo('f5-trop-tot'); await p.$eval('#dose-prise button', (b) => b.click()); await att(1200); verifier('maximum atteint', /maximum de 2 en 24 heures atteint/.test(await texte()));
   await page('#/inventaire'); const inv = await texte(); await photo('f3-inventaire');
   verifier('inventaire selon la famille', /Insuline[^\n]*\s*Il t’en faut 14 jours/.test(inv) && /Repas végétariens\s*Il t’en faut 4\s290 kcal/.test(inv) && /Eau potable\s*Il t’en faut 36 L/.test(inv) && /Lait maternisé/.test(inv) && /Fauxmédic/.test(inv) && /1 adulte, 1 enfant, 1 bébé/.test(inv));
   verifier('aucune note ni nom lié aux besoins en clair', await p.evaluate(() => !JSON.stringify(localStorage).includes('NOTE-PRIV') && !/Tom|Zoé|Léa/.test(localStorage['survie.familleSpecial'])));
@@ -51,7 +56,7 @@ try {
   await page('#/coffre'); verifier('besoins absents de la liste du coffre', !/Besoins de la famille/.test(await texte()));
 
   const brut = await p.evaluate(() => new Promise((ok) => { const r = indexedDB.open('survie'); r.onsuccess = () => { const g = r.result.transaction('coffre').objectStore('coffre').getAll(); g.onsuccess = () => ok(g.result.map((x) => [x.fiche?.d, x.contenu?.d].filter(Boolean).map((b) => new TextDecoder('latin1').decode(b)).join('')).join('')); }; }));
-  verifier('rien en clair dans la base', brut.length > 1000 && !/Permis|Bail|FAUX|JFIF|%PDF|NOTE-PRIV|diabete/.test(brut));
+  verifier('rien en clair dans la base', brut.length > 1000 && !/Permis|Bail|FAUX|JFIF|%PDF|NOTE-PRIV|diabete/.test(brut) && await p.evaluate(() => !JSON.stringify(localStorage).includes('FAUXDOSE')));
   await p.click('[data-a="coffre-sauver"]'); await att(1500); const f = readdirSync(dl).find((x) => x.endsWith('.coffre'));
   verifier('copie enregistrée', !!f); verifier('rien en clair dans la copie', !/Permis|FAUX/.test(readFileSync(`${dl}/${f}`, 'utf8')));
   await p.$eval('#coffre-changer', (e) => { e.closest('details').open = true; }); await remplir('coffre-changer', { ancienne: P, phrase: P2, encore: P2 }); verifier('phrase changée', /Phrase changée/.test(await avis()));

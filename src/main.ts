@@ -16,6 +16,7 @@ import { detaillee, trous } from './lib/trous';
 import { coffre } from './lib/coffre';
 import { defautPhrase } from './lib/coffre-chiffre';
 import { ageDe, BESOINS, famille, groupe, resumer, type Personne } from './lib/famille';
+import { dernieres24, oublier, prendre, prochaine, type Dose } from './lib/doses';
 import { ALIMENTS } from './content/aliments';
 import { CONSO, GAZ_PETITE, HEURES_JOUR, traiteParUnite, type Genre as GenreTraitement } from './lib/systeme';
 import { apport, enLitres, enVolume, JOURS_CONGELE, poids as poidsArticle, TROP_LOURD_KG, type UniteVolume, type UsageEau, EAU_A_BOIRE, eauParJour, endroit, estNourriture, inventaire, kcalEmballage, kcalParJour, JOURS_SAC, joursAvant, lireQuantite, MAISON, perime, prochaineVerif, type Article, type Bilan, type Contenant, type Ligne } from './lib/inventaire';
@@ -44,7 +45,10 @@ import { chercher, normaliser } from './lib/recherche';
 import { longueur, retourVers, trace } from './lib/trace';
 import { couvre, detail, planifier, supprimerZone, telecharger, zones, type Avancement, type Bbox, type Zone } from './lib/tuiles';
 import { bluetooth, horsLigne, installee, iphone, surWeb } from './lib/web';
-import { entete, Brut, html, ico } from './ui/html';
+import { entete, Brut, enJours, html, ico, jaugeJours, jusquau, nb } from './ui/html';
+import { ACTIONS_JOURNAL, brancherJournal, noterJournal, resumeJournal, vueJournal } from './ui/journal';
+import { ecrireHeures, lireHeures, prochainRdv } from './lib/rdv-radio';
+import { signaux } from './lib/signaux';
 import { ACTIONS_OUTILS, boutonsSignaux, brancherOutils, majOutils, quitterOutils, saisieOutils, vueOutils } from './ui/outils';
 import type * as CarteUI from './ui/carte';
 
@@ -150,7 +154,7 @@ function tetePanne(): Brut {
   };
   return html`<section class="chrono"><h2>Sans courant depuis ${duree(e)}</h2>
     <ul class="jauges">${barre('Frigo fermé', 4, 'à trier')}${barre('Congélateur à moitié plein', 24, 'à trier')}${barre('Congélateur plein', 48, 'à trier')}</ul>
-    <div class="deux"><a class="bouton" href="#/guide/frigo">Quoi garder, quoi jeter</a><button data-a="fin-panne">Le courant est revenu</button></div></section>`;
+    <div class="deux"><a class="bouton" href="#/guide/frigo">Quoi garder, quoi jeter</a><button data-a="fin-panne">Le courant est revenu</button></div>${resumeJournal()}</section>`;
 }
 
 /** « 3,2 km au nord », ou « tu y es » quand la distance se perd dans l'erreur du GPS. */
@@ -250,7 +254,7 @@ function vueGuide(id: string): Brut {
   if (!g) return html`${entete('Guide introuvable', true)}<a class="bouton" href="#/guides">Voir tous les guides</a>`;
   return html`<article class="guide">${entete(g.titre, true)}${blocSinistre(id)}
     ${g.quand ? html`<p class="quand">${g.quand}</p>` : ''}${g.appel ? html`<p class="appel">${g.appel}</p>` : ''}
-    ${g.outil === 'signaux' ? boutonsSignaux() : g.outil ? html`<button class="principal metronome" data-a="metronome" aria-pressed="${!!metronome}">${metronome ? 'Arrêter le rythme' : 'Donner le rythme (110 par minute)'}</button>` : ''}
+    ${g.outil === 'doses' ? html`<a class="bouton principal" href="#/famille">Noter une dose dans le carnet</a><p class="note">Choisis la personne. Le carnet est dans le coffre chiffré.</p>` : g.outil === 'pluie' ? html`<a class="bouton principal" href="#/outils/pluie">Calculer ce que mon toit donne</a>` : g.outil === 'signaux' ? boutonsSignaux() : g.outil ? html`<button class="principal metronome" data-a="metronome" aria-pressed="${!!metronome}">${metronome ? 'Arrêter le rythme' : 'Donner le rythme (110 par minute)'}</button>` : ''}
     ${DESSINS[g.id] ? html`${new Brut(DEFS)}<ol class="etapes-dessin">${g.etapes.map((e, i) => html`<li>${libres?.etapes[i] ? imageLibre(libres.etapes[i]) : html`<svg class="dessin" viewBox="0 0 320 240" aria-hidden="true">${new Brut(DESSINS[g.id][i].svg)}</svg>`}<h3>${DESSINS[g.id][i].bref}</h3><p>${e}</p></li>`)}</ol>` : html`<ol>${g.etapes.map((e, i) => html`<li>${libres?.etapes[i] ? html`<div>${e}${imageLibre(libres.etapes[i])}</div>` : e}</li>`)}</ol>`}
     ${libres?.plus?.map((i) => html`<figure class="plus">${imageLibre(i)}<figcaption>${i.legende ?? ''}</figcaption></figure>`) ?? ''}
     <div id="mes-images" data-guide="${g.id}"></div>
@@ -314,8 +318,6 @@ function vueLivres(): Brut {
 const ilYA = (t: number) => { const m = Date.now() - t; return m < 12e4 ? 'à l’instant' : `il y a ${duree(m)}`; };
 const alertesActives = (m: Meteo) => m.alertes.filter((a) => !a.expire || a.expire > Date.now());
 // ------------------------------------------------------------------ Inventaire
-const nb = (n: number) => n.toLocaleString('fr-CA', { maximumFractionDigits: 2 }).replace(/[\u00a0\u202f]/g, '\u00a0');
-const enJours = (n: number) => `${n} ${n > 1 ? 'jours' : 'jour'}`;
 const quand = (d: string) => { const j = joursAvant(d); return j < 0 ? `Périmé depuis ${enJours(-j)}` : j === 0 ? 'Expire aujourd’hui' : `Expire dans ${enJours(j)}`; };
 function tuileSacs(): Brut {
   const l = inventaire.sacs(), v = inventaire.aVerifier().length;
@@ -357,8 +359,6 @@ function besoinsDuSac(c: Contenant) {
   const p = inventaire.proprietaire(c);
   return resumer({ ...coffre.besoins, personnes: p ? [p] : famille.personnes });
 }
-const jaugeJours = (nom: string, j: number, but: number) => html`<li class="${j >= but ? '' : 'court'}"><span>${nom}</span><b>${enJours(j)}</b><i style="--p:${Math.min(1, j / but)}"></i></li>`;
-const jusquau = (j: number) => { const d = new Date(); d.setDate(d.getDate() + j); return d.toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }); };
 /** Ce qui dépend d'autre chose : eau et traitement, nourriture sèche et feu, congelé et génératrice. */
 function vueLiens(): Brut {
   const s = inventaire.systeme(), c = inventaire.cuisson(), e = s.eau, r = inventaire.reglages, l: Brut[] = [], conseils = inventaire.conseils();
@@ -489,6 +489,14 @@ function vueTrajet(): Brut {
 
 // ------------------------------------------------------------------ Plan familial
 const telephones = (t: string) => new Brut(html`${t}`.s.replace(/\+?\d[\d ().-]{6,}\d/g, (n) => `<a href="tel:${n.replace(/[^\d+]/g, '')}">${n}</a>`));
+const aRdv = (t: number) => { const d = new Date(t); return `${d.getDate() === new Date().getDate() ? '' : 'demain à '}${ecrireHeures([d.getHours() * 60 + d.getMinutes()])}`; };
+function blocRadio(p: Plan): Brut {
+  const t = prochainRdv(p.radioHeures); if (!t && !p.radioCanal) return html``;
+  const mis = pref<number>('rdvRadio', 0) === t;
+  return html`<h2>Rendez-vous radio</h2><p class="texte-piece"><b>${p.radioCanal || 'Canal à choisir'}</b>${p.radioHeures ? `\nÀ ${p.radioHeures}` : ''}${t ? `\nProchain : ${t < Date.now() ? 'maintenant' : aRdv(t)}` : ''}</p>
+    ${t && t > Date.now() && signaux.avisPossible ? html`<button data-a="rdv-radio" data-v="${mis ? 0 : t}">${mis ? 'Annuler l’avis' : 'M’avertir au prochain'}</button>` : ''}
+    <p class="note">Personne au rendez-vous? Réessaie au suivant, avant de partir à sa recherche. Un walkie-talkie porte souvent à 1 ou 2 km en ville, plus loin d’une hauteur.</p>`;
+}
 function vuePlan(sous?: string): Brut {
   const p = plan.lire();
   if (sous === 'modifier' || !plan.existe()) return html`${entete('Plan familial', true)}
@@ -499,12 +507,14 @@ function vuePlan(sous?: string): Brut {
       <h2>Qui appeler</h2><label>Personne hors de la région, que tout le monde appelle<input name="hors" maxlength="60" value="${p.hors}"></label><label>Son numéro<input name="horsTel" maxlength="30" inputmode="tel" value="${p.horsTel}"></label>
       <label>Autres contacts, un par ligne avec le numéro<textarea name="contacts" rows="4" maxlength="500">${p.contacts}</textarea></label>
       <label>Enfants : école, garderie, qui va les chercher<textarea name="enfants" rows="3" maxlength="500">${p.enfants}</textarea></label>
-      <label>Si on ne peut pas se joindre<textarea name="consigne" rows="3" maxlength="500" placeholder="On va au point 2 à midi et à 18 h">${p.consigne}</textarea></label><button class="principal">Enregistrer le plan</button></form>`;
+      <label>Si on ne peut pas se joindre<textarea name="consigne" rows="3" maxlength="500" placeholder="On va au point 2 à midi et à 18 h">${p.consigne}</textarea></label>
+      <h2>Rendez-vous radio</h2><p class="note">Pour des walkies-talkies ou MeshCore. Chacun allume sa radio aux mêmes heures, écoute 10 minutes, puis l’éteint. Les piles durent beaucoup plus longtemps.</p>
+      <label>Canal et code<input name="radioCanal" maxlength="60" value="${p.radioCanal}" placeholder="Canal 5, sans code"></label><label>Heures d’écoute<input name="radioHeures" maxlength="120" value="${p.radioHeures}" placeholder="8 h, 12 h, 20 h"></label><button class="principal">Enregistrer le plan</button></form>`;
   const bloc = (t: string, v: string) => (v ? html`<h2>${t}</h2><p class="texte-piece">${telephones(v)}</p>` : '');
   return html`${entete('Plan familial', true)}
     <h2>Où se retrouver</h2><ol class="rdv">${p.rdv.map((r, i) => (r.texte || r.pos ? html`<li><span><small>${RDV[i]}</small><b>${r.texte || 'Point sur la carte'}</b></span>${r.pos ? html`<button data-a="plan-aller" data-v="${i}">Y aller</button>` : ''}</li>` : html`<li class="note"><span><small>${RDV[i]}</small>À choisir</span></li>`))}</ol>
     ${p.hors || p.horsTel ? html`<h2>Tout le monde appelle</h2><p class="texte-piece">${p.hors} ${telephones(p.horsTel)}</p>` : ''}
-    ${bloc('Contacts', p.contacts)}${bloc('Enfants', p.enfants)}${bloc('Si on ne peut pas se joindre', p.consigne)}
+    ${bloc('Contacts', p.contacts)}${bloc('Enfants', p.enfants)}${bloc('Si on ne peut pas se joindre', p.consigne)}${blocRadio(p)}
     <div class="deux"><button class="principal" data-a="plan-partager">${ico('envoyer')}Envoyer</button><a class="bouton" href="#/plan/modifier">Modifier</a></div><button class="discret" data-a="plan-coller">Coller un plan reçu</button>
     <p class="note">Modifié ${ilYA(p.change)}. Un texto passe souvent quand un appel ne passe plus.</p>`;
 }
@@ -631,12 +641,26 @@ function vueFamille(id?: string): Brut {
     ${famille.animaux ? html`<p class="note">Leur nourriture s’ajoute à ta liste. Prévois aussi leur eau, elle n’est pas dans le calcul.</p>` : ''}
     <p class="note">Les noms et les âges restent sur ce téléphone. Les besoins de santé vont dans le coffre chiffré.</p>`;
 }
+const aHeure = (t: number) => { const d = new Date(t), j = d.toDateString() === new Date().toDateString() ? '' : d.getTime() > Date.now() ? 'demain à ' : `${d.toLocaleDateString('fr-CA', { weekday: 'long' })} à `; return `${j}${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`; };
+const lesDoses = () => (coffre.besoins.doses ??= []);
+const quandDose = (d: Dose) => { const x = prochaine(d); return x ? html`<small class="alerte">Pas avant ${aHeure(x.quand)}${x.raison === 'max' ? `, maximum de ${d.max} en 24 heures atteint` : ''}</small>` : html`<small>${d.prises.length ? 'Permis maintenant' : 'Aucune prise notée'}</small>`; };
+function carnet(p: Personne): Brut {
+  const l = lesDoses().filter((d) => d.a === p.id);
+  return html`<h2>Carnet de doses</h2>${l.length ? html`<ul class="liste">${l.map((d) => html`<li class="article"><button class="ligne" data-a="dose" data-v="${d.id}"><span><b>${d.nom}${d.dose ? `, ${d.dose}` : ''}</b>${quandDose(d)}${d.prises.length ? html`<small>Dernière : ${aHeure(d.prises.at(-1)!)}. ${dernieres24(d)} en 24 heures</small>` : ''}</span></button><button data-a="dose-prise" data-v="${d.id}">Donner</button></li>`)}</ul>` : html`<p class="note">Note chaque prise ici : la prochaine heure permise s’affiche, et personne ne double la dose.</p>`}
+    <button data-a="dose" data-c="${p.id}">Ajouter un médicament</button>`;
+}
+function feuilleDose(a: string, d?: Dose) {
+  feuille(html`<h2>${d ? 'Modifier' : 'Ajouter un médicament'}</h2><p class="note">Recopie l’étiquette ou l’ordonnance. L’app ne vérifie pas la dose.</p><form id="dose" data-id="${d?.id ?? ''}" data-pour="${a}"><label>Nom<input name="nom" required maxlength="60" value="${d?.nom ?? ''}"></label><label>Dose à chaque prise<input name="dose" maxlength="40" value="${d?.dose ?? ''}" placeholder="1 comprimé, 5 ml"></label>
+    <div class="deux"><label>Heures entre deux prises<input name="heures" required inputmode="decimal" value="${d ? nb(d.heures) : ''}"></label><label>Prises au plus en 24 h<input name="max" required inputmode="numeric" value="${d?.max || ''}"></label></div><button class="principal">Enregistrer</button></form>
+    ${d?.prises.length ? html`<h2>Prises notées</h2><p>${d.prises.slice(-12).reverse().map(aHeure).join('; ')}</p><button class="discret" data-a="dose-oublier" data-v="${d.id}">Effacer la dernière prise</button>` : ''}${d ? html`<button class="discret" data-a="dose-effacer" data-v="${d.id}">Retirer du carnet</button>` : ''}`);
+}
+const garderDoses = async (l: Dose[]) => { coffre.besoins.doses = l; await coffre.garderBesoins(); };
 function vueBesoins(p: Personne): Brut {
-  const tete = html`${entete(p.nom, true)}<div class="reglage"><span>${ageTexte(p)}</span><button data-a="personne" data-v="${p.id}">Modifier</button></div><h2>Besoins particuliers</h2>`;
+  const haut = html`${entete(p.nom, true)}<div class="reglage"><span>${ageTexte(p)}</span><button data-a="personne" data-v="${p.id}">Modifier</button></div>`, tete = html`${haut}<h2>Besoins particuliers et carnet de doses</h2>`;
   if (!coffre.existe) return html`${tete}<p class="note">Les besoins de santé sont gardés dans le coffre chiffré. Crée-le d’abord, puis reviens ici.</p><a class="bouton principal" href="#/coffre">Créer le coffre</a>`;
   if (!coffre.ouvert) return html`${tete}<p class="note">Ouvre le coffre pour les voir ou les changer.</p><form id="coffre-ouvrir">${champPhrase('phrase', 'Phrase secrète')}<button class="principal">Ouvrir</button></form>`;
   const f = coffre.besoins.fiches[p.id] ?? { choix: [], medicaments: '', notes: '' };
-  return html`${tete}<form id="besoins" data-id="${p.id}"><div>${BESOINS.map((b) => html`<label class="case"><input type="checkbox" name="choix" value="${b.id}" ${f.choix.includes(b.id) ? 'checked' : ''}><span>${b.nom}</span></label>`)}</div>
+  return html`${haut}${carnet(p)}<h2>Besoins particuliers</h2><form id="besoins" data-id="${p.id}"><div>${BESOINS.map((b) => html`<label class="case"><input type="checkbox" name="choix" value="${b.id}" ${f.choix.includes(b.id) ? 'checked' : ''}><span>${b.nom}</span></label>`)}</div>
     <label>Médicaments à toujours avoir, un par ligne<textarea name="medicaments" rows="3">${f.medicaments}</textarea></label>
     <label>Notes : doses, allergies, médecin, pharmacie<textarea name="notes" rows="4">${f.notes}</textarea></label><button class="principal">Enregistrer</button></form>
     <p class="note">L’inventaire affichera quoi avoir, comme « Insuline, 14 jours », sans dire pour qui, même quand le coffre est fermé. Cette liste est générale : fais-la vérifier par ton pharmacien.</p>`;
@@ -1106,7 +1130,7 @@ function dessiner(garderDefil = false) {
   if (r === 'carte') { void montrerCarte(a, b, route()[3], route()[4]); return; }
   $('#carte').hidden = true;
   if (!garderDefil) fermer();
-  const vues: Record<string, () => Brut> = { '': vueAccueil, listes: vueListes, lieux: vueLieux, trajet: vueTrajet, plan: () => vuePlan(a), proches: () => vueMesProches(a), guides: () => vueGuides(a), guide: () => vueGuide(a), urgence: vueUrgence, sinistres: vueSinistres, outils: () => vueOutils(a), fiche: vueFiche, livres: vueLivres, radio: vueRadio, inventaire: () => vueInventaire(a), sacs: vueSacs, coffre: () => vueCoffre(a), famille: () => vueFamille(a), messages: () => vueMessages(a ?? 'loin', b) };
+  const vues: Record<string, () => Brut> = { '': vueAccueil, listes: vueListes, lieux: vueLieux, trajet: vueTrajet, plan: () => vuePlan(a), proches: () => vueMesProches(a), guides: () => vueGuides(a), guide: () => vueGuide(a), urgence: vueUrgence, sinistres: vueSinistres, outils: () => vueOutils(a), journal: vueJournal, fiche: vueFiche, livres: vueLivres, radio: vueRadio, inventaire: () => vueInventaire(a), sacs: vueSacs, coffre: () => vueCoffre(a), famille: () => vueFamille(a), messages: () => vueMessages(a ?? 'loin', b) };
   v.innerHTML = (vues[r] ?? vueAccueil)().s;
   if (viseur) { $('#viseur')?.append(viseur.video); void viseur.video.play().catch(() => {}); }
   v.scrollTop = garderDefil ? y : 0;
@@ -1163,6 +1187,11 @@ const ACTIONS: Record<string, Action> = {
   retour: () => { if (history.length > 1) history.back(); else aller('#/'); },
   coche: (v) => { if (coches.has(v)) coches.delete(v); else coches.add(v); setPref('coches', [...coches]); dessiner(true); },
   decocher: () => { const ids = PHASES[mode].flatMap((p) => p.taches.map((t) => t.id)); coches = new Set([...coches].filter((c) => !ids.includes(c))); setPref('coches', [...coches]); dessiner(true); },
+  'rdv-radio': async (v) => {
+    const t = +v, p = plan.lire();
+    if (t && !(await rappel.permettre())) { avis('Les avis sont bloqués. Permets-les dans les réglages Android de Survie.'); return; }
+    await signaux.aviser(t && Math.max(Date.now() + 1000, t - 3 * 60_000), 'Rendez-vous radio', `À ${t ? aRdv(t) : ''}${p.radioCanal ? `, ${p.radioCanal}` : ''}. Allume ta radio.`, 7); setPref('rdvRadio', t); dessiner(true);
+  },
   'debut-panne': (v) => { debutPanne = Date.now() - +v * 36e5; setPref('debutPanne', debutPanne); dessiner(true); },
   'fin-panne': () => { debutPanne = null; setPref('debutPanne', null); dessiner(true); },
   gps: async () => { await (gps.actif && !gps.auto ? arreterGps() : demarrerGps()); if (!route()[0]) majIci(); },
@@ -1176,7 +1205,7 @@ const ACTIONS: Record<string, Action> = {
   'position-stop': () => position.arreter(),
   'position-maintenant': () => position.envoyer(),
   'je-pars': () => { mode = 'bugout'; setPref('mode', mode); aller('#/listes'); },
-  ...ACTIONS_OUTILS,
+  ...ACTIONS_OUTILS, ...ACTIONS_JOURNAL,
   'qr-lire': () => lireCamera(),
   'qr-fin': () => { finQr(); dessiner(); },
   'partage-renvoyer': async () => { if (!(await partager(enMessage(fichierPret)))) await envoyerTexte(enMessage(fichierPret), 'Message copié. Colle-le dans Messenger.'); },
@@ -1244,6 +1273,14 @@ const ACTIONS: Record<string, Action> = {
   'effacer-article': (v, e) => { if (!confirmer(e)) return; inventaire.effacer(v); fermer(); dessiner(true); },
   personne: (v) => feuillePersonne(famille.personnes.find((p) => p.id === v)),
   animaux: () => { famille.avecAnimaux(!famille.animaux); dessiner(true); },
+  dose: (v, e) => { const d = lesDoses().find((x) => x.id === v); feuilleDose(d?.a ?? e.dataset.c!, d); },
+  'dose-prise': (v) => {
+    const d = lesDoses().find((x) => x.id === v); if (!d) return; const x = prochaine(d), n = new Date();
+    feuille(html`<h2>${d.nom}</h2>${d.dose ? html`<p><b>${d.dose}</b></p>` : ''}${x ? html`<p class="alerte">Trop tôt. Prochaine prise permise : ${aHeure(x.quand)}${x.raison === 'max' ? `, à cause du maximum de ${d.max} en 24 heures` : ''}.</p>` : ''}
+      <form id="dose-prise" data-id="${v}"><label>Heure de la prise<input type="time" name="h" required value="${`${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`}"></label><button class="${x ? '' : 'principal'}">${x ? 'C’est déjà donné, noter quand même' : 'Noter cette prise'}</button></form>`);
+  },
+  'dose-oublier': async (v) => { await garderDoses(lesDoses().map((d) => (d.id === v ? oublier(d) : d))); fermer(); dessiner(true); },
+  'dose-effacer': async (v, e) => { if (!confirmer(e)) return; await garderDoses(lesDoses().filter((d) => d.id !== v)); fermer(); dessiner(true); },
   'effacer-personne': async (v, e) => {
     if (!confirmer(e)) return;
     famille.remplacer(famille.personnes.filter((p) => p.id !== v)); fermer();
@@ -1299,7 +1336,8 @@ document.addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const f = ev.target as HTMLFormElement, d = Object.fromEntries(new FormData(f)) as Record<string, string>;
   const [, onglet, fil] = route();
-  if (f.id === 'fiche') { setPref('fiche', d); avis('Fiche enregistrée sur ce téléphone.'); }
+  if (f.id === 'journal') noterJournal(f);
+  else if (f.id === 'fiche') { setPref('fiche', d); avis('Fiche enregistrée sur ce téléphone.'); }
   else if (f.id === 'article') {
     const qte = lireQuantite(d.qte);
     if (qte === null) { avis('Écris une quantité en chiffres, par exemple 6 ou 1,5.'); return; }
@@ -1343,6 +1381,19 @@ document.addEventListener('submit', async (ev) => {
     coffre.besoins.fiches[f.dataset.id!] = { choix: new FormData(f).getAll('choix').map(String), medicaments: d.medicaments.trim(), notes: d.notes.trim() };
     await coffre.garderBesoins(); avis('Enregistré. L’inventaire est à jour.'); aller('#/famille');
   });
+  else if (f.id === 'dose') await essayer(f, async () => {
+    const heures = lireQuantite(d.heures), max = lireQuantite(d.max), l = lesDoses(), avant = l.find((x) => x.id === f.dataset.id);
+    if (!heures || heures > 720) throw new Error('Écris les heures entre deux prises, par exemple 6.');
+    if (!max || max > 48) throw new Error('Écris le nombre de prises au plus en 24 heures, comme sur l’étiquette.');
+    const n: Dose = { id: avant?.id ?? crypto.randomUUID(), a: f.dataset.pour!, nom: d.nom.trim(), dose: d.dose.trim(), heures, max: Math.floor(max) || 1, prises: avant?.prises ?? [] };
+    await garderDoses(avant ? l.map((x) => (x === avant ? n : x)) : [...l, n]); fermer(); dessiner(true);
+  });
+  else if (f.id === 'dose-prise') await essayer(f, async () => {
+    const [h, m] = d.h.split(':').map(Number), t = new Date(); t.setHours(h, m, 0, 0);
+    // Une heure plus tard que maintenant, c'était hier.
+    if (t.getTime() > Date.now() + 60_000) t.setDate(t.getDate() - 1);
+    await garderDoses(lesDoses().map((x) => (x.id === f.dataset.id ? prendre(x, t.getTime()) : x))); fermer(); dessiner(true); avis(`Noté à ${aHeure(t.getTime())}.`);
+  });
   else if (f.id === 'position-auto') {
     const a = new FormData(f).getAll('a').map((cle) => { const c = radio.contacts.find((x) => x.cle === cle)!; return { cle: c.cle, nom: c.nom }; });
     if (!a.length || a.length > MAX_GENS) { avis(a.length ? `Choisis ${MAX_GENS} personnes au plus : le réseau radio est lent et partagé.` : 'Choisis au moins une personne.'); return; }
@@ -1378,7 +1429,7 @@ document.addEventListener('submit', async (ev) => {
   else if (f.id === 'trajet-garder') await essayer(f, async () => { await trace.garder(d.nom.trim()); avis('Trajet gardé.'); dessiner(true); });
   else if (f.id === 'plan') {
     const p = plan.lire();
-    plan.garder({ ...p, rdv: [0, 1, 2].map((i) => { const q = points.find((x) => x.id === d['p' + i]); return { texte: d['r' + i].trim() || (q?.nom ?? ''), ...(q ? { pos: { lat: q.lat, lon: q.lon } } : d['p' + i] === 'meme' && p.rdv[i].pos ? { pos: p.rdv[i].pos } : {}) }; }) as Plan['rdv'], hors: d.hors.trim(), horsTel: d.horsTel.trim(), contacts: d.contacts.trim(), enfants: d.enfants.trim(), consigne: d.consigne.trim() });
+    plan.garder({ ...p, rdv: [0, 1, 2].map((i) => { const q = points.find((x) => x.id === d['p' + i]); return { texte: d['r' + i].trim() || (q?.nom ?? ''), ...(q ? { pos: { lat: q.lat, lon: q.lon } } : d['p' + i] === 'meme' && p.rdv[i].pos ? { pos: p.rdv[i].pos } : {}) }; }) as Plan['rdv'], hors: d.hors.trim(), horsTel: d.horsTel.trim(), contacts: d.contacts.trim(), enfants: d.enfants.trim(), consigne: d.consigne.trim(), radioCanal: d.radioCanal.trim(), radioHeures: ecrireHeures(lireHeures(d.radioHeures)) });
     avis('Plan enregistré. Envoie-le aussi aux autres.'); if (route()[1]) aller('#/plan'); else dessiner();
   }
   else if (f.id === 'plan-recu') await essayer(f, async () => { plan.garder(plan.relire(d.t)); fermer(); dessiner(); avis('Plan ajouté.'); });
@@ -1407,6 +1458,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { if
 void App.addListener('backButton', () => { if (!$('#feuille').hidden) fermer(); else if (route()[0]) history.back(); else void App.minimizeApp(); });
 
 let tGps = 0;
+brancherJournal({ redessiner: () => dessiner(true), avis });
 brancherOutils({ redessiner: () => dessiner(true), avis, dest, aller });
 surGps(() => { if (Date.now() - tGps < 500) return; tGps = Date.now(); if (route()[0] === 'outils') { if (gps.fix && document.querySelector('[data-a="outils-gps"]')) dessiner(true); else majOutils(); return; } if (route()[0] === 'carte') majBarre(); else if (!route()[0]) majIci(); });
 setInterval(() => { if (!route()[0] && mode === 'panne' && debutPanne && !document.hidden) { const s = $('.chrono'); if (s) s.outerHTML = tetePanne().s; } }, 30000);

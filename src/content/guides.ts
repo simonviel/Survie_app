@@ -1,4 +1,6 @@
 import type { Saison } from '../lib/saison';
+import { GUIDES_AUTONOMIE } from './autonomie';
+import { GUIDES_MAISON } from './maison-soins';
 import { GUIDES_SINISTRES } from './sinistres';
 import type { Guide } from './types';
 
@@ -351,6 +353,7 @@ export const GUIDES: Guide[] = [
     eviter: ['Pas d’allumette, de vaseline ni d’alcool sur une tique encore accrochée.', 'N’incise pas et n’aspire pas une morsure de serpent.'],
     sources: [CR],
   },
+  ...GUIDES_MAISON,
   // ---------------------------------------------------------------- Eau
   {
     id: 'eau-traiter', cat: 'eau', titre: 'Rendre l’eau potable',
@@ -831,6 +834,7 @@ export const GUIDES: Guide[] = [
     savoir: ['Sur un canal public, tout le monde peut lire ta position. Préfère un message direct.', 'Aucune radio amateur ou LoRa ne remplace le 911.'],
     sources: ['Documentation MeshCore, docs.meshcore.io'],
   },
+  ...GUIDES_AUTONOMIE,
   ...GUIDES_SINISTRES,
 ];
 

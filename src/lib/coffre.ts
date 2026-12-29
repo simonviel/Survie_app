@@ -57,6 +57,7 @@ export const coffre = {
     this.besoins = p ? JSON.parse(new TextDecoder().decode(await lireContenu(cle!, p))) : { personnes: [], fiches: {} };
     // Une fusion avec un autre téléphone a pu changer l'identifiant d'une personne.
     for (const [vieux, neuf] of Object.entries(pref<Record<string, string>>('personnesAlias', {}))) {
+      for (const d of this.besoins.doses ?? []) if (d.a === vieux) d.a = neuf;
       const f = this.besoins.fiches[vieux]; if (!f) continue;
       this.besoins.fiches[neuf] ??= f; delete this.besoins.fiches[vieux];
       this.besoins.personnes = this.besoins.personnes.map((x) => (x.id === vieux ? { ...x, id: neuf } : x));
@@ -69,7 +70,7 @@ export const coffre = {
   async garderBesoins() {
     if (!cle) throw new Error('Le coffre s’est refermé. Ouvre-le et recommence.');
     const la = new Set(famille.personnes.map((p) => p.id));
-    this.besoins = { personnes: famille.personnes, fiches: Object.fromEntries(Object.entries(this.besoins.fiches).filter(([id]) => la.has(id))) };
+    this.besoins = { personnes: famille.personnes, fiches: Object.fromEntries(Object.entries(this.besoins.fiches).filter(([id]) => la.has(id))), doses: (this.besoins.doses ?? []).filter((d) => la.has(d.a)) };
     const d = new TextEncoder().encode(JSON.stringify(this.besoins));
     await ecrire('coffre', await fermerPiece(cle, BESOINS, { nom: 'Besoins de la famille', type: 'application/json', taille: d.length, temps: Date.now() }, d));
     famille.retenir(this.besoins);

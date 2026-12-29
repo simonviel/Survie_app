@@ -1,3 +1,4 @@
+import type { Dose } from './doses';
 import { pref, setPref } from './prefs';
 
 /** Les gens de la maison. Gardé en clair sur le téléphone, sans rien de médical : les besoins sont dans le coffre. */
@@ -5,7 +6,7 @@ export interface Personne { id: string; nom: string; age: number; /** Moment où
 /** Ce qu'il faut avoir en plus, sans dire pour qui. C'est tout ce qui sort du coffre. */
 export interface Special { id: string; nom: string; unite: string; /** Quantité fixe. */ fixe?: number; /** Repas par jour, comptés aussi dans la nourriture. */ repas?: number; note?: string }
 /** Contenu chiffré : cases cochées, médicaments et notes de chaque personne. */
-export interface Besoins { personnes: Personne[]; fiches: Record<string, { choix: string[]; medicaments: string; notes: string }> }
+export interface Besoins { personnes: Personne[]; fiches: Record<string, { choix: string[]; medicaments: string; notes: string }>; /** Carnet de doses. */ doses?: Dose[] }
 
 export const EAU_PAR_JOUR = 4;
 export const REPAS_PAR_JOUR = 3;

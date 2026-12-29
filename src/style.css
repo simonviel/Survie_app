@@ -311,3 +311,9 @@ canvas.qr { image-rendering: pixelated; width: min(100%, 26rem); border-radius: 
 #flash { position: fixed; inset: 0; z-index: 99; border: 0; border-radius: 0; background: #fff; color: #555; font: 600 1.5rem/1 var(--condense); } #flash.noir { background: #000; }
 #tour > * + *, #duree > * + * { margin-top: .75rem; }
 input[type='time'] { width: 100%; min-height: 3rem; }
+
+/* Journal de panne */
+.prendre { display: grid; grid-template-columns: 1fr 4.5rem 5.2rem; align-items: center; gap: .6rem; margin: 0; padding: .5rem 0; } .prendre small { display: block; color: var(--doux); font-weight: 400; } .prendre input { margin: 0; min-width: 0; text-align: right; }
+.notes li { padding: .6rem 0; } .notes b, .notes small { display: block; } .notes b::first-letter { text-transform: uppercase; } .notes small { color: var(--doux); }
+.chrono > .ligne { margin-top: .6rem; }
+#eau-toit > * + * { margin-top: .75rem; }

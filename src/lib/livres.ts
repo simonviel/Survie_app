@@ -14,6 +14,11 @@ export const CATALOGUE: Offre[] = [
   { id: 'zimgit-food-preparation_en', dossier: 'other', titre: 'Préparer et conserver la nourriture', desc: 'Manuels en anglais', mo: 93 },
   { id: 'zimgit-knots_en', dossier: 'other', titre: 'Nœuds', desc: 'Manuels en anglais', mo: 27 },
   { id: 'zimgit-post-disaster_en', dossier: 'other', titre: 'Après une catastrophe', desc: 'Manuels en anglais', mo: 615 },
+  { id: 'nhs.uk_en_medicines', dossier: 'zimit', titre: 'Médicaments, service de santé britannique', desc: 'En anglais. Noms et doses du Royaume-Uni : ton pharmacien passe avant', mo: 15 },
+  { id: 'usda-2015_en', dossier: 'other', titre: 'Conserves maison, guide USDA', desc: 'En anglais, recettes vérifiées', mo: 19 },
+  { id: 'ham.stackexchange.com_en_all', dossier: 'stack_exchange', titre: 'Radioamateur', desc: 'Questions et réponses, en anglais', mo: 74 },
+  { id: 'outdoors.stackexchange.com_en_all', dossier: 'stack_exchange', titre: 'Plein air', desc: 'Questions et réponses, en anglais', mo: 135 },
+  { id: 'mechanics.stackexchange.com_en_all', dossier: 'stack_exchange', titre: 'Mécanique auto', desc: 'Questions et réponses, en anglais', mo: 326 },
   { id: 'ifixit_fr_all', dossier: 'ifixit', titre: 'Réparations iFixit', desc: 'En français, avec photos', mo: 3480 },
 ];
 
