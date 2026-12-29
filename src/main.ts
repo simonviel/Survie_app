@@ -168,8 +168,11 @@ function blocInstaller(): Brut {
 function blocMaj(): Brut {
   const v = maj.version;
   if (!v?.offerte) return html``;
-  return html`<section class="maj"><p><b>${v.nom ? `Version ${v.nom} prête` : 'Nouvelle version prête'}</b>${v.mo ? ` (${v.mo} Mo)` : ''}. ${v.notes}</p>${maj.erreur ? html`<p class="alerte">${maj.erreur}</p>` : ''}
-    ${maj.pct === null ? html`${maj.prete ? html`<p>Elle s’installera toute seule quand tu quitteras l’app.</p>` : ''}<button data-a="maj">Mettre à jour maintenant</button>` : maj.pct < 100 ? html`<progress value="${maj.pct}" max="100"></progress>` : html`<p>Installation…</p>`}</section>`;
+  const nom = v.nom ? `Version ${v.nom}` : 'Nouvelle version', pese = v.mo ? ` (${v.mo} Mo)` : '';
+  if (maj.pct !== null) return html`<section class="maj"><p><b>${maj.pct < 100 ? `${nom} : téléchargement, ${maj.pct} %` : `${nom} : je termine…`}</b></p><progress value="${maj.pct}" max="100"></progress></section>`;
+  const pret = maj.prete || surWeb;
+  return html`<section class="maj"><p><b>${pret ? `${nom} prête` : `${nom} offerte${pese}`}</b>. ${v.notes}</p>${maj.erreur ? html`<p class="alerte">${maj.erreur}</p>` : maj.attend ? html`<p>${maj.attend}</p>` : maj.prete && v.silencieux ? html`<p>Elle s’installera toute seule quand tu quitteras l’app.</p>` : ''}
+    <button data-a="maj">${pret ? 'Installer maintenant' : maj.erreur ? 'Réessayer' : 'Télécharger et installer'}</button></section>`;
 }
 
 function tetePanne(): Brut {
@@ -1507,6 +1510,7 @@ proches.abonnes.add(rafraichir);
 horsLigne.surChangement = () => { if (!route()[0] || surAccueil() || route()[0] === 'listes') dessiner(true); };
 trace.surChangement = () => { if (route()[0] === 'carte') { if (route()[1] !== 'trajet') ui?.poserChemin(cheminVisible()); } else if (surAccueil()) majIci(); else if (route()[0] === 'trajet' && !document.activeElement?.closest('form') && !document.querySelector('[data-sur]')) dessiner(true); };
 maj.surNouvelle = (v) => avis(`Survie est à jour : version ${v}.`);
+maj.menager = () => !!debutPanne;
 maj.surChangement = () => { const b = $('#maj'); if (b) b.innerHTML = blocMaj().s; };
 livres.abonnes.add(() => { if (route()[0] === 'livres' && !document.querySelector('[data-sur]')) dessiner(true); });
 

@@ -51,6 +51,7 @@ object Installeur {
     }
 
     fun abandonner(c: Context, id: Int) { try { c.packageManager.packageInstaller.abandonSession(id) } catch (_: Exception) { } }
-    /** Restes d'une mise à jour interrompue. */
-    fun nettoyer(c: Context) = c.packageManager.packageInstaller.mySessions.forEach { abandonner(c, it.sessionId) }
+    fun existe(c: Context, id: Int) = c.packageManager.packageInstaller.mySessions.any { it.sessionId == id }
+    /** Restes d'une mise à jour interrompue, sauf celle qui est prête. */
+    fun nettoyer(c: Context, garder: Int?) = c.packageManager.packageInstaller.mySessions.forEach { if (it.sessionId != garder) abandonner(c, it.sessionId) }
 }
