@@ -16,7 +16,7 @@ const LIMITE = 133, H = 36e5, taille = (t: string) => new TextEncoder().encode(t
 export const JOURS_MAX = 14;
 export const idIntention = () => Array.from(crypto.getRandomValues(new Uint8Array(3)), (x) => 'abcdefghjkmnpqrstuvwxyz23456789'[x % 31]).join('');
 
-const h = (t: number) => { const d = new Date(t), m = d.getMinutes(); return `${d.getHours()} h${m ? ` ${String(m).padStart(2, '0')}` : ''}`; };
+export const h = (t: number) => { const d = new Date(t), m = d.getMinutes(); return `${d.getHours()} h${m ? ` ${String(m).padStart(2, '0')}` : ''}`; };
 export const jourHeure = (t: number) => `le ${new Date(t).getDate()} à ${h(t)}`;
 export const quand = (i: Pick<Intention, 'debut' | 'fin'>) => `le ${new Date(i.debut).getDate()} ${i.fin ? `entre ${h(i.debut)} et ${h(i.fin)}` : `à partir de ${h(i.debut)}`}`;
 
@@ -48,11 +48,11 @@ export function proche(jour: number, heures: number, minutes: number, repere: nu
   for (const k of [-1, 0, 1]) { const d = new Date(r.getFullYear(), r.getMonth() + k, jour, heures, minutes); if (d.getDate() === jour && (mieux === null || Math.abs(d.getTime() - repere) < Math.abs(mieux - repere))) mieux = d.getTime(); }
   return mieux;
 }
-const HEURE = '(\\d{1,2}) h(?: (\\d{2}))?';
+export const HEURE = '(\\d{1,2}) h(?: (\\d{2}))?';
 const SUITE = new RegExp(`^🎯 (Vu|Je viens|Je ne viens pas|De retour|Annulé|Je t’attends|J’annule, je rentre)(?: le (\\d{1,2}) à ${HEURE})? : .* #([a-z0-9]{3})$`, 'u');
 const ROUTE = new RegExp(`^🎯 (?:(ETA\\? À)(?: (\\d{1,6}) m du but à)?|(ETA \\d{1,3} min, à)|(Sur place à)) ${HEURE} : .* #([a-z0-9]{3})$`, 'u');
 /** L'heure seule : la plus proche de l'arrivée du message, la veille et le lendemain compris. */
-function heureProche(hh: number, mm: number, repere: number): number {
+export function heureProche(hh: number, mm: number, repere: number): number {
   return [-1, 0, 1].map((k) => { const d = new Date(repere); d.setDate(d.getDate() + k); d.setHours(hh, mm, 0, 0); return d.getTime(); }).reduce((a, b) => (Math.abs(b - repere) < Math.abs(a - repere) ? b : a));
 }
 const PLAN = new RegExp(`^🎯 (${MISSIONS.map((m) => m.mot).join('|')})(?: : (.{1,60}?))?, (-?\\d{1,2}\\.\\d{5}), (-?\\d{1,3}\\.\\d{5}), le (\\d{1,2}) (?:à partir de ${HEURE}|entre ${HEURE} et ${HEURE})(?:, retour le (\\d{1,2}) à ${HEURE})? #([a-z0-9]{3})$`, 'u');
