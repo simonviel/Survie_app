@@ -78,8 +78,8 @@ try {
   const prof = await p.evaluate(async () => {
     const pause = () => new Promise((r) => setTimeout(r, 30)), liens = (e) => [...e.querySelectorAll('a[href^="#/"]')].map((x) => x.getAttribute('href')), tout = {};
     location.hash = '#/guides'; await pause(); const q = document.querySelector('#q'); q.value = ''; q.dispatchEvent(new Event('input', { bubbles: true }));
-    for (const m of ['preparation', 'panne', 'bugout']) {
-      const d = '#/' + m, vus = { [d]: 0 }, file = [d]; for (const x of ['preparation', 'panne', 'bugout']) if (x !== m) { vus['#/' + x] = 2; file.push('#/' + x); }
+    for (const m of ['preparation', 'panne', 'bugout', 'mission']) {
+      const d = '#/' + m, vus = { [d]: 0 }, file = [d]; for (const x of ['preparation', 'panne', 'bugout', 'mission']) if (x !== m) { vus['#/' + x] = 2; file.push('#/' + x); }
       location.hash = d; await pause(); document.querySelector('.urgence').click();
       for (const h of liens(document.querySelector('#feuille'))) if (!(h in vus)) { vus[h] = 2; file.push(h); }
       while (file.length) {
@@ -98,10 +98,10 @@ try {
     verifier(`${m} : pages à 3 touchers au plus`, ['#/lieux', '#/plan', '#/coffre', '#/sinistres', '#/outils', '#/inventaire', '#/sacs', '#/proches', '#/messages', '#/radio', '#/trajet', '#/carte'].filter((h) => !(vus[h] <= 3)).map((h) => (console.log('   loin :', h), h)).length === 0);
   }
   // Ouverture, roues, barre du bas.
-  await va('#/'); verifier('ouverture : trois situations', (await p.$$('.situation')).length === 3 && await p.$eval('#tete', (e) => e.hidden)); await photo('34-ouverture');
-  for (const [m, roues] of [['preparation', ['famille', 'cartes', 'radio', 'pratiquer', 'entretenir']], ['panne', ['eau', 'manger', 'chaleur', 'courant', 'hygiene', 'soigner', 'reparer']], ['bugout', ['partir', 'reperer', 'marcher', 'eau', 'abri', 'manger', 'soigner', 'signaler', 'auto']]]) {
+  await va('#/'); verifier('ouverture : quatre situations', (await p.$$('.situation')).length === 4 && await p.$eval('#tete', (e) => e.hidden)); await photo('34-ouverture');
+  for (const [m, roues] of [['preparation', ['famille', 'cartes', 'radio', 'pratiquer', 'entretenir']], ['panne', ['eau', 'manger', 'chaleur', 'courant', 'hygiene', 'soigner', 'reparer']], ['bugout', ['partir', 'reperer', 'marcher', 'eau', 'abri', 'manger', 'soigner', 'signaler', 'auto']], ['mission', ['soigner', 'reperer', 'signaler', 'marcher', 'abri', 'eau']]]) {
     await va('#/'); await clic(`[data-v="${m}"]`); await photo('34-' + m);
-    verifier(`${m} : neuf carreaux, barre de cinq`, (await p.$$('.carreaux .carreau')).length === 9 && (await p.$$('#nav > *')).length === 5 && await p.evaluate((x) => document.documentElement.dataset.mode === x, m));
+    verifier(`${m} : carreaux, barre de cinq`, (await p.$$('.carreaux .carreau')).length === (m === 'mission' ? 6 : 9) && (await p.$$('#nav > *')).length === 5 && await p.evaluate((x) => document.documentElement.dataset.mode === x, m));
     for (const r of [...roues, 'contact']) {
       await va(`#/${m}/${r}`); await photo(`34-${m}-${r}`);
       const e = await p.evaluate(() => { const l = [...document.querySelectorAll('.pastille-roue')].map((x) => x.getBoundingClientRect()), z = document.querySelector('#roue').getBoundingClientRect(); return { double: [...document.querySelectorAll('.pastille-roue svg')].some((x) => x.innerHTML === document.querySelector('.moyeu svg').innerHTML), n: l.length, dedans: l.every((x) => x.left >= 0 && x.right <= innerWidth && x.top >= z.top && x.bottom <= z.bottom), separes: l.every((x, i) => l.every((y, j) => j <= i || x.right <= y.left + 1 || y.right <= x.left + 1 || x.bottom <= y.top + 1 || y.bottom <= x.top + 1)) }; });
@@ -191,6 +191,34 @@ try {
   verifier('modifier : tout est repris', (await p.$eval('#intention', (f) => [f.nom.value, f.m.value, f.debut.value, f.fin.value, f.retour.value].join())) === 'École,fouiller,17:00,19:00,21:00');
   await p.$eval('#intention [name=fin]', (e) => { e.value = ''; }); await p.$eval('#intention button.principal', (e) => e.click()); await att(2000); verifier('réponse périmée ou gardée selon le changement', /Alex : (à redemander)/.test(await feu())); verifier('modifiée, pas doublée', /à partir de 17 h/.test(await feu()) && (await p.$$('.marque.prevue')).length === 1);
   await clic('[data-v^="De retour"]'); await att(1800); verifier('de retour : plus sur la carte', /Tu es de retour/.test(await feu()) && (await p.$$('.marque.prevue')).length === 0); await clic('[data-a="fermer"]');
+  // En mission : j'annonce, Alex vient, je pars, j'approche, on se dit nos ETA, un danger, puis j'annule et je rentre.
+  { const hm = (x = 0) => p.evaluate((m) => { const d = new Date(Date.now() + m * 6e4); return `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`; }, x), recu = (t) => p.evaluate((x) => window.__recu(x), t), envoyes = async () => { const h = await p.evaluate(() => location.hash); await va('#/messages/loin/' + encodeURIComponent('c:020202020202')); const t = await texte(); await va(h); return t; }, feuVide = () => p.$eval('#feuille', (e) => e.hidden);
+    await va('#/mission'); verifier('mission : rien en cours, deux départs possibles', /Annoncer où je vais[\s\S]*Partir sans l’annoncer/.test(await texte())); await photo('39-choisir');
+    await va('#/intention/45.51000,-73.56700/Pont'); await p.$eval('#intention', (f) => { const d = new Date(Date.now() + 5 * 36e5); f.retour.value = `${String(d.getHours()).padStart(2, '0')}:00`; f.retour.dispatchEvent(new Event('input', { bubbles: true })); }); await p.$eval('#intention button.principal', (e) => e.click()); await att(2500);
+    const n = await p.$eval('[data-intention]', (e) => e.dataset.intention.split('|')[1]), j = await p.evaluate(() => new Date(Date.now() + 36e5).getDate());
+    await recu(`🎯 Je viens le ${j} à ${await hm(60)} : Me rendre Pont #${n}`); await att(700); await clic('#feuille [data-a="mission-debut"]'); await att(900);
+    verifier('mission : direction, heure limite et qui vient', /Me rendre : Pont/.test(await texte()) && /Demi-tour au plus tard à\s*\d+ h/.test(await texte()) && /9[23]0 m/.test(await p.$eval('#ici-texte', (e) => e.textContent)) && /Avec toi[\s\S]*Alex[\s\S]*A dit/.test(await texte())); await photo('39-mission');
+    await p.setGeolocation({ latitude: 45.5062, longitude: -73.5671, accuracy: 8 }); await att(1500);
+    verifier('point de contrôle proposé à 500 m', /à 4\d0 m du but/.test(await p.$eval('[data-a="eta-demander"].principal', (e) => e.textContent))); await photo('39-controle');
+    await clic('[data-a="eta-demander"]'); await att(1500); verifier('ETA demandée, rendue', /ETA demandée à .* rendue à sa radio/.test(await texte()));
+    await recu(`🎯 ETA 10 min, à ${await hm(10)} : Me rendre Pont #${n}`); await att(700); verifier('ETA d’Alex', /Arrive à \d+ h[^,]*, dans (9|10) min/.test(await texte())); await photo('39-eta');
+    await va('#/preparation'); await recu(`🎯 ETA? À 300 m du but à ${await hm()} : Me rendre Pont #${n}`); await att(800); verifier('sa question s’ouvre partout', !(await feuVide()) && /Alex demande ton ETA/.test(await p.$eval('#feuille', (e) => e.textContent))); await photo('39-question');
+    await clic('#feuille [data-a="eta-dire"][data-v^="5>"]'); await att(1500); verifier('répondu en un toucher', await feuVide()); await va('#/mission'); verifier('plus de question', !/demande ton ETA/.test(await texte()));
+    const f1 = await envoyes(); verifier('messages lisibles sans l’app', /🎯 ETA\? À 4\d0 m du but à \d+ h[^:]*: Me rendre Pont #/.test(f1) && /🎯 ETA 5 min, à \d+ h[^:]*: Me rendre Pont #/.test(f1));
+    await clic('[data-a="danger-signaler"]'); await p.$eval('#danger input[value="Route bloquée"]', (e) => e.click()); await p.type('#danger [name=t]', 'arbre'); await photo('39-danger'); await p.$eval('#danger button.principal', (e) => e.click()); await att(1800);
+    verifier('danger signalé, sur ma carte et chez Alex', /Tous l’ont reçu/.test(await p.$eval('#avis', (e) => e.textContent)) && /Dangers autour[\s\S]*Route bloquée, arbre/.test(await texte()) && /⚠️ Danger : Route bloquée, arbre, 45\.50620, -73\.56710, vu le/.test(await envoyes()));
+    await recu(`⚠️ Danger : Glace <b>, 45.50900, -73.56700, vu le ${await p.evaluate(() => new Date().getDate())} à ${await hm()} #q2w`); await att(800); verifier('danger d’Alex', /Glace <b>[\s\S]*près du but\. Vu par Alex/.test(await texte())); await photo('39-dangers'); await p.$eval('#mission-dangers', (e) => e.scrollIntoView()); await photo('39-dangers-bas');
+    await va('#/carte'); await att(900); verifier('dangers sur la carte', (await p.$$('.marque.genre-danger')).length === 2); await photo('39-carte');
+    await va('#/carte/danger/' + encodeURIComponent('c:020202020202|q2w')); await att(900); await photo('39-fiche-danger'); await clic('[data-a="danger-masquer"]'); await att(400); verifier('danger retiré de ma carte', (await p.$$('.marque.genre-danger')).length === 1);
+    await va('#/'); await photo('39-ouverture'); await va('#/mission'); await clic('[data-a="mission-rentrer"]'); verifier('annuler demande confirmation', !/Tu rentres/.test(await texte())); await clic('[data-a="mission-rentrer"]'); await att(1800);
+    verifier('je rentre : par mon chemin, encore attendu', /Tu rentres\. Attendu à/.test(await texte()) && /Retour sur tes pas/.test(await p.$eval('#ici-texte', (e) => e.textContent))); await photo('39-rentre');
+    await clic('[data-a="mission-fin"]'); await clic('[data-a="mission-fin"]'); await att(1800); const f2 = await envoyes(); verifier('annulé puis de retour, dits à Alex', /J’annule, je rentre : Me rendre Pont[\s\S]*De retour : Me rendre Pont/.test(f2) && /Partir sans l’annoncer/.test(await texte()));
+    await va('#/carte'); await att(900); await p.evaluate(() => document.querySelector('.marque.genre-danger').click()); await att(400); await photo('39-mon-danger'); await clic('[data-a="danger-fini"]'); await clic('[data-a="danger-fini"]'); await att(1500); verifier('danger réglé', (await p.$$('.marque.genre-danger')).length === 0 && /⚠️ Danger fini : Route bloquée/.test(await envoyes()));
+    // La mission d'Alex, vue par quelqu'un qui le rejoint.
+    await recu(`🎯 Occuper : Chalet, 45.53000, -73.60000, le ${j} à partir de ${await hm(60)} #zz8`); await att(600); await va('#/carte/intention/' + encodeURIComponent('c:020202020202|zz8')); await att(900); await clic('[data-a="intention-vient"]'); await att(1500); await clic('#feuille [data-a="mission-debut"]'); await att(800);
+    await recu(`🎯 ETA? À ${await hm()} : Occuper Chalet #zz8`); await att(700); verifier('question d’Alex en tête', /Alex demande ton ETA[\s\S]*Je ne viens plus/.test(await texte())); await photo('39-rejoint');
+    await recu('🎯 J’annule, je rentre : Occuper Chalet #zz8'); await att(700); verifier('Alex annule : n’y va pas', /Alex a annulé et rentre\. N’y va pas pour rien/.test(await texte())); await photo('39-annule');
+    await p.setGeolocation({ latitude: 45.5017, longitude: -73.5673, accuracy: 8 }); await att(700); await clic('[data-a="mission-fin"]'); await clic('[data-a="mission-fin"]'); await att(700); await recu('🎯 De retour : Occuper Chalet #zz8'); await att(700); if (!(await feuVide())) await clic('[data-a="fermer"]'); }
   await va('#/messages/loin/' + encodeURIComponent('c:020202020202')); await p.type('#composer textarea', 'Bien reçu'); await clic('#composer .principal'); await att(500); await photo('7-fil');
   const fil = await texte();
   verifier('accusé de réception', /Bien reçu[\s\S]*reçu/.test(fil)); verifier('HTML reçu échappé', fil.includes('<b>ici</b>'));

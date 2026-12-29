@@ -41,6 +41,7 @@ const D: Record<string, string> = {
   pente: 'M2 5h6l12 15H2zM13 5l2 3M18 8l1.500 3M12 9.500h.01M20 14h.01',
   son: 'M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.500 6a8 8 0 0 1 0 12',
   sac: 'M6 21V9a6 6 0 0 1 12 0v12zM9.500 3.500V2h5v1.500M9 21v-6h6v6M9 10h6',
+  danger: 'M12 3.500 2.500 20.500h19zM12 10v5M12 17.700h.01',
   boussole: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM16 8l-2.500 5.500L8 16l2.500-5.500z',
 };
 export const ico = (n: string, plein = false) => new Brut(`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="${plein ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${D[n]}"/></svg>`);

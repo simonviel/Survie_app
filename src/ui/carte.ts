@@ -101,7 +101,7 @@ export function poserZones(zones: Zone[], l: Trou[], combler: (i: number) => voi
 export function poserChemin(l: PointTrace[]) { chemin = l; carte?.getSource<GeoJSONSource>('chemin')?.setData(ligneTrace(l)); }
 
 export interface MarqueIntention { cle: string; pos: Pos; svg: string; nom: string; quand: string; avec: string[]; retard: boolean }
-export function poserMarques(points: Point[], contacts: Contact[], prevues: MarqueIntention[], ouvrir: (t: 'point' | 'contact' | 'intention', id: string) => void) {
+export function poserMarques(points: Point[], contacts: Contact[], prevues: MarqueIntention[], ouvrir: (t: 'point' | 'contact' | 'intention' | 'danger', id: string) => void, dangers: { cle: string; pos: Pos; quoi: string; de: string }[] = []) {
   if (!carte) return;
   marques.forEach((m) => m.remove());
   const m = (p: Pos, classe: string, nom: string, f: () => void) => {
@@ -121,5 +121,6 @@ export function poserMarques(points: Point[], contacts: Contact[], prevues: Marq
     ...points.map((p) => m(p, 'genre-' + p.genre, p.nom, () => ouvrir('point', p.id))),
     ...contacts.filter((c) => c.pos).map((c) => m(c.pos!, 'radio', c.nom, () => ouvrir('contact', c.cle))),
     ...prevues.map(mi),
+    ...dangers.map((d) => m(d.pos, 'genre-danger', `${d.quoi}, ${d.de}`, () => ouvrir('danger', d.cle))),
   ];
 }

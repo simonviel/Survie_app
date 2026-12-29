@@ -1,12 +1,13 @@
 import type { Categorie } from './types';
 import type { Picto } from './pictos';
 
-/** Les trois situations de l'écran d'ouverture. */
-export type Mode = 'preparation' | 'panne' | 'bugout';
+/** Les situations de l'écran d'ouverture. */
+export type Mode = 'preparation' | 'panne' | 'bugout' | 'mission';
 export const SITUATIONS: { id: Mode; nom: string; sous: string }[] = [
   { id: 'preparation', nom: 'Préparation', sous: 'Rien ne presse' },
   { id: 'panne', nom: 'Panne', sous: 'Je suis à la maison' },
   { id: 'bugout', nom: 'Bugout', sous: 'Je pars, je suis en route' },
+  { id: 'mission', nom: 'En mission', sous: 'J’y vais et je reviens' },
 ];
 
 /** Un bouton : une page (h) ou un geste immédiat (a). Le guide se nomme tout seul. */
@@ -42,7 +43,7 @@ const PROCHES: Choix = { p: 'proches', n: 'Mes proches', h: '#/proches', mots: '
 const VISEE: Choix = { p: 'visee', n: 'Situer un point', h: '#/outils/visee', mots: 'trianguler fumée tour' };
 const JE_SUIS: Choix = { p: 'envoyer-position', n: 'Envoyer où je suis', a: 'envoyer-position', mots: 'position gps coordonnées' };
 
-export const THEMES: Record<Mode, Theme[]> = {
+const TOUS: Record<Exclude<Mode, 'mission'>, Theme[]> = {
   preparation: [
     { id: 'inventaire', nom: 'Réserves', p: 'reserve', ton: 'reserve', h: '#/inventaire', mots: 'inventaire nourriture eau calories' },
     { id: 'sacs', nom: 'Mes sacs', p: 'sacs', ton: 'route', h: '#/sacs' },
@@ -83,6 +84,11 @@ export const THEMES: Record<Mode, Theme[]> = {
     { id: 'auto', nom: 'Auto', p: 'auto-theme', ton: 'outil', choix: [...g('auto', 'crevaison', 'auto-panne'), { ...LIEUX, n: 'Essence, garage' }] },
   ],
 };
+/** En mission, l'écran porte déjà la direction, les autres et les dangers : six carreaux suffisent. */
+export const THEMES: Record<Mode, Theme[]> = { ...TOUS, mission: [
+  { id: 'soigner', nom: 'Soigner', p: 'soins', ton: 'soins', choix: g('hemorragie', 'plaie', 'fracture', 'tete-dos', 'hypothermie', 'bandages') },
+  ...(['reperer', 'signaler', 'marcher', 'abri', 'eau'] as const).map((i) => TOUS.bugout.find((t) => t.id === i)!),
+] };
 /** Dans la barre du bas, donc à portée dans les trois situations. */
 export const CONTACT: Theme = { id: 'contact', nom: 'Contact', p: 'communication', ton: 'lien', choix: [
   { p: 'meshcore', n: 'Au loin, MeshCore', h: '#/messages', mots: 'messages radio' }, { p: 'bluetooth', n: 'Tout près, bitchat', h: '#/messages/proches', mots: 'messages bluetooth' },
@@ -108,5 +114,5 @@ export const RANGS: Partial<Record<Categorie, [string, IdGuide[]][]>> = {
   ],
 };
 /** Pages de l'app que la recherche doit trouver, sans doublon. */
-export const PAGES: Choix[] = [...new Map((([...Object.values(THEMES).flat(), CONTACT].flatMap((t) => [...(t.h ? [{ p: t.p, n: t.nom, h: t.h, mots: t.mots }] : []), ...(t.choix ?? [])]).concat(OUTILS, { p: 'annoncer', n: 'Annoncer où je vais', h: '#/intention', mots: 'intention mission carte symbole fouiller occuper retour meshcore' })
+export const PAGES: Choix[] = [...new Map((([...Object.values(THEMES).flat(), CONTACT].flatMap((t) => [...(t.h ? [{ p: t.p, n: t.nom, h: t.h, mots: t.mots }] : []), ...(t.choix ?? [])]).concat(OUTILS, { p: 'mission', n: 'En mission', h: '#/mission', mots: 'eta point de contrôle demi-tour danger rentrer' }, { p: 'annoncer', n: 'Annoncer où je vais', h: '#/intention', mots: 'intention mission carte symbole fouiller occuper retour meshcore' })
   .filter((c) => c.h && !c.h.startsWith('#/guide'))) as Choix[]).reverse().map((c) => [c.h!, c])).values()];

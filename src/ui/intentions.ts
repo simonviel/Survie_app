@@ -11,7 +11,7 @@ import { bluetooth } from '../lib/web';
 import { Brut, entete, html, ico } from './html';
 
 /** Annoncer où je vais, pour quoi et quand; et suivre ce que les autres annoncent. */
-interface Lien { radio: Radio; avis: (t: string) => void; aller: (h: string) => void; feuille: (c: Brut) => void; confirmer: (e: HTMLElement) => boolean; itineraire: (p: Pos, nom?: string) => Brut }
+interface Lien { radio: Radio; avis: (t: string) => void; aller: (h: string) => void; feuille: (c: Brut) => void; confirmer: (e: HTMLElement) => boolean; itineraire: (p: Pos, nom?: string) => Brut; /** Partir, ou répondre à une demande d'ETA. */ enRoute: (v: Vue) => Brut }
 let l: Lien;
 export const brancherIntentions = (x: Lien) => { l = x; };
 const MIN = 6e4, H = 36e5;
@@ -19,14 +19,14 @@ export const symbole = (m: Mission) => new Brut(`<svg class="picto" viewBox="0 0
 export const lesIntentions = () => intentions(l.radio.messages);
 export const actives = () => lesIntentions().filter((v) => active(v)).sort((a, b) => a.debut - b.debut);
 
-const heure = (t: number) => { const d = new Date(t), m = d.getMinutes(); return `${d.getHours()} h${m ? ` ${String(m).padStart(2, '0')}` : ''}`; };
+export const heure = (t: number) => { const d = new Date(t), m = d.getMinutes(); return `${d.getHours()} h${m ? ` ${String(m).padStart(2, '0')}` : ''}`; };
 /** « demain, entre 17 h et 19 h » : le jour en mots, plus sûr qu'un chiffre. */
 const jour = (t: number) => { const d = Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5); return d === 0 ? 'aujourd’hui' : d === 1 ? 'demain' : d === -1 ? 'hier' : new Date(t).toLocaleDateString('fr-CA', { weekday: 'long', day: 'numeric', month: 'long' }); };
-const moment = (i: Intention) => `${jour(i.debut)}, ${quand(i).replace(/^le \d+ /, '')}`;
-const quoi = (i: Intention) => `${mission(i.m).mot}${i.nom ? ` : ${i.nom}` : ''}`;
-const etatDe = (v: Vue) => (v.suite === 'De retour' ? `${v.moi ? 'Tu es de retour, dit' : 'De retour, dit'} à ${heure(v.suiteLe)}` : v.suite === 'Annulé' ? 'Annulé' : enRetardRetour(v) ? `Retour prévu ${jour(v.retour!)} à ${heure(v.retour!)}, et pas de nouvelles` : Date.now() >= v.debut ? 'En cours' : '');
+export const moment = (i: Intention) => `${jour(i.debut)}, ${quand(i).replace(/^le \d+ /, '')}`;
+export const quoi = (i: Intention) => `${mission(i.m).mot}${i.nom ? ` : ${i.nom}` : ''}`;
+const etatDe = (v: Vue) => (v.suite === 'De retour' ? `${v.moi ? 'Tu es de retour, dit' : 'De retour, dit'} à ${heure(v.suiteLe)}` : v.suite === 'Annulé' ? 'Annulé' : v.rentre && !enRetardRetour(v) ? `${v.moi ? 'Tu as annulé et tu rentres, dit' : 'A annulé et rentre, dit'} à ${heure(v.rentre)}` : enRetardRetour(v) ? `Retour prévu ${jour(v.retour!)} à ${heure(v.retour!)}, et pas de nouvelles` : Date.now() >= v.debut ? 'En cours' : '');
 
-const nomFil = (fil: string) => l.radio.contacts.find((c) => l.radio.filContact(c) === fil)?.nom ?? 'Contact retiré';
+export const nomFil = (fil: string) => l.radio.contacts.find((c) => l.radio.filContact(c) === fil)?.nom ?? 'Contact retiré';
 const leJour = (t: number, debut: number) => (new Date(t).getDate() === new Date(debut).getDate() ? `à ${heure(t)}` : `${jour(t)} à ${heure(t)}`);
 /** Heure proposée pour rejoindre : le début, ou dans une demi-heure si c'est commencé. */
 const proposee = (v: Vue) => (v.debut > Date.now() ? v.debut : Math.ceil((Date.now() + 30 * MIN) / (15 * MIN)) * 15 * MIN);
@@ -40,17 +40,17 @@ function maReponse(v: Vue): Brut {
     <div class="deux">${r && !r.perime && !r.quand ? '' : html`<button data-a="intention-suite" data-v="Je ne viens pas|${v.cle}">Je ne viens pas</button>`}${v.jaiVu ? '' : html`<button data-a="intention-suite" data-v="Vu|${v.cle}">Vu, sans plus</button>`}</div>`;
   return html`${dit}${choix}`;
 }
-const LIVRE: Record<EtatMsg, string> = { envoi: 'Envoi…', envoye: 'Envoyé, pas encore confirmé', 'recu-par': 'Rendu à sa radio', 'sans-reponse': 'Pas rendu : radio hors de portée ou éteinte', echec: 'Pas parti : ta radio n’est pas connectée', entrant: '' };
+export const LIVRE: Record<EtatMsg, string> = { envoi: 'Envoi…', envoye: 'Envoyé, pas encore confirmé', 'recu-par': 'Rendu à sa radio', 'sans-reponse': 'Pas rendu : radio hors de portée ou éteinte', echec: 'Pas parti : ta radio n’est pas connectée', entrant: '' };
 export function feuilleIntention(cle: string) {
   const v = lesIntentions().find((x) => x.cle === cle); if (!v) { l.avis('Cette intention n’est plus sur ce cell.'); return; }
   const f = gps.fix, e = etatDe(v), rate = v.envois.some((x) => x.etat === 'echec' || x.etat === 'sans-reponse');
   l.feuille(html`<div data-intention="${cle}"><div class="mission-tete"><i class="plaque">${symbole(v.m)}</i><span><small>${v.moi ? 'Moi' : v.de}</small><h2>${quoi(v)}</h2></span></div>
     <p><b>${moment(v)[0].toUpperCase()}${moment(v).slice(1)}</b>${v.retour ? html`<br>Retour prévu ${jour(v.retour)} à ${heure(v.retour)}` : ''}</p>${e ? html`<p class="${!v.suite && enRetardRetour(v) ? 'alerte' : 'note'}">${e}.${!v.suite && enRetardRetour(v) && !v.moi ? ' C’est souvent une radio hors de portée : écris-lui avant de conclure.' : ''}</p>` : ''}
     <p class="note">${fmtPos(v.pos)}${f ? ` : ${fmtDistance(distance(f, v.pos))} au ${direction(cap(f, v.pos))}` : ''}</p>
-    ${v.moi ? html`<ul class="liste">${v.envois.map((x) => html`<li><span class="ligne"><span><b>${nomFil(x.fil)}${x.reponse && !x.annule ? (x.reponse.perime ? ' : à redemander' : x.reponse.quand ? ` : vient ${leJour(x.reponse.quand, v.debut)}` : ' : ne vient pas') : ''}</b><small class="${x.etat === 'echec' || x.etat === 'sans-reponse' ? 'alerte' : ''}">${x.annule && !v.suite ? 'Retiré de la liste. ' : ''}${x.reponse?.perime ? 'Sa réponse date d’avant ton changement' : x.attendu ? (x.etat === 'recu-par' ? 'Sait que tu l’attends' : `« Je t’attends » : ${LIVRE[x.etat].toLowerCase()}`) : x.reponse ? 'Sa réponse est arrivée' : x.vu ? 'A répondu « Vu »' : LIVRE[x.etat]}</small></span></span>${!v.suite && x.reponse?.quand && !x.reponse.perime && !x.attendu && !x.annule ? html`<button data-a="intention-attends" data-v="${x.fil}|${v.id}">Je t’attends</button>` : ''}</li>`)}</ul>
+    ${v.suite ? '' : l.enRoute(v)}${v.moi ? html`<ul class="liste">${v.envois.map((x) => html`<li><span class="ligne"><span><b>${nomFil(x.fil)}${x.reponse && !x.annule ? (x.reponse.perime ? ' : à redemander' : x.reponse.quand ? ` : vient ${leJour(x.reponse.quand, v.debut)}` : ' : ne vient pas') : ''}</b><small class="${x.etat === 'echec' || x.etat === 'sans-reponse' ? 'alerte' : ''}">${x.annule && !v.suite ? 'Retiré de la liste. ' : ''}${x.reponse?.perime ? 'Sa réponse date d’avant ton changement' : x.attendu ? (x.etat === 'recu-par' ? 'Sait que tu l’attends' : `« Je t’attends » : ${LIVRE[x.etat].toLowerCase()}`) : x.reponse ? 'Sa réponse est arrivée' : x.vu ? 'A répondu « Vu »' : LIVRE[x.etat]}</small></span></span>${!v.suite && x.reponse?.quand && !x.reponse.perime && !x.attendu && !x.annule ? html`<button data-a="intention-attends" data-v="${x.fil}|${v.id}">Je t’attends</button>` : ''}</li>`)}</ul>
       ${rate ? html`<button class="large" data-a="intention-renvoyer" data-v="${cle}">${ico('envoyer')}Renvoyer à qui ne l’a pas</button>` : ''}
       ${v.suite ? '' : html`<button class="principal large" data-a="intention-suite" data-v="De retour|${cle}">Je suis de retour</button><div class="deux"><a class="bouton" href="#/intention/modifier/${encodeURIComponent(cle)}">Modifier</a><button data-a="intention-suite" data-v="Annulé|${cle}">Annuler</button></div>`}`
-      : html`${v.suite ? '' : maReponse(v)}<a class="bouton large" href="#/messages/loin/${encodeURIComponent(v.fil)}">Écrire à ${v.de}</a>`}
+      : html`${v.suite || v.rentre ? '' : maReponse(v)}<a class="bouton large" href="#/messages/loin/${encodeURIComponent(v.fil)}">Écrire à ${v.de}</a>`}
     ${l.itineraire(v.pos, quoi(v))}</div>`);
 }
 /** Garde la feuille à jour quand un accusé ou une réponse arrive. */
@@ -109,7 +109,7 @@ export async function saisieIntention(f: HTMLFormElement) {
   l.aller(`#/carte/intention/${encodeURIComponent(cle)}`);
   await Promise.all(envois);
 }
-async function partir(fil: string, texte: string) { const m = await l.radio.envoyer(fil, texte); if (m.etat === 'echec') l.avis('Pas parti : ta radio n’est pas connectée.'); }
+export async function partir(fil: string, texte: string) { const m = await l.radio.envoyer(fil, texte); if (m.etat === 'echec') l.avis('Pas parti : ta radio n’est pas connectée.'); }
 const repondre = (v: Vue, s: Suite, t?: number) => partir(v.fil, texteSuite(s, v, t));
 export async function saisieRejoindre(f: HTMLFormElement) {
   const v = lesIntentions().find((x) => x.cle === f.dataset.cle); if (!v) return;
@@ -132,15 +132,26 @@ export const ACTIONS_INTENTIONS: Record<string, (v: string, e: HTMLElement) => v
   'intention-reponse-renvoyer': async (cle) => { const v = lesIntentions().find((y) => y.cle === cle); if (v?.reponse) await l.radio.renvoyer(v.reponse.msg); },
   'intention-renvoyer': async (cle) => { const v = lesIntentions().find((y) => y.cle === cle); for (const x of v?.envois ?? []) if (x.etat === 'echec' || x.etat === 'sans-reponse') await l.radio.renvoyer(x.msg); },
 };
+function surRoute(fil: string, de: string, x: Lu & { type: 'route' }) {
+  const v = lesIntentions().find((y) => y.id === x.id && (y.moi ? y.envois.some((e) => e.fil === fil) : y.fil === fil)); if (!v) return;
+  const t = x.quoi === 'question' ? `${de} demande ton ETA` : x.quoi === 'place' ? `${de} est sur place` : `${de} arrive à ${heure(x.quand)}`;
+  // La question s'affiche elle-même, avec ses réponses : un avis par-dessus la cacherait.
+  if (x.quoi !== 'question' || document.activeElement?.closest('form')) l.avis(`${t} : ${quoi(v)}`);
+  navigator.vibrate?.(x.quoi === 'question' ? [200, 100, 200] : 150);
+  void signaux.aviser(Date.now() - 1000, t, x.quoi === 'question' ? `${quoi(v)}. Ouvre Survie pour répondre en un toucher.` : `${quoi(v)}.`, numeroAvis(`route|${v.cle}|${fil}`));
+}
 /** Un message d'intention vient d'arriver. Ils sont rares : chacun donne un avis, et l'heure de retour en prépare un autre. */
 export function surIntention(fil: string, de: string, x: Lu) {
+  if (x.type === 'route') return surRoute(fil, de, x);
   const reponse = x.type === 'suite' && estReponse(x.suite), cle = reponse ? `moi|${x.id}` : `${fil}|${x.id}`, v = lesIntentions().find((y) => y.cle === cle); if (!v) return;
-  const titre = x.type === 'plan' ? `${de} : ${quoi(v)}` : x.suite === 'Vu' ? `${de} a vu : ${quoi(v)}` : x.suite === 'Je viens' ? `${de} vient ${leJour(x.quand!, v.debut)} : ${quoi(v)}` : x.suite === 'Je ne viens pas' ? `${de} ne vient pas : ${quoi(v)}` : x.suite === 'Je t’attends' ? `${de} t’attend : ${quoi(v)}` : `${de} : ${x.suite === 'De retour' ? 'de retour' : 'annulé'}, ${quoi(v)}`;
+  const titre = x.type === 'plan' ? `${de} : ${quoi(v)}` : x.suite === 'Vu' ? `${de} a vu : ${quoi(v)}` : x.suite === 'Je viens' ? `${de} vient ${leJour(x.quand!, v.debut)} : ${quoi(v)}` : x.suite === 'Je ne viens pas' ? `${de} ne vient pas : ${quoi(v)}` : x.suite === 'Je t’attends' ? `${de} t’attend : ${quoi(v)}` : x.suite === 'J’annule, je rentre' ? `${de} annule et rentre : ${quoi(v)}` : `${de} : ${x.suite === 'De retour' ? 'de retour' : 'annulé'}, ${quoi(v)}`;
   l.avis(titre);
   if (x.type === 'suite' && x.suite === 'Vu') return;
   if (reponse || (x.type === 'suite' && x.suite === 'Je t’attends')) { void signaux.aviser(Date.now() - 1000, titre, reponse && x.suite === 'Je viens' ? 'Confirme-lui que tu l’attends, dans Mes proches.' : 'Reçu par MeshCore.', numeroAvis(`${cle}|${fil}`)); return; }
   const venait = !!v.reponse?.quand;
-  void signaux.aviser(Date.now() - 1000, titre, x.type === 'plan' ? `${moment(v)}. ${v.reponse?.perime ? 'Ça a changé : réponds de nouveau.' : 'Ouvre Mes proches.'}` : x.suite === 'Annulé' && venait ? 'Tu avais dit que tu venais : n’y va pas pour rien.' : 'Reçu par MeshCore.', numeroAvis(cle));
+  void signaux.aviser(Date.now() - 1000, titre, x.type === 'plan' ? `${moment(v)}. ${v.reponse?.perime ? 'Ça a changé : réponds de nouveau.' : 'Ouvre Mes proches.'}` : x.suite !== 'De retour' && venait ? 'Tu avais dit que tu venais : n’y va pas pour rien.' : 'Reçu par MeshCore.', numeroAvis(cle));
+  // Annulé en chemin, le retour reste à surveiller.
+  if (x.type === 'suite' && x.suite === 'J’annule, je rentre') return;
   const alarme = v.retour ? v.retour + H + 5 * MIN : 0;
   void signaux.aviser(x.type === 'plan' && alarme > Date.now() ? alarme : 0, `${de} devait être de retour à ${v.retour ? heure(v.retour) : ''}`, `${quoi(v)}. Aucune nouvelle reçue. Écris-lui avant de conclure.`, numeroAvis(cle) + 1_000_000);
 }
