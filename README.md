@@ -40,6 +40,8 @@ Codes QR : jsQR (Apache-2.0) et qrcode-generator (MIT).
 
 Relief : Terrain Tiles sur AWS (Mapzen, USGS, Ressources naturelles Canada). Courbes : maplibre-contour (BSD-3).
 
+Maisons et numéros civiques : thèmes `buildings` et `addresses` d'[Overture Maps](https://overturemaps.org) (© contributeurs OpenStreetMap, Microsoft ML Buildings, sous ODbL; Adresses Québec, CC BY 4.0), lus à la demande par [PMTiles](https://github.com/protomaps/PMTiles) (BSD-3), allégés par `src/lib/maisons.ts` et gardés avec les zones.
+
 Trajets : `public/routes-qc.bin` (auto), `public/sentiers-qc.bin` (à pied et à vélo) et `public/lieux-qc.json` viennent d'[Overture Maps](https://overturemaps.org), © contributeurs OpenStreetMap, sous licence ODbL. `outils/routes/LISEZMOI.md` dit comment les refaire. `node test/routes-ecrans.mjs` simule une conduite réseau coupé, après `npx vite build`.
 
 Pictogrammes : [game-icons.net](https://game-icons.net) (Lorc, Delapouite et autres, CC BY 3.0, modifiés), Health Icons (MIT), Material Design Icons (Apache-2.0). Composés par `outils/pictos.py` à partir de `outils/pictos.txt`.

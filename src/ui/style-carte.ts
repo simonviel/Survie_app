@@ -29,8 +29,8 @@ export const ligneRoutes = (l: RouteTracee[]): any => ({ type: 'FeatureCollectio
 /** Carte de terrain : l'eau, le bois et les chemins ressortent plus que les commerces. */
 export function styleCarte(sombre: boolean, relief: { ombre: string; courbes: string }, zones: Zone[], lesTrous: Trou[], chemin: PointTrace[] = [], routes: RouteTracee[] = []): StyleSpecification {
   const c = sombre
-    ? { mer: '#1f4d6b', terre: '#18282c', bois: '#1d4034', bati: '#263c42', route: '#5a7178', route2: '#b99a4b', sentier: '#e0a45a', texte: '#dce8e4', halo: '#10201f', eau: '#7fb8d6', limite: '#54707a', secours: '#ff8a75', courbe: '#a98b66', ombre: '#04090a', clair: '#48656b' }
-    : { mer: '#a9d0e3', terre: '#f1f4ee', bois: '#cfe3c6', bati: '#d9d6cf', route: '#ffffff', route2: '#f3c04c', sentier: '#a1480c', texte: '#13231f', halo: '#ffffff', eau: '#1d5f8a', limite: '#7d8b8a', secours: '#b3261e', courbe: '#a9805a', ombre: '#5c6b5f', clair: '#ffffff' };
+    ? { mer: '#1f4d6b', terre: '#18282c', bois: '#1d4034', bati: '#4d4a43', batiBord: '#8f8672', route: '#5a7178', route2: '#b99a4b', sentier: '#e0a45a', texte: '#dce8e4', halo: '#10201f', eau: '#7fb8d6', limite: '#54707a', secours: '#ff8a75', courbe: '#a98b66', ombre: '#04090a', clair: '#48656b' }
+    : { mer: '#a9d0e3', terre: '#f1f4ee', bois: '#cfe3c6', bati: '#ddcfbd', batiBord: '#a08c72', route: '#ffffff', route2: '#f3c04c', sentier: '#a1480c', texte: '#13231f', halo: '#ffffff', eau: '#1d5f8a', limite: '#7d8b8a', secours: '#b3261e', courbe: '#a9805a', ombre: '#5c6b5f', clair: '#ffffff' };
   const ligne = (id: string, filter: any, color: string, w: any, plus: any = {}, layer = 'transportation'): LayerSpecification =>
     ({ id, type: 'line', source: 'tuiles', 'source-layer': layer, filter, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': color, 'line-width': w, ...plus } });
   const texte = (id: string, layer: string, filter: any, size: any, color: string, plus: any = {}, minzoom = 0, source = 'tuiles'): LayerSpecification =>
@@ -45,6 +45,7 @@ export function styleCarte(sombre: boolean, relief: { ombre: string; courbes: st
       chemin: { type: 'geojson', data: ligneTrace(chemin) },
       routes: { type: 'geojson', data: ligneRoutes(routes), attribution: 'Routes : Overture Maps' },
       tuiles: { type: 'vector', tiles: ['hors://{z}/{x}/{y}'], minzoom: 0, maxzoom: 14, sparse: true, attribution: '© OpenMapTiles © OpenStreetMap, OpenFreeMap' },
+      maisons: { type: 'vector', tiles: ['maisons://{z}/{x}/{y}'], minzoom: 14, maxzoom: 14, sparse: true, attribution: 'Maisons : Microsoft, Adresses Québec' },
       ombre: { type: 'raster-dem', tiles: [relief.ombre], encoding: 'terrarium', tileSize: 256, minzoom: 7, maxzoom: 12, attribution: 'Relief : Mapzen, USGS, Ressources naturelles Canada' },
       courbes: { type: 'vector', tiles: [relief.courbes], minzoom: 10, maxzoom: 14, sparse: true },
     },
@@ -58,7 +59,8 @@ export function styleCarte(sombre: boolean, relief: { ombre: string; courbes: st
       { id: 'courbe', type: 'line', source: 'courbes', 'source-layer': 'contours', paint: { 'line-color': c.courbe, 'line-opacity': ['match', ['get', 'level'], 1, 0.9, 0.5], 'line-width': ['match', ['get', 'level'], 1, 1.4, 0.7] } },
       { id: 'eau', type: 'fill', source: 'tuiles', 'source-layer': 'water', paint: { 'fill-color': c.mer } },
       ligne('ruisseau', ['!=', ['get', 'brunnel'], 'tunnel'], c.eau, larg(1, 4), { 'line-opacity': 0.8 }, 'waterway'),
-      { id: 'bati', type: 'fill', source: 'tuiles', 'source-layer': 'building', minzoom: 13, paint: { 'fill-color': c.bati } },
+      { id: 'bati', type: 'fill', source: 'tuiles', 'source-layer': 'building', minzoom: 13, paint: { 'fill-color': c.bati, 'fill-outline-color': c.batiBord } },
+      { id: 'maison', type: 'fill', source: 'maisons', 'source-layer': 'bati', minzoom: 14, paint: { 'fill-color': c.bati, 'fill-outline-color': c.batiBord } },
       ligne('rail', cl('rail'), c.limite, larg(1, 2), { 'line-dasharray': [4, 2] }),
       ligne('rue-bord', cl('minor', 'service', 'tertiary', 'secondary', 'primary', 'trunk', 'motorway'), c.limite, larg(2.6, 17)),
       ligne('rue', cl('minor', 'service', 'tertiary'), c.route, larg(1.6, 14)),
@@ -70,6 +72,7 @@ export function styleCarte(sombre: boolean, relief: { ombre: string; courbes: st
       ...([[false, sombre ? '#8fa6ad' : '#6d7f86', 4], [true, '#2f7bff', 7]] as const).map(([v, col, w]) => ({ id: v ? 'route-choisie' : 'route-autre', type: 'line', source: 'routes', filter: ['==', ['get', 'choisie'], v], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': col, 'line-width': w, 'line-opacity': 0.9 } }) as LayerSpecification),
       { id: 'chemin', type: 'line', source: 'chemin', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#2f7bff', 'line-width': 5, 'line-opacity': 0.85 } },
       texte('nom-rue', 'transportation_name', null, 12, c.texte, { 'symbol-placement': 'line' }, 13),
+      texte('numero', 'adresse', null, ['interpolate', ['linear'], ['zoom'], 16.5, 11, 18, 14], c.texte, { 'text-field': ['get', 'n'], 'text-padding': 3 }, 16.5, 'maisons'),
       texte('altitude', 'contours', ['>', ['get', 'level'], 0], 11, c.courbe, { 'symbol-placement': 'line', 'text-field': ['concat', ['to-string', ['get', 'ele']], ' m'] }, 11, 'courbes'),
       texte('nom-eau', 'water_name', null, 13, c.eau, {}, 8),
       texte('nom-ruisseau', 'waterway', null, 12, c.eau, { 'symbol-placement': 'line' }, 12),

@@ -35,6 +35,7 @@ await p.setRequestInterception(true);
 p.on('request', (r) => {
   const u = new URL(r.url()), h = { 'access-control-allow-origin': '*' };
   if (u.hostname === 'elevation-tiles-prod.s3.amazonaws.com') return horsLigne ? r.abort() : r.respond({ headers: h, contentType: 'image/png', body: PENTE });
+  if (u.hostname.startsWith('overturemaps-extras')) { if (horsLigne) externes++; return r.abort(); }
   if (u.hostname !== 'tiles.openfreemap.org') return r.continue();
   externes++;
   if (horsLigne) return r.abort();
@@ -154,6 +155,7 @@ try {
   await p.type('#zone input', 'Maison'); await clic('#zone button');
   await p.waitForFunction(() => /prête hors ligne|incomplète/.test(document.querySelector('#avis').textContent), { timeout: 60000 });
   verifier('zone complète', /prête hors ligne/.test(await texte()));
+  verifier('sans la source des maisons, la zone reste bonne et les offre', /Ajouter les maisons à Maison/.test(await texte()));
   await clic('[data-a="fermer"]'); await clic('[data-a="point-ici"]'); await p.type('#point input[name=nom]', 'Chalet'); await clic('#point button.principal');
   await va('#/messages'); await clic('[data-a="jumeler"]'); await att(1200); await photo('6-messages');
   verifier('contacts reçus', /Alex/.test(await texte()));

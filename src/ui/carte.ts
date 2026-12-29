@@ -6,7 +6,7 @@ import type { Pos } from '../lib/geo';
 import { capActuel, estRecent, gps, surGps } from '../lib/gps';
 import type { Contact } from '../lib/radio';
 import { pref, setPref } from '../lib/prefs';
-import { chargerTuile, planifier, RELIEF_MAX, ZOOM_MAX, type Bbox, type Zone } from '../lib/tuiles';
+import { chargerMaisons, chargerTuile, planifier, RELIEF_MAX, ZOOM_MAX, type Bbox, type Zone } from '../lib/tuiles';
 import type { PointTrace } from '../lib/trace';
 import { contours, ligneRoutes, ligneTrace, styleCarte, traitsTrous } from './style-carte';
 import { fmtDistance } from '../lib/geo';
@@ -15,6 +15,7 @@ import type { Point } from '../lib/points';
 import type { RouteTracee } from './style-carte';
 
 setWorkerUrl(workerUrl);
+addProtocol('maisons', async (p, a) => ({ data: await chargerMaisons(p.url, a.signal) }));
 addProtocol('hors', async (p, a) => ({ data: await chargerTuile(p.url, a.signal) }));
 // Courbes de niveau calculées sur le téléphone à partir du relief gardé avec les zones.
 const relief = new courbes.DemSource({ url: 'relief://{z}/{x}/{y}', encoding: 'terrarium', maxzoom: RELIEF_MAX, minzoom: 7, sparse: true, worker: false, timeoutMs: 20000 });

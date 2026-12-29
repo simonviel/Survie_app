@@ -1,4 +1,5 @@
 import { cles, ecrire, effacer, lire, tout } from './db';
+import { chercherMaisons, Z_MAISONS } from './maisons';
 
 // Conditions d'OpenFreeMap pour le hors-ligne : au plus 3 000 tuiles et 50 Mo par
 // téléchargement lancé par la personne, 4 requêtes à la fois. https://openfreemap.org/tos/
@@ -9,7 +10,7 @@ export const ZOOM_MAX = 14;
 const TILEJSON = 'https://tiles.openfreemap.org/planet';
 
 export type Bbox = [ouest: number, sud: number, est: number, nord: number];
-export interface Zone { id: string; nom: string; bbox: Bbox; zoom: number; octets: number; manquantes: number; date: number; /** Niveau du relief gardé avec la zone. */ relief?: number }
+export interface Zone { id: string; nom: string; bbox: Bbox; zoom: number; octets: number; manquantes: number; date: number; /** Niveau du relief gardé avec la zone. */ relief?: number; /** Maisons et numéros civiques gardés avec la zone. */ maisons?: boolean }
 type Tuile = [z: number, x: number, y: number];
 
 const borne = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -61,8 +62,9 @@ export function detail(zoom: number): string {
   return 'vue d’ensemble seulement';
 }
 
-const cle = (t: Tuile) => t.join('/'), cleRelief = (t: Tuile) => 'relief/' + t.join('/');
-const clesZone = (z: Pick<Zone, 'bbox' | 'zoom'>) => [...lister(z.bbox, z.zoom).map(cle), ...listerRelief(z.bbox, z.zoom).map(cleRelief)];
+const cle = (t: Tuile) => t.join('/'), cleRelief = (t: Tuile) => 'relief/' + t.join('/'), cleMaisons = (t: Tuile) => 'maisons/' + t.join('/');
+const listerMaisons = (z: Pick<Zone, 'bbox' | 'zoom'>) => (z.zoom >= Z_MAISONS ? lister(z.bbox, Z_MAISONS).filter((t) => t[0] === Z_MAISONS) : []);
+const clesZone = (z: Pick<Zone, 'bbox' | 'zoom'>) => [...lister(z.bbox, z.zoom).map(cle), ...listerRelief(z.bbox, z.zoom).map(cleRelief), ...listerMaisons(z).map(cleMaisons)];
 let gabarit: Promise<string> | null = null;
 function urlTuiles(f: typeof fetch): Promise<string> {
   gabarit ??= f(TILEJSON).then(async (r) => {
@@ -93,13 +95,14 @@ export interface Avancement { faites: number; total: number; octets: number }
 /** Télécharge une zone. Reprend là où un essai précédent s'est arrêté. */
 export async function telecharger(
   zone: Pick<Zone, 'id' | 'nom' | 'bbox'>, avance: (a: Avancement) => void,
-  opts: { signal?: AbortSignal; fetch?: typeof fetch; pause?: number } = {},
+  opts: { signal?: AbortSignal; fetch?: typeof fetch; pause?: number; /** Pour les essais. */ maisons?: typeof chercherMaisons } = {},
 ): Promise<Zone> {
   const f = opts.fetch ?? fetch.bind(globalThis);
   const { zoom } = planifier(zone.bbox);
   const relief = listerRelief(zone.bbox, zoom);
   const deja = new Set((await cles('tuiles')) as string[]);
   const g = await urlTuiles(f);
+  const maisons = listerMaisons({ bbox: zone.bbox, zoom }), resteM = maisons.filter((t) => !deja.has(cleMaisons(t)));
   const liste = [...lister(zone.bbox, zoom).map((t) => ({ cle: cle(t), url: remplir(g, t), carte: true })), ...relief.map((t) => ({ cle: cleRelief(t), url: remplir(URL_RELIEF, t), carte: false }))];
   const reste = liste.filter((t) => !deja.has(t.cle));
   let faites = liste.length - reste.length, octets = 0, deCarte = 0, i = 0, manquantes = 0, suite = 0;
@@ -117,12 +120,22 @@ export async function telecharger(
         if ((e as Error)?.name === 'QuotaExceededError') throw new Error('Le téléphone n’a plus assez d’espace.');
         manquantes++; suite++;
       }
-      avance({ faites, total: liste.length, octets });
+      avance({ faites, total: liste.length + maisons.length, octets });
     }
   }));
   manquantes = liste.length - faites;
+  // Les maisons viennent d'ailleurs : si cette source flanche, la zone reste bonne et elles se complètent plus tard.
+  let mFaites = maisons.length - resteM.length, mSuite = 0; i = 0;
+  await Promise.all(Array.from({ length: PARALLELE }, async () => {
+    while (i < resteM.length && !opts.signal?.aborted && mSuite < 6) {
+      const t = resteM[i++];
+      try { const d = await (opts.maisons ?? chercherMaisons)(t[1], t[2], opts.signal); await ecrire('tuiles', d, cleMaisons(t)); octets += d.byteLength; mFaites++; mSuite = 0; }
+      catch (e) { if ((e as Error)?.name === 'QuotaExceededError') throw new Error('Le téléphone n’a plus assez d’espace.'); mSuite++; }
+      avance({ faites: faites + mFaites, total: liste.length + maisons.length, octets });
+    }
+  }));
   const avant = await lire<Zone>('zones', zone.id);
-  const z: Zone = { ...zone, zoom, octets: (avant?.octets ?? 0) + octets, manquantes, date: Date.now(), relief: relief.at(-1)?.[0] };
+  const z: Zone = { ...zone, zoom, octets: (avant?.octets ?? 0) + octets, manquantes, date: Date.now(), relief: relief.at(-1)?.[0], ...(maisons.length && mFaites === maisons.length ? { maisons: true } : {}) };
   await ecrire('zones', z);
   return z;
 }
@@ -155,4 +168,11 @@ export async function chargerTuile(url: string, signal?: AbortSignal, relief = f
     if (r.ok) return await r.arrayBuffer();
   } catch (e) { if (signal?.aborted) throw e; }
   throw absente();
+}
+/** Maisons d'un carré : le téléphone d'abord, le réseau ensuite. */
+export async function chargerMaisons(url: string, signal?: AbortSignal): Promise<ArrayBuffer> {
+  const t = url.replace(/^\w+:\/\//, '').split('/').map(Number) as Tuile, local = await lire<ArrayBuffer>('tuiles', cleMaisons(t));
+  if (local) return local;
+  if (navigator.onLine) try { return await chercherMaisons(t[1], t[2], signal); } catch (e) { if (signal?.aborted) throw e; }
+  throw Object.assign(new Error('tuile absente'), { status: 404 });
 }

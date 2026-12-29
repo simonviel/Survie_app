@@ -11,6 +11,7 @@ import { cap, direction, distance, extrairePosition, fmtDistance, textePosition 
 import { cles, effacer } from '../src/lib/db';
 import { compter, lister, listerRelief, MAX_TUILES, planifier, supprimerZone, telecharger, zones, type Bbox } from '../src/lib/tuiles';
 
+const sansMaisons = async (): Promise<ArrayBuffer> => { throw new Error('hors ligne'); };
 describe('contenu', () => {
   it('a une image présente et décrite pour chaque étape annoncée', () => {
     const la = Object.keys((import.meta as unknown as { glob(p: string): object }).glob('../public/guides/*.webp'));
@@ -98,37 +99,45 @@ describe('cartes', () => {
   });
   it('télécharge, reprend, puis efface sans toucher aux zones voisines', async () => {
     const a = faux();
-    const z = await telecharger({ id: 'a', nom: 'A', bbox: petite }, () => {}, { fetch: a.f });
+    const z = await telecharger({ id: 'a', nom: 'A', bbox: petite }, () => {}, { maisons: sansMaisons, fetch: a.f });
     expect(z.manquantes).toBe(0);
     expect(a.stat.max).toBeLessThanOrEqual(4);
     expect((await cles('tuiles')).length).toBe(compter(petite, 14) + listerRelief(petite, 14).length);
     expect(z.relief).toBe(12);
     const b = faux();
-    await telecharger({ id: 'a', nom: 'A', bbox: petite }, () => {}, { fetch: b.f });
+    await telecharger({ id: 'a', nom: 'A', bbox: petite }, () => {}, { maisons: sansMaisons, fetch: b.f });
     expect(b.stat.urls).toHaveLength(0);
     const voisine: Bbox = [-73.56, 45.5, -73.5, 45.53];
-    await telecharger({ id: 'b', nom: 'B', bbox: voisine }, () => {}, { fetch: b.f });
+    await telecharger({ id: 'b', nom: 'B', bbox: voisine }, () => {}, { maisons: sansMaisons, fetch: b.f });
     await supprimerZone('a');
     expect((await zones()).map((q) => q.id)).toEqual(['b']);
     expect((await cles('tuiles')).length).toBe(compter(voisine, 14) + listerRelief(voisine, 14).length);
     await supprimerZone('b');
     expect(await cles('tuiles')).toHaveLength(0);
   });
+  it('garde les maisons avec la zone, et les ajoute après coup sans reprendre la carte', async () => {
+    const z = await telecharger({ id: 'm', nom: 'M', bbox: petite }, () => {}, { maisons: sansMaisons, fetch: faux().f });
+    expect([z.manquantes, z.maisons]).toEqual([0, undefined]);
+    const f = faux(), vus: string[] = [], m = await telecharger({ id: 'm', nom: 'M', bbox: petite }, () => {}, { maisons: async (x, y) => { vus.push(`${x}/${y}`); return new ArrayBuffer(3); }, fetch: f.f });
+    expect(m.maisons).toBe(true); expect(f.stat.urls).toHaveLength(0);
+    expect(((await cles('tuiles')) as string[]).filter((k) => k.startsWith('maisons/14/')).length).toBe(vus.length);
+    await supprimerZone('m'); expect(await cles('tuiles')).toHaveLength(0);
+  });
   it('ajoute le relief à une zone déjà gardée, sans reprendre la carte', async () => {
-    await telecharger({ id: 'r', nom: 'R', bbox: petite }, () => {}, { fetch: faux().f });
+    await telecharger({ id: 'r', nom: 'R', bbox: petite }, () => {}, { maisons: sansMaisons, fetch: faux().f });
     await effacer('tuiles', ((await cles('tuiles')) as string[]).filter((k) => k.startsWith('relief/')));
-    const f = faux(); await telecharger({ id: 'r', nom: 'R', bbox: petite }, () => {}, { fetch: f.f });
+    const f = faux(); await telecharger({ id: 'r', nom: 'R', bbox: petite }, () => {}, { maisons: sansMaisons, fetch: f.f });
     expect(f.stat.urls.length).toBeGreaterThan(0);
     expect(f.stat.urls.every((u) => u.startsWith('https://elevation-tiles-prod.s3.amazonaws.com/terrarium/'))).toBe(true);
     expect(listerRelief([-80, 44, -57, 63], 14).length).toBeLessThanOrEqual(400);
     await supprimerZone('r');
   });
   it('signale les tuiles manquantes et s’arrête à 50 Mo', async () => {
-    const c = await telecharger({ id: 'c', nom: 'C', bbox: petite }, () => {}, { fetch: faux({ casse: (u) => u.includes('/14/') }).f, pause: 1 });
+    const c = await telecharger({ id: 'c', nom: 'C', bbox: petite }, () => {}, { maisons: sansMaisons, fetch: faux({ casse: (u) => u.includes('/14/') }).f, pause: 1 });
     expect(c.manquantes).toBeGreaterThan(0);
     await supprimerZone('c');
     const g = faux({ taille: 10 * 1024 * 1024 });
-    const d = await telecharger({ id: 'd', nom: 'D', bbox: petite }, () => {}, { fetch: g.f });
+    const d = await telecharger({ id: 'd', nom: 'D', bbox: petite }, () => {}, { maisons: sansMaisons, fetch: g.f });
     expect(g.stat.urls.filter((u) => u.startsWith('https://t/')).length).toBeLessThanOrEqual(8);
     expect(d.manquantes).toBeGreaterThan(0);
   });

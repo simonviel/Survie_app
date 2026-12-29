@@ -1214,6 +1214,8 @@ function blocTrous(): Brut {
     ${vagues.length ? html`<p class="alerte">Sans les sentiers ou incomplète : ${vagues.map((z) => z.nom).join(', ')}.</p>` : ''}
     <button data-a="voir-zones">Voir toutes mes zones sur la carte</button>`;
 }
+/** Zones d'avant la 0.38, ou restées sans leurs maisons. */
+const sansMaisons = () => listeZones.filter((z) => z.zoom >= 14 && !z.maisons);
 function feuilleZones(nom = '') {
   if (!ui) return;
   let choix = html``;
@@ -1223,21 +1225,21 @@ function feuilleZones(nom = '') {
     choix = html`<p>La partie visible de la carte sera gardée sur ton cell. Détail obtenu : <b>${detail(p.zoom)}</b>.</p>${p.zoom < 14 ? html`<p class="alerte">Zone trop grande pour avoir les sentiers.</p><button data-a="rapprocher">Rapprocher pour avoir les sentiers</button>` : ''}
       <form id="zone"><label>Nom de la zone<input name="nom" required maxlength="40" value="${nom}" placeholder="Autour de la maison"></label><button class="principal" ${navigator.onLine ? '' : 'disabled'}>${navigator.onLine ? 'Télécharger cette zone' : 'Réseau requis pour télécharger'}</button></form>`;
   }
-  const plates = listeZones.filter((z) => !z.relief);
-  feuille(html`<h2>Cartes hors ligne</h2>${choix}${!dl && plates.length && navigator.onLine ? html`<button data-a="relief">Ajouter le relief à ${plates.length > 1 ? `mes ${plates.length} zones` : plates[0].nom}</button>` : ''}${blocTrous()}${!dl && zonesOffertes().length ? html`<h3>Zones de ton proche</h3><ul class="liste zones">${zonesOffertes().map((z) => html`<li><span class="ligne"><b>${z.nom}</b></span><button data-a="zone-offerte" data-v="${z.id}" ${navigator.onLine ? '' : 'disabled'}>Télécharger</button></li>`)}</ul>` : ''}${listeZones.length ? html`<p class="note">Le contour de tes zones est tracé sur la carte : ligne pleine si les sentiers y sont, pointillée sinon.</p><ul class="liste zones">${listeZones.map((z) => html`<li><button class="ligne" data-a="voir-zone" data-v="${z.id}"><span><b>${z.nom}</b><small>${detail(z.zoom)}${z.relief ? ', relief' : ''}, ${Math.max(1, Math.round(z.octets / 1048576))} Mo${z.manquantes ? `. Incomplète : ${z.manquantes} morceaux manquent` : ''}</small></span></button>${z.manquantes ? html`<button data-a="completer" data-v="${z.id}">Compléter</button>` : ''}<button data-a="effacer-zone" data-v="${z.id}">Effacer</button></li>`)}</ul>` : ''}`);
+  const plates = listeZones.filter((z) => !z.relief), nues = sansMaisons();
+  feuille(html`<h2>Cartes hors ligne</h2>${choix}${!dl && plates.length && navigator.onLine ? html`<button data-a="relief">Ajouter le relief à ${plates.length > 1 ? `mes ${plates.length} zones` : plates[0].nom}</button>` : ''}${!dl && nues.length && navigator.onLine ? html`<button class="large" data-a="maisons">Ajouter les maisons à ${nues.length > 1 ? `mes ${nues.length} zones` : nues[0].nom}</button>` : ''}${blocTrous()}${!dl && zonesOffertes().length ? html`<h3>Zones de ton proche</h3><ul class="liste zones">${zonesOffertes().map((z) => html`<li><span class="ligne"><b>${z.nom}</b></span><button data-a="zone-offerte" data-v="${z.id}" ${navigator.onLine ? '' : 'disabled'}>Télécharger</button></li>`)}</ul>` : ''}${listeZones.length ? html`<p class="note">Le contour de tes zones est tracé sur la carte : ligne pleine si les sentiers y sont, pointillée sinon.</p><ul class="liste zones">${listeZones.map((z) => html`<li><button class="ligne" data-a="voir-zone" data-v="${z.id}"><span><b>${z.nom}</b><small>${detail(z.zoom)}${z.relief ? ', relief' : ''}${z.maisons ? ', maisons' : ''}, ${Math.max(1, Math.round(z.octets / 1048576))} Mo${z.manquantes ? `. Incomplète : ${z.manquantes} morceaux manquent` : ''}</small></span></button>${z.manquantes ? html`<button data-a="completer" data-v="${z.id}">Compléter</button>` : ''}<button data-a="effacer-zone" data-v="${z.id}">Effacer</button></li>`)}</ul>` : ''}`);
 }
 /** Faux si le téléchargement a été arrêté ou a échoué. */
-async function lancerZone(z: { id: string; nom: string; bbox: Bbox }): Promise<boolean> {
+async function lancerZone(z: { id: string; nom: string; bbox: Bbox }, muet = false): Promise<boolean> {
   if (dl) return false;
   const stop = new AbortController(); let reussi = false;
   dl = { nom: z.nom, a: { faites: 0, total: 1, octets: 0 }, stop };
-  feuilleZones();
+  if (!muet) feuilleZones();
   let t = 0;
   try {
     void navigator.storage?.persist?.();
     const r = await telecharger(z, (a) => { dl!.a = a; if (Date.now() - t > 400 && $('#feuille progress')) { t = Date.now(); feuilleZones(); } }, { signal: dl.stop.signal });
-    avis(r.manquantes ? `${r.nom} est incomplète. Touche « Compléter » pour continuer.` : `${r.nom} est prête hors ligne.`); reussi = !r.manquantes && !stop.signal.aborted;
-  } catch (e) { avis('Téléchargement impossible. ' + ((e as Error).message.includes('espace') ? (e as Error).message : 'Vérifie ta connexion et réessaie.')); }
+    if (!muet) avis(r.manquantes ? `${r.nom} est incomplète. Touche « Compléter » pour continuer.` : `${r.nom} est prête hors ligne.`); reussi = !r.manquantes && !stop.signal.aborted;
+  } catch (e) { if (!muet) avis('Téléchargement impossible. ' + ((e as Error).message.includes('espace') ? (e as Error).message : 'Vérifie ta connexion et réessaie.')); }
   dl = null;
   listeZones = await zones();
   poserZones();
@@ -1370,6 +1372,7 @@ const ACTIONS: Record<string, Action> = {
   'stop-dl': () => dl?.stop.abort(),
   'voir-zone': (v) => { const z = listeZones.find((q) => q.id === v); if (z) { fermer(); ui?.cadrer(z.bbox); } },
   trou: (v) => { comblerTrou(+v); $('#feuille').scrollTop = 0; },
+  maisons: async () => { for (const z of sansMaisons()) if (!await lancerZone(z)) break; },
   relief: async () => { for (const z of listeZones.filter((q) => !q.relief)) if (!await lancerZone(z)) break; },
   'voir-zones': () => {
     const b = listeZones.map((z) => z.bbox);
@@ -1679,5 +1682,7 @@ void (async () => {
   void maj.verifier();
   void majMeteo(false);
   void livres.rafraichir();
+  // Les zones gardées avant la 0.38 reçoivent leurs maisons toutes seules, en Wi-Fi seulement.
+  setTimeout(() => void (async () => { if ((navigator as { connection?: { type?: string } }).connection?.type !== 'wifi') return; for (const z of sansMaisons()) if (dl || !await lancerZone(z, true)) break; })(), 8000);
   void proches.init().catch((e) => { proches.erreur = (e as Error).message; });
 })();
