@@ -5,6 +5,7 @@ export const CHOSES: Chose[] = [
   { id: 'x-hemostatique', nom: 'Gaze hémostatique', mots: 'quikclot celox saignement hemorragie', date: true },
   { id: 'x-ruban-medical', nom: 'Ruban médical', mots: 'diachylon adhesif micropore tape' },
   { id: 'x-onguent', nom: 'Onguent antibiotique', mots: 'polysporin bacitracine creme pommade plaie', date: true },
+  { id: 'x-steri', nom: 'Bandelettes de rapprochement (Steri-Strip)', mots: 'steristrip steri strips suture points papillon leukostrip fermer coupure' },
   { id: 'x-antiseptique', nom: 'Désinfectant pour les plaies', mots: 'antiseptique alcool iode proviodine betadine peroxyde chlorhexidine tampons lingettes', date: true },
   { id: 'x-brulure', nom: 'Pansements pour brûlures et ampoules', mots: 'gel burnshield compeed moleskin hydrocolloide second skin', date: true },
   { id: 'x-ciseaux', nom: 'Ciseaux de secours', mots: 'ciseau couper vetements shears' },

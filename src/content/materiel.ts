@@ -9,9 +9,11 @@ export interface Materiel {
   /** Se trouve souvent dans une trousse de premiers soins : à vérifier, jamais promis. */ trousse?: boolean;
   /** Déjà un type de l'inventaire : pas besoin de l'offrir une deuxième fois. */ connu?: string;
 }
+export const STERI = /steri ?strip|bandelettes? (de|adhesive)/;
 export const MATERIEL: Materiel[] = [
   { id: 'garrot', nom: 'Garrot', inv: /garrot|tourniquet/, geste: /garrot/ },
   { id: 'pansement', nom: 'Pansements et compresses', inv: /pansement|compresse|gaze|plasteur|band ?aid/, types: ['x-gaze'], geste: /pansement|compresse|gaze/, trousse: true },
+  { id: 'steri', nom: 'Bandelettes (Steri-Strip)', inv: STERI, types: ['x-steri'], geste: /bandelette/, trousse: true, connu: 'x-steri' },
   { id: 'bandage', nom: 'Bandage', inv: /bandage|triangulaire|tensor/, geste: /attache la|triangle|echarpe|noue/, trousse: true },
   { id: 'gants', nom: 'Gants jetables', inv: /gants? (jetable|de nitrile|en nitrile|nitrile|medica|de latex|en latex|latex)|nitrile/, geste: /gants/, trousse: true },
   { id: 'dea', nom: 'Défibrillateur (DEA)', inv: /\bdea\b|defibrillateur/, geste: /\bdea\b/ },
@@ -61,7 +63,7 @@ export const materiel = (id: string) => MATERIEL.find((m) => m.id === id)!;
 
 /** Choisi à la main : un mot présent dans le texte ne suffit pas pour dire que l'objet sert. */
 export const MATERIEL_GUIDES: Partial<Record<IdGuide, string[]>> = {
-  rcr: ['dea'], hemorragie: ['pansement', 'garrot', 'couverture'], inconscient: ['couverture'], 'crise-cardiaque': ['aspirine'], allergie: ['epinephrine'], plaie: ['gants', 'pansement'], bandages: ['bandage', 'pansement'],
+  rcr: ['dea'], hemorragie: ['pansement', 'garrot', 'couverture'], inconscient: ['couverture'], 'crise-cardiaque': ['aspirine'], allergie: ['epinephrine'], plaie: ['gants', 'steri', 'pansement'], bandages: ['bandage', 'pansement'],
   brulure: ['pansement'], hypothermie: ['couverture', 'bache'], engelure: ['pansement'], 'eau-froide': ['corde'], deshydratation: ['rehydratation'], fracture: ['attelle', 'bandage'], 'tete-dos': ['couverture'],
   diabete: ['glucose'], surdose: ['naloxone'], tique: ['pince', 'savon'], fievre: ['thermometre', 'fievre'], gastro: ['rehydratation', 'savon'], rhume: ['masque', 'thermometre'],
   'eau-traiter': ['rechaud', 'traitement'], 'eau-pluie': ['bache', 'traitement'], frigo: ['thermometre'], cuisiner: ['rechaud', 'couverture'], reserves: ['ouvre-boite'], conserves: ['autoclave'],

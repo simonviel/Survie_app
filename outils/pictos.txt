@@ -269,3 +269,4 @@ i-triangle = m:triangle-outline
 i-walkie = g:walkie-talkie
 i-protection = m:safety-goggles
 i-biberon = m:baby-bottle-outline
+i-steri = m:bandage+m:arrow-collapse-horizontal

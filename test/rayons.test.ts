@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { RAYONS, rayonDe } from '../src/content/rayons';
 import { CHOSES } from '../src/content/choses';
-import { inventaire } from '../src/lib/inventaire';
+import { inventaire, reclasser } from '../src/lib/inventaire';
 import { mesureDe } from '../src/lib/mesures';
 import { presque } from '../src/lib/recherche';
 import { trouverAjout } from '../src/ui/rayons';
@@ -23,4 +23,9 @@ test('ce que Simon a nommé se trouve, fautes comprises', () => {
 test('une chose à soi garde son groupe, et l’ancien « Fièvre, douleur » reste lisible', () => {
   expect([rayonDe('autre-plaies').id, inventaire.essentiel('autre-plaies')?.nom, rayonDe('mat-fievre').id, inventaire.essentiel('mat-fievre')?.nom]).toEqual(['plaies', 'Autre chose : Plaies', 'pharmacie', 'Fièvre, douleur']);
   expect(mesureDe('x-antibio').taille?.unite).toBe('mg'); expect(mesureDe('x-cles').sansDate).toBe(true);
+});
+test('Steri-Strip : trouvé, et ce qui était noté sous « Autre chose » est rangé', () => {
+  for (const q of ['steri-strip', 'steristrip', 'steri strips']) expect(trouverAjout(q, 'maison').s).toContain('data-v="x-steri"');
+  const a = (nom: string, type: string) => reclasser({ id: '1', nom, type, qte: 1 }).type;
+  expect([a('Steri-Strips 3M', 'autre-plaies'), a('steristrip', ''), a('Violon', 'autre-plaies'), a('Steri-strip', 'soins')]).toEqual(['x-steri', 'x-steri', 'autre-plaies', 'soins']);
 });

@@ -2,7 +2,7 @@ import { CHOSES } from '../content/choses';
 import { RAYONS } from '../content/rayons';
 import { normaliser } from './recherche';
 import { ageDe, EAU_PAR_JOUR, famille, part, REPAS_PAR_JOUR, type Personne, type Special } from './famille';
-import { MATERIEL } from '../content/materiel';
+import { STERI, MATERIEL } from '../content/materiel';
 import type { Pos } from './geo';
 import { meteo } from './meteo';
 import { pref, setPref } from './prefs';
@@ -264,12 +264,14 @@ export function lireQuantite(t: string): number | null {
   return t.trim() && Number.isFinite(n) && n >= 0 && n < 1e6 ? Math.round(n * 100) / 100 : null;
 }
 
+export const reclasser = (a: Article): Article => ((!a.type || a.type.startsWith('autre-')) && STERI.test(normaliser(a.nom)) ? { ...a, type: 'x-steri' } : a);
 export const MAISON = 'maison';
 export const endroit = (a: Article) => a.dans ?? MAISON;
 export const inventaire = {
   /** La maison existe toujours : ce qui était noté avant les sacs y est rangé. */
   contenants: pref<Contenant[]>('contenants', [{ id: MAISON, genre: 'lieu', nom: 'Maison', verifie: 0 }]),
-  articles: pref<Article[]>('inventaire', []),
+  /** Noté avant que la chose ait sa case : elle y va toute seule. */
+  articles: pref<Article[]>('inventaire', []).map(reclasser),
   reglages: pref<Reglages>('inventaireReglages', { personnes: 1, jours: 3, ignores: [] }),
   foyer(): Foyer {
     const r = inventaire.reglages, l = famille.personnes;
