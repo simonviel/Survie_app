@@ -1,16 +1,18 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Geolocation } from '@capacitor/geolocation';
 import { extrairePosition, textePositionAuto, type Pos } from './geo';
+import { ARRET, texteEtat, type Etat, type MonEtat } from './etat';
 import { gps } from './gps';
 import { pref, setPref } from './prefs';
 import type { Contact, Message, Radio } from './radio';
 
-/** Envoi de ma position à des contacts MeshCore choisis, à intervalle fixe. Sur Android, PositionService.kt réveille le téléphone. */
+/** Envoi de mon état et de ma position à des contacts MeshCore choisis, à intervalle fixe. Sur Android, PositionService.kt réveille le téléphone. */
 export interface Destinataire { cle: string; nom: string }
-export interface Reglage { a: Destinataire[]; heures: number; /** 0 : jusqu'à ce que je l'arrête. */ fin: number }
+export type Quoi = 'position' | 'etat' | 'deux';
+export interface Reglage { a: Destinataire[]; heures: number; /** Absent avant la 0.26 : la position seule. */ quoi?: Quoi; /** 0 : jusqu'à ce que je l'arrête. */ fin: number }
 export interface Resultat { temps: number; etat: 'recu' | 'envoye' | 'rate'; raison?: string }
 /** Rien n'est parti (GPS ou radio) : on réessaie plus tôt, seulement pour ces personnes. */
-const REPRISE = 30 * 60_000;
+const REPRISE = 30 * 60_000, REPRISE_PRESSEE = 10 * 60_000;
 export const HEURES = [1, 3, 6, 12, 24];
 /** Le réseau MeshCore est partagé et lent : on reste discret. */
 export const MAX_GENS = 5;
@@ -40,19 +42,31 @@ export function creerPosition(radio: Radio, relever: () => Promise<{ pos: Pos; p
     essai: pref<number>('positionEssai', 0),
     resultats: pref<Record<string, Resultat>>('positionResultats', {}),
     enCours: false,
+    etat: pref<MonEtat | null>('monEtat', null),
+    quoi: (): Quoi => x.reglage?.quoi ?? 'position',
+    /** La personne dit comment elle va : ça part tout de suite, sans attendre le prochain envoi. */
+    async dire(e: Etat) {
+      x.etat = { e, dit: Date.now() }; setPref('monEtat', x.etat); x.surChangement();
+      if (x.actif() && x.quoi() !== 'position') await x.envoyer();
+    },
     surChangement: () => {},
     actif: (maintenant = Date.now()) => !!x.reglage && (!x.reglage.fin || x.reglage.fin > maintenant),
     rates: () => (x.reglage?.a ?? []).filter((d) => x.resultats[d.cle]?.etat === 'rate'),
-    prochain: () => { const plein = x.dernier + (x.reglage?.heures ?? 0) * 3600e3; return x.rates().length ? Math.min(plein, x.essai + REPRISE) : plein; },
+    prochain: () => { const plein = x.dernier + (x.reglage?.heures ?? 0) * 3600e3; return x.rates().length ? Math.min(plein, x.essai + (x.etat && x.etat.e !== 'ok' && x.quoi() !== 'position' ? REPRISE_PRESSEE : REPRISE)) : plein; },
     dans: () => Math.max(1, Math.round((x.prochain() - Date.now()) / 60_000)),
-    phrase: () => { const r = x.reglage!; return `À ${r.a.map((d) => d.nom).join(', ')}, ${r.heures === 1 ? 'chaque heure' : `aux ${r.heures} heures`}.`; },
+    phrase: () => { const r = x.reglage!; return `${{ position: 'Ma position', etat: 'Mon état', deux: 'Mon état et ma position' }[x.quoi()]} à ${r.a.map((d) => d.nom).join(', ')}, ${r.heures === 1 ? 'chaque heure' : `aux ${r.heures} heures`}.`; },
     async demarrer(r: Reglage) {
       x.reglage = r; x.resultats = {}; x.dernier = 0;
       setPref('positionAuto', r); setPref('positionResultats', {}); setPref('positionDernier', 0);
       if (surCell) await natif.demarrer({ minutes: r.heures * 60, dans: r.heures * 60, texte: x.phrase() });
       x.surChangement(); await x.envoyer();
     },
-    async arreter() { x.reglage = null; setPref('positionAuto', null); if (surCell) await natif.arreter(); x.surChangement(); },
+    async arreter() {
+      const r = x.reglage, dit = x.quoi() !== 'position';
+      x.reglage = null; setPref('positionAuto', null); if (surCell) await natif.arreter(); x.surChangement();
+      // Sans ça, les autres verraient un silence inquiétant.
+      if (r && dit && radio.statut === 'connecte') for (const d of r.a) if (x.resultats[d.cle] && x.resultats[d.cle].etat !== 'rate') await radio.envoyer('c:' + d.cle.slice(0, 12), ARRET);
+    },
     /** Envoie si c'est l'heure. La marge évite de sauter un tour quand l'alarme sonne un peu tôt. */
     async verifier(maintenant = Date.now()) {
       if (!x.reglage) return;
@@ -66,27 +80,31 @@ export function creerPosition(radio: Radio, relever: () => Promise<{ pos: Pos; p
     async envoyer(a?: Destinataire[]) {
       const r = x.reglage, gens = a ?? r?.a ?? [];
       if (!r || x.enCours) return;
+      const quoi = x.quoi(), dit = x.etat?.dit;
       x.enCours = true; x.surChangement();
       const noter = (cle: string, etat: Resultat['etat'], raison?: string) => { x.resultats = { ...x.resultats, [cle]: { temps: Date.now(), etat, ...(raison ? { raison } : {}) } }; setPref('positionResultats', x.resultats); };
       x.essai = Date.now(); setPref('positionEssai', x.essai);
       if (!a) { x.dernier = x.essai; setPref('positionDernier', x.dernier); }
       try {
         if (surCell) await natif.retenir().catch(() => {});
-        const p = await relever().catch(() => null);
-        if (!p) { gens.forEach((d) => noter(d.cle, 'rate', 'pas de signal GPS')); return; }
+        const p = quoi === 'etat' ? null : await relever().catch(() => null);
+        // Mon état part même sans GPS.
+        if (!p && (quoi === 'position' || !x.etat)) { gens.forEach((d) => noter(d.cle, 'rate', 'pas de signal GPS')); return; }
         for (const fin = Date.now() + patience; Date.now() < fin && !(radio.statut === 'connecte' && gens.every((d) => radio.contacts.some((c) => c.cle === d.cle)));) { if (radio.statut === 'absent') void radio.connecter(); await attendre(Math.min(500, patience / 5)); }
         for (const d of gens) {
           // Arrêté pendant l'envoi : plus rien ne part.
           if (x.reglage !== r) return;
           if (radio.statut !== 'connecte') { noter(d.cle, 'rate', 'radio hors de portée'); continue; }
-          let m = await radio.envoyer('c:' + d.cle.slice(0, 12), textePositionAuto(p.pos, p.temps, p.precision));
+          let m = await radio.envoyer('c:' + d.cle.slice(0, 12), quoi !== 'position' && x.etat ? texteEtat(x.etat, r.heures, p) : textePositionAuto(p!.pos, p!.temps, p!.precision));
           if (m.etat === 'sans-reponse') { await radio.renvoyer(m.id); m = radio.messages.find((y) => y.id === m.id) ?? m; }
           noter(d.cle, m.etat === 'recu-par' ? 'recu' : m.etat === 'echec' ? 'rate' : 'envoye', m.etat === 'echec' ? 'contact absent de la radio' : undefined);
         }
       } finally {
         x.enCours = false;
-        if (surCell && x.reglage) { const l = r.a.map((d) => x.resultats[d.cle]), ok = l.filter((z) => z?.etat === 'recu').length; await natif.fini({ texte: `${hm(Date.now())} : ${ok ? `reçue par ${ok} sur ${l.length}` : l[0]?.raison ? `pas partie, ${l[0].raison}` : 'envoyée, sans accusé de réception'}. ${x.phrase()}`, dans: x.dans() }).catch(() => {}); }
+        if (surCell && x.reglage) { const l = r.a.map((d) => x.resultats[d.cle]), ok = l.filter((z) => z?.etat === 'recu').length; await natif.fini({ texte: `${hm(Date.now())} : ${ok ? `reçu par ${ok} sur ${l.length}` : l[0]?.raison ? `pas parti, ${l[0].raison}` : 'envoyé, sans accusé de réception'}. ${x.phrase()}`, dans: x.dans() }).catch(() => {}); }
         x.surChangement();
+        // État changé pendant l'envoi : certains ont reçu l'ancien.
+        if (x.reglage === r && quoi !== 'position' && x.etat?.dit !== dit) await x.envoyer();
       }
     },
     /** Au démarrage de l'app : reprend un partage encore voulu. */

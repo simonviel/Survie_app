@@ -47,6 +47,7 @@ await p.evaluateOnNewDocument(() => {
   const o = (...a) => Uint8Array.from(a.flat()), txt = (t, n) => { const b = [...new TextEncoder().encode(t)]; return n ? [...b, ...Array(n - b.length).fill(0)] : b; };
   const u32 = (n) => [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >>> 24) & 255], K = (n) => Array(32).fill(n);
   const file = [o(8, 0, 1, 0, u32(1000), txt('Alex: Rendu au chalet, 45.53000, -73.60000')), o(7, K(2).slice(0, 6), 1, 0, u32(1001), txt('Tout le monde va bien <b>ici</b>'))];
+  window.__recu = (t) => { file.push(o(7, K(2).slice(0, 6), 1, 0, u32(Date.now() / 1000 | 0), txt(t))); tx.value = new DataView(o(0x83).buffer); tx.dispatchEvent(new Event('characteristicvaluechanged')); };
   const contact = (n, t, nom, la, lo) => o(3, K(n), t, 0, 255, Array(64).fill(0), txt(nom, 32), u32(Date.now() / 1000 - 600), u32(la), u32(lo), u32(1));
   const rep = (t) => ({ 22: () => [o(13, 8, Array(6).fill(0), txt('1 Dec 2026', 12), txt('T'))], 1: () => [o(5, 1, 20, 22, K(1), u32(0), u32(0), 0, 0, 0, 0, u32(910525), u32(62500), 7, 5, txt('Moi'))],
     4: () => [o(2, u32(2)), contact(2, 1, 'Alex', 45530000, -73600000), contact(3, 2, 'Répéteur Mont-Royal', 45505000, -73590000), o(4, u32(0))],
@@ -144,11 +145,23 @@ try {
   await clic('[data-a="fermer"]'); await clic('[data-a="point-ici"]'); await p.type('#point input[name=nom]', 'Chalet'); await clic('#point button.principal');
   await va('#/messages'); await clic('[data-a="jumeler"]'); await att(1200); await photo('6-messages');
   verifier('contacts reçus', /Alex/.test(await texte()));
-  await va('#/proches'); verifier('mes proches : dernière position connue', /Alex\s*il y a [\s\S]*km au/.test(await texte()) || /Alex\s*à l’instant[\s\S]*km au/.test(await texte())); await photo('28-proches');
+  await va('#/proches'); verifier('mes proches : dernière position connue', /Alex\s*Vu il y a [\s\S]*km au/.test(await texte()) || /Alex\s*Vu à l’instant[\s\S]*km au/.test(await texte())); await photo('28-proches');
   await va('#/proches/position'); await clic('#position-auto [name=a]'); await photo('28-position-choix'); await clic('#position-auto button.principal'); await att(2500);
-  verifier('position envoyée aux 3 heures, reçue', /Envoyée aux 3 heures/.test(await texte()) && /Alex\s*Reçue/.test(await texte())); await photo('28-position');
+  verifier('position envoyée aux 3 heures, reçue', /Position aux 3 heures/.test(await texte()) && /Alex\s*Reçu/.test(await texte())); await photo('28-position');
   await va('#/messages'); verifier('message lisible sans l’app', /Position auto : 45\.50170, -73\.56730 à \d+ h \d\d/.test(await texte()));
   await va('#/proches/position'); await clic('[data-a="position-stop"]'); verifier('partage arrêté', !!(await p.$('#position-auto')));
+  // État : le mien part, celui d'Alex arrive.
+  await va('#/proches/etat'); await photo('35-choisir'); await clic('#position-auto [name=a]'); await clic('#position-auto button.principal'); verifier('état demandé avant l’envoi', /Choisis d’abord/.test(await texte()));
+  await clic('[data-a="mon-etat"][data-v="ok"]'); await p.select('#position-auto [name=quoi]', 'etat'); await clic('#position-auto button.principal'); await att(2500);
+  verifier('mon état part', /État aux 3 heures/.test(await texte()) && /Alex\s*Reçu/.test(await texte())); await photo('35-actif');
+  await clic('[data-a="mon-etat"][data-v="aide"]'); verifier('aide : un deuxième toucher exigé', /Toucher encore/.test(await texte())); await clic('[data-a="mon-etat"][data-v="aide"]'); await att(2500);
+  verifier('911 rappelé', /n’appelle pas les secours/.test(await texte())); await photo('35-aide');
+  const quand = await p.evaluate(() => { const d = new Date(Date.now() - 2 * 36e5); return `${d.getDate()} à ${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`; });
+  await p.evaluate((q) => window.__recu(`🤒 Malade, dit le ${q}. Nouvelles aux 3 h. Position auto : 45.53000, -73.60000 à 9 h 00 (±8 m)`), quand); await att(700);
+  verifier('changement signalé', /Alex : Malade/.test(await p.$eval('#avis', (e) => e.textContent)) && !!(await p.$('#nav .pastille')));
+  await va('#/proches'); verifier('Alex : Malade, dit il y a 2 h', /Alex : Malade\s*Dit il y a (2 h|1 h 59|120 min)/.test((await texte()).replace(/[\u00a0\u202f]/g, ' '))); await photo('35-proches');
+  await va('#/messages/loin/' + encodeURIComponent('c:020202020202')); const messages = await texte(); verifier('messages lisibles sans l’app', /🙂 OK, dit le \d+ à \d+ h \d\d\. Nouvelles aux 3 h\./.test(messages) && /🆘 Besoin d’aide/.test(messages));
+  await va('#/proches/etat'); await clic('[data-a="position-stop"]'); await att(1500);
   await va('#/messages/loin/' + encodeURIComponent('c:020202020202')); await p.type('#composer textarea', 'Bien reçu'); await clic('#composer .principal'); await att(500); await photo('7-fil');
   const fil = await texte();
   verifier('accusé de réception', /Bien reçu[\s\S]*reçu/.test(fil)); verifier('HTML reçu échappé', fil.includes('<b>ici</b>'));

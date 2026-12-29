@@ -32,7 +32,8 @@ import { meteo, type Lieu, type Meteo } from './lib/meteo';
 import { Geolocation } from '@capacitor/geolocation';
 import { coller, croixRouge, partager, partagerFichier, surTexteRecu } from './lib/apps';
 import { estPartage, partage, type Fusion, type Paquet } from './lib/partage';
-import { creerPosition, HEURES, MAX_GENS, positionsRecues, releverPosition } from './lib/position';
+import { dernierEtat, enRetard, ETATS_MOI, nomEtat, type Etat, type Nouvelles } from './lib/etat';
+import { creerPosition, HEURES, MAX_GENS, positionsRecues, releverPosition, type Quoi } from './lib/position';
 import { sinistre, sinistresDe } from './content/sinistres';
 import { SCENES } from './content/scenes';
 import { LIEN, QR } from './content/partage';
@@ -585,32 +586,39 @@ async function ouvrirPartage(t: string) {
 }
 let codeMontre: { code: string; foyer: boolean } | null = null, recu: { p: Paquet; f: Fusion } | null = null;
 const suite = (h: string, t: string, sous: string) => html`<li><a class="ligne" href="${h}"><span><b>${t}</b><small>${sous}</small></span>${ico('suite')}</a></li>`;
+/** Qui a besoin d'aide passe en premier, puis qui ne donne plus signe. */
+const GRAVITE = (n: Nouvelles | null) => (!n ? 0 : n.e === 'aide' ? 4 : n.e !== 'ok' ? 3 : enRetard(n) ? 2 : 1);
 function vueMesProches(sous?: string): Brut {
-  if (sous === 'position') return vueMaPosition();
+  if (sous === 'position' || sous === 'etat') return vueNouvelles(sous === 'etat');
   if (sous === 'envoyer') return vueEnvoyer();
   if (sous === 'recevoir') return vueRecevoir();
-  const f = gps.fix, l = radio.contacts.filter((c) => c.type === 1).map((c) => ({ c, r: positionsRecues(radio.messages, c) })).filter((x) => x.r).sort((a, b) => b.r!.temps - a.r!.temps);
+  const f = gps.fix, l = radio.contacts.filter((c) => c.type === 1).map((c) => ({ c, r: positionsRecues(radio.messages, c), n: dernierEtat(radio.messages, radio.filContact(c)) })).filter((x) => x.r || x.n)
+    .sort((a, b) => GRAVITE(b.n) - GRAVITE(a.n) || Math.max(b.r?.temps ?? 0, b.n?.recu ?? 0) - Math.max(a.r?.temps ?? 0, a.n?.recu ?? 0));
   return html`${entete('Mes proches', true)}
-    ${l.length ? html`<h2>Dernière position connue</h2><ul class="liste">${l.map(({ c, r }) => html`<li><button class="ligne" data-a="voir" data-v="${r!.pos.lat},${r!.pos.lon}"><span><b>${c.nom}</b><small>${ilYA(r!.temps)}${f ? `, ${ou(f, r!.pos)}` : ''}</small></span>${ico('carte')}</button></li>`)}</ul>` : ''}
-    <h2>Ma position</h2><ul class="liste">${suite('#/proches/position', 'L’envoyer toutes les X heures', position.reglage && position.actif() ? position.phrase() : 'À des gens choisis, par la radio MeshCore')}</ul>
-    <button class="large" data-a="envoyer-position">${ico('envoyer')}L’envoyer une fois maintenant</button>
+    ${l.map(({ c, r, n }) => html`<section class="proche"><a href="#/messages/loin/${encodeURIComponent(radio.filContact(c))}"><i class="etat-${n?.e ?? 'inconnu'}">${picto(n ? `etat-${n.e}` : 'proches')}</i><span><b>${c.nom}${n ? ` : ${nomEtat(n.e)}` : ''}</b>${n ? html`<small>Dit ${ilYA(n.dit)}</small>${enRetard(n) ? html`<small class="alerte">Pas de nouvelles depuis ${duree(Date.now() - n.recu)}, attendues aux ${n.heures} h</small>` : n.arrete ? html`<small>Envoi arrêté par ${c.nom}</small>` : ''}` : ''}${r ? html`<small>Vu ${ilYA(r.temps)}${f ? `, ${ou(f, r.pos)}` : ''}</small>` : ''}</span></a>${r ? html`<button class="rond" data-a="voir" data-v="${r.pos.lat},${r.pos.lon}" aria-label="${c.nom} sur la carte">${ico('carte')}</button>` : ''}</section>`)}
+    ${l.some((x) => x.n && enRetard(x.n)) ? html`<p class="note">Un silence veut souvent dire une radio éteinte ou hors de portée. Écris à la personne avant de conclure.</p>` : ''}
+    <h2>Moi</h2><ul class="liste">${suite('#/proches/etat', position.etat ? `${nomEtat(position.etat.e)}, dit ${ilYA(position.etat.dit)}` : 'Dire comment je vais', position.reglage && position.actif() ? position.phrase() : 'À des gens choisis, par la radio MeshCore')}</ul>
+    <button class="large" data-a="envoyer-position">${ico('envoyer')}Envoyer ma position une fois</button>
     <h2>Tout ce que j’ai noté</h2><ul class="liste">${suite('#/proches/envoyer', 'Envoyer', 'Inventaire, sacs, famille, plan et points')}${suite('#/proches/recevoir', 'Recevoir', 'Par code QR, message ou fichier')}</ul>
     ${partage.dernier() ? html`<p class="note">Reçu de ${partage.dernier()!.de} ${ilYA(partage.dernier()!.temps)}.</p><button class="discret" data-a="partage-annuler">Revenir à avant cette réception</button>` : ''}`;
 }
-const ETATS_POS = { recu: 'Reçue', envoye: 'Envoyée, sans accusé de réception', rate: 'Pas partie' };
-function vueMaPosition(): Brut {
-  const r = position.reglage;
-  if (r && position.actif()) return html`${entete('Ma position', true)}
-    <section class="appareil"><span><b>${r.heures === 1 ? 'Envoyée chaque heure' : `Envoyée aux ${r.heures} heures`}</b><small>${position.enCours ? 'Envoi en cours…' : `Prochain envoi vers ${heure(position.prochain())}`}${r.fin ? `. S’arrête ${heure(r.fin)}` : ''}</small></span><button data-a="position-stop">Arrêter</button></section>
-    <ul class="liste">${r.a.map((d) => { const z = position.resultats[d.cle]; return html`<li><span class="ligne"><span><b>${d.nom}</b><small class="${z?.etat === 'rate' ? 'alerte' : ''}">${z ? `${ETATS_POS[z.etat]}${z.raison ? ` : ${z.raison}` : ''}, ${heure(z.temps)}` : 'Pas encore envoyée'}</small></span></span></li>`; })}</ul>
+const ETATS_POS = { recu: 'Reçu', envoye: 'Envoyé, sans accusé de réception', rate: 'Pas parti' };
+const boutonsEtat = () => html`<div class="mon-etat">${ETATS_MOI.map((e) => html`<button class="carreau etat-${e.id}" data-a="mon-etat" data-v="${e.id}" aria-pressed="${position.etat?.e === e.id}">${picto(`etat-${e.id}`)}<b>${e.nom}</b></button>`)}</div>
+  ${position.etat ? html`<p>Tu as dit « ${nomEtat(position.etat.e)} » <b>${ilYA(position.etat.dit)}</b>. Touche encore pour le redire : tes proches voient cette heure.</p>` : ''}${position.etat?.e === 'aide' || position.etat?.e === 'blesse' ? html`<p class="alerte">Ceci n’appelle pas les secours. Si le cell capte, appelle le 911.</p>` : ''}`;
+function vueNouvelles(etat: boolean): Brut {
+  const r = position.reglage, titre = etat ? 'Comment je vais' : 'Mes nouvelles';
+  if (r && position.actif()) return html`${entete(titre, true)}${position.quoi() === 'position' ? '' : boutonsEtat()}
+    <section class="appareil"><span><b>${{ position: 'Position', etat: 'État', deux: 'État et position' }[position.quoi()]} ${r.heures === 1 ? 'chaque heure' : `aux ${r.heures} heures`}</b><small>${position.enCours ? 'Envoi en cours…' : `Prochain envoi vers ${heure(position.prochain())}`}${r.fin ? `. S’arrête ${heure(r.fin)}` : ''}</small></span><button data-a="position-stop">Arrêter</button></section>
+    <ul class="liste">${r.a.map((d) => { const z = position.resultats[d.cle]; return html`<li><span class="ligne"><span><b>${d.nom}</b><small class="${z?.etat === 'rate' ? 'alerte' : ''}">${z ? `${ETATS_POS[z.etat]}${z.raison ? ` : ${z.raison}` : ''}, ${heure(z.temps)}` : 'Pas encore envoyé'}</small></span></span></li>`; })}</ul>
     <button class="large" data-a="position-maintenant" ${position.enCours ? 'disabled' : ''}>Envoyer maintenant</button>
     <p class="note">${surWeb ? 'Dans cette version, l’envoi marche seulement quand l’app est ouverte à l’écran.' : 'Garde ta radio près de toi. Ne balaie pas Survie hors des apps récentes : l’envoi s’arrêterait, et un avis te le dirait.'}</p>`;
-  if (!bluetooth) return html`${entete('Ma position', true)}<p>L’envoi automatique passe par une radio MeshCore en Bluetooth, et Safari ne donne pas accès au Bluetooth.</p><p class="note">Sur un iPhone, l’app gratuite MeshCore reçoit les positions envoyées par Survie. Tant qu’il y a du réseau, l’app Localiser d’Apple fait ce travail toute seule.</p><button class="principal large" data-a="envoyer-position">${ico('envoyer')}L’envoyer une fois maintenant</button>`;
+  if (!bluetooth) return html`${entete(titre, true)}<p>L’envoi automatique passe par une radio MeshCore en Bluetooth, et Safari ne donne pas accès au Bluetooth.</p><p class="note">Sur un iPhone, l’app gratuite MeshCore reçoit les positions envoyées par Survie. Tant qu’il y a du réseau, l’app Localiser d’Apple fait ce travail toute seule.</p><button class="principal large" data-a="envoyer-position">${ico('envoyer')}L’envoyer une fois maintenant</button>`;
   const gens = radio.contacts.filter((c) => c.type === 1);
-  if (!gens.length) return html`${entete('Ma position', true)}<p>Il te faut une radio MeshCore jumelée, et au moins une personne dans ses contacts. Elle doit avoir sa propre radio.</p><a class="bouton principal" href="#/messages">Aller à Messages</a>`;
-  return html`${entete('Ma position', true)}<form id="position-auto">
+  if (!gens.length) return html`${entete(titre, true)}<p>Il te faut une radio MeshCore jumelée, et au moins une personne dans ses contacts. Elle doit avoir sa propre radio.</p><a class="bouton principal" href="#/messages">Aller à Messages</a>`;
+  return html`${entete(titre, true)}${boutonsEtat()}<form id="position-auto">
+    <label>Envoyer<select name="quoi"><option value="deux">Mon état et ma position</option><option value="etat">Mon état seulement</option><option value="position" ${etat ? '' : 'selected'}>Ma position seulement</option></select></label>
     <fieldset><legend>À qui, ${MAX_GENS} personnes au plus</legend>${gens.map((c) => html`<label class="case"><input type="checkbox" name="a" value="${c.cle}"><span>${c.nom}</span></label>`)}</fieldset>
-    <label>Envoyer<select name="heures">${HEURES.map((h) => html`<option value="${h}" ${h === 3 ? 'selected' : ''}>${h === 1 ? 'Chaque heure' : h === 24 ? 'Une fois par jour' : `Aux ${h} heures`}</option>`)}</select></label>
+    <label>Tous les combien<select name="heures">${HEURES.map((h) => html`<option value="${h}" ${h === 3 ? 'selected' : ''}>${h === 1 ? 'Chaque heure' : h === 24 ? 'Une fois par jour' : `Aux ${h} heures`}</option>`)}</select></label>
     <label>Pendant<select name="jours"><option value="1">24 heures</option><option value="3" selected>3 jours</option><option value="7">7 jours</option><option value="0">Jusqu’à ce que je l’arrête</option></select></label>
     <button class="principal">Commencer</button></form>
     <p class="note">Chaque envoi est chiffré : seules les personnes choisies le lisent. Si la personne est hors de portée, sans répéteur entre vous, il ne se rendra pas, et tu verras « sans accusé de réception ».</p>`;
@@ -1229,6 +1237,15 @@ const ACTIONS: Record<string, Action> = {
   'trajet-retour': async (v) => { trace.revenir(v || null); if (v) { await demarrerGps(); aller('#/bugout'); } },
   'trajet-effacer': async (v, e) => { if (confirmer(e)) { delete e.dataset.sur; await trace.effacer(v); } },
   'plan-partager': async () => { const t = plan.texte(plan.lire()); await envoyerTexte(t, 'Plan copié. Colle-le dans un texto ou un courriel.'); },
+  'mon-etat': async (v, el) => {
+    const actif = position.actif() && position.quoi() !== 'position';
+    // Un appel à l'aide lancé du bout du doigt inquiéterait tout le monde.
+    if (v === 'aide' && actif && !confirmer(el.querySelector('b')!)) return;
+    const fini = position.dire(v as Etat);
+    if (!route()[1] || !document.querySelector('#position-auto')) dessiner(true); else { const e = document.querySelector('.mon-etat')!; e.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === el))); }
+    avis(actif ? 'Je l’envoie maintenant.' : position.actif() ? 'Noté. Tu envoies seulement ta position : arrête puis recommence pour ajouter ton état.' : 'Noté sur ce cell. Choisis maintenant à qui l’envoyer.');
+    await fini;
+  },
   'position-stop': () => position.arreter(),
   'position-maintenant': () => position.envoyer(),
   'je-pars': () => { mode = 'bugout'; setPref('mode', mode); aller('#/listes/bugout'); },
@@ -1436,10 +1453,11 @@ document.addEventListener('submit', async (ev) => {
   else if (f.id === 'position-auto') {
     const a = new FormData(f).getAll('a').map((cle) => { const c = radio.contacts.find((x) => x.cle === cle)!; return { cle: c.cle, nom: c.nom }; });
     if (!a.length || a.length > MAX_GENS) { avis(a.length ? `Choisis ${MAX_GENS} personnes au plus : le réseau radio est lent et partagé.` : 'Choisis au moins une personne.'); return; }
+    if (d.quoi !== 'position' && !position.etat) { avis('Choisis d’abord comment tu vas, en haut.'); $('#vue').scrollTop = 0; return; }
     await essayer(f, async () => {
-      if (!surWeb && (await Geolocation.requestPermissions({ permissions: ['location'] })).location !== 'granted') throw new Error('Il faut la position exacte. Change-la dans les réglages Android de l’app.');
+      if (!surWeb && d.quoi !== 'etat' && (await Geolocation.requestPermissions({ permissions: ['location'] })).location !== 'granted') throw new Error('Il faut la position exacte. Change-la dans les réglages Android de l’app.');
       await rappel.permettre();
-      void position.demarrer({ a, heures: +d.heures, fin: +d.jours ? Date.now() + +d.jours * 864e5 : 0 }).catch((e) => { void position.arreter(); avis((e as Error).message); });
+      void position.demarrer({ a, quoi: d.quoi as Quoi, heures: +d.heures, fin: +d.jours ? Date.now() + +d.jours * 864e5 : 0 }).catch((e) => { void position.arreter(); avis((e as Error).message); });
       dessiner();
     });
   }
@@ -1505,6 +1523,7 @@ brancherOutils({ redessiner: () => dessiner(true), avis, dest, aller });
 surGps(() => { if (Date.now() - tGps < 500) return; tGps = Date.now(); if (route()[0] === 'outils') { if (gps.fix && document.querySelector('[data-a="outils-gps"]')) dessiner(true); else majOutils(); return; } if (route()[0] === 'carte') majBarre(); else if (surAccueil()) majIci(); });
 setInterval(() => { if (route()[0] === 'panne' && debutPanne && !document.hidden) { const s = $('.chrono'); if (s) s.outerHTML = tetePanne().s; } }, 30000);
 radio.surChangement(rafraichir);
+radio.surEtat = (nom, e) => { avis(`${nom} : ${nomEtat(e)}`); void signaux.aviser(Date.now() - 1000, `${nom} : ${nomEtat(e)}`, 'Reçu par MeshCore. Ouvre Mes proches.', 100 + [...nom].reduce((s, c) => (s * 31 + c.codePointAt(0)!) % 9000, 0)); };
 position.surChangement = () => { if (route()[0] === 'proches' && !document.querySelector('#vue form')) dessiner(true); };
 proches.abonnes.add(rafraichir);
 horsLigne.surChangement = () => { if (!route()[0] || surAccueil() || route()[0] === 'listes') dessiner(true); };

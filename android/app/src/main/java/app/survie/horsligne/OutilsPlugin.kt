@@ -16,12 +16,14 @@ import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 
-/** Avis à heure dite, un par sujet : 6 demi-tour, 7 rendez-vous radio. */
+/** Avis à heure dite, un par sujet : 6 demi-tour, 7 rendez-vous radio, 100 et plus un proche. */
 class AvisOutils : BroadcastReceiver() {
     companion object {
         private const val CANAL = "outils"
         private fun attente(c: Context, id: Int, i: Intent) = PendingIntent.getBroadcast(c, id, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         fun programmer(c: Context, id: Int, quand: Long, titre: String, texte: String) {
+            // Une nouvelle qui arrive n'attend pas l'alarme, qu'Android peut retarder.
+            if (quand > 0 && quand <= System.currentTimeMillis()) { c.sendBroadcast(Intent(c, AvisOutils::class.java).putExtra("id", id).putExtra("titre", titre).putExtra("texte", texte)); return }
             val am = c.getSystemService(AlarmManager::class.java)
             val p = attente(c, id, Intent(c, AvisOutils::class.java).putExtra("id", id).putExtra("titre", titre).putExtra("texte", texte))
             if (quand > 0) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, quand, p) else am.cancel(p)

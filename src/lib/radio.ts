@@ -1,5 +1,6 @@
 import Constants from '@liamcottle/meshcore.js/src/constants.js';
 import { ecrire, tout } from './db';
+import { ARRET, aSignaler, dernierEtat, lireEtat, type Etat } from './etat';
 import { estPositionAuto, type Pos } from './geo';
 import { pref, setPref } from './prefs';
 
@@ -40,6 +41,9 @@ export class Radio {
   private synchro: Promise<void> | null = null;
   private encore = false;
   private voulu = false;
+
+  /** L'état d'un contact vient de changer. */
+  surEtat: (nom: string, e: Etat) => void = () => {};
 
   constructor(private fabrique: Fabrique, private delai = 8000, private margeAck = 5000) {}
 
@@ -202,7 +206,9 @@ export class Radio {
     const id = `${fil}|${de}|${m.senderTimestamp}|${texte}`;
     if (this.messages.some((x) => x.id === id)) return;
     // L'horloge de l'expéditeur peut être fausse : on classe à l'heure de réception.
-    await this.garder({ id, fil, de, texte, temps: Date.now(), etat: 'entrant', lu: estPositionAuto(texte), snr: m.snr });
+    const e = fil.startsWith('c:') ? lireEtat(texte, Date.now()) : null, change = !!e && aSignaler(dernierEtat(this.messages, fil), e.e);
+    await this.garder({ id, fil, de, texte, temps: Date.now(), etat: 'entrant', lu: e ? !change : estPositionAuto(texte) || texte === ARRET, snr: m.snr });
+    if (e && change) this.surEtat(de, e.e);
   }
 
   private async garder(m: Message) {

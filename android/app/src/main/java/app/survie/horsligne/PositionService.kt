@@ -9,11 +9,13 @@ import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
@@ -29,7 +31,7 @@ class PositionService : Service() {
         private const val CANAL = "position"
         private const val CANAL_ARRET = "position_arret"
         private const val ID = 5
-        private const val ID_ARRET = 6
+        private const val ID_ARRET = 9
         const val TIC = "app.survie.horsligne.POSITION"
 
         @Volatile var actif = false
@@ -70,7 +72,7 @@ class PositionService : Service() {
 
         private fun ouvrir(c: Context) = PendingIntent.getActivity(c, 5, Intent(c, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         private fun note(c: Context): Notification = NotificationCompat.Builder(c, CANAL).setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Ta position est partagée").setContentText(memoire(c).getString("texte", "")).setOngoing(true).setOnlyAlertOnce(true).setContentIntent(ouvrir(c)).build()
+            .setContentTitle("Tes proches reçoivent tes nouvelles").setContentText(memoire(c).getString("texte", "")).setOngoing(true).setOnlyAlertOnce(true).setContentIntent(ouvrir(c)).build()
         fun dire(c: Context, texte: String) {
             if (!actif) return
             memoire(c).edit().putString("texte", texte).apply()
@@ -79,8 +81,8 @@ class PositionService : Service() {
         /** Un partage qui s'arrête sans rien dire serait pire que pas de partage. */
         fun avertirArret(c: Context) {
             val n = c.getSystemService(NotificationManager::class.java)
-            n.createNotificationChannel(NotificationChannel(CANAL_ARRET, "Partage de position arrêté", NotificationManager.IMPORTANCE_HIGH))
-            n.notify(ID_ARRET, NotificationCompat.Builder(c, CANAL_ARRET).setSmallIcon(R.drawable.ic_notification).setContentTitle("Ta position n’est plus envoyée")
+            n.createNotificationChannel(NotificationChannel(CANAL_ARRET, "Nouvelles aux proches arrêtées", NotificationManager.IMPORTANCE_HIGH))
+            n.notify(ID_ARRET, NotificationCompat.Builder(c, CANAL_ARRET).setSmallIcon(R.drawable.ic_notification).setContentTitle("Tes nouvelles ne partent plus")
                 .setContentText("Touche pour ouvrir Survie : l’envoi reprend tout seul.").setAutoCancel(true).setContentIntent(ouvrir(c)).build())
         }
     }
@@ -94,9 +96,11 @@ class PositionService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CANAL, "Position partagée", NotificationManager.IMPORTANCE_LOW))
+        getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CANAL, "Nouvelles aux proches", NotificationManager.IMPORTANCE_LOW))
+        // Sans la permission de position, on peut encore envoyer son état.
+        val gps = ContextCompat.checkSelfPermission(this, android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         try {
-            ServiceCompat.startForeground(this, ID, note(this), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION or ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+            ServiceCompat.startForeground(this, ID, note(this), (if (gps) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0) or ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
             actif = true
         } catch (_: RuntimeException) {
             // Permission retirée, ou démarrage refusé depuis l'arrière-plan.

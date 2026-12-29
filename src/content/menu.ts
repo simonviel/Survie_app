@@ -48,7 +48,7 @@ export const THEMES: Record<Mode, Theme[]> = {
     { id: 'sacs', nom: 'Mes sacs', p: 'sacs', ton: 'route', h: '#/sacs' },
     { id: 'famille', nom: 'Famille', p: 'famille', ton: 'lien', choix: [
       { p: 'qui-vit-ici', n: 'Qui vit ici', h: '#/famille', mots: 'ma famille enfants âges besoins' }, PLAN, { p: 'partager', n: 'Partager mon setup', h: '#/proches/envoyer', mots: 'qr messenger conjointe' },
-      { p: 'proches', n: 'Position auto', h: '#/proches/position', mots: 'partager ma position' }, { p: 'fiche', n: 'Ma fiche', h: '#/fiche', mots: 'fiche médicale groupe sanguin allergies' }] },
+      { p: 'etat-ok', n: 'Mes nouvelles', h: '#/proches/etat', mots: 'mon état statut position auto partager ma position' }, { p: 'fiche', n: 'Ma fiche', h: '#/fiche', mots: 'fiche médicale groupe sanguin allergies' }] },
     { id: 'papiers', nom: 'Papiers', p: 'papiers', ton: 'papier', h: '#/coffre', mots: 'coffre passeport identité documents mot de passe' },
     { id: 'cartes', nom: 'Cartes', p: 'carte', ton: 'eau', choix: [
       { p: 'zones', n: 'Télécharger', h: '#/carte/zones', mots: 'carte hors ligne zone' }, { p: 'ajouter', n: 'Ajouter un point', h: '#/carte/ajouter' }, LIEUX, TRAJET] },
@@ -86,7 +86,7 @@ export const THEMES: Record<Mode, Theme[]> = {
 /** Dans la barre du bas, donc à portée dans les trois situations. */
 export const CONTACT: Theme = { id: 'contact', nom: 'Contact', p: 'communication', ton: 'lien', choix: [
   { p: 'meshcore', n: 'Au loin, MeshCore', h: '#/messages', mots: 'messages radio' }, { p: 'bluetooth', n: 'Tout près, bitchat', h: '#/messages/proches', mots: 'messages bluetooth' },
-  JE_SUIS, PROCHES, { p: 'radio', n: 'Radio, météo', h: '#/radio' }] };
+  JE_SUIS, PROCHES, { p: 'etat-ok', n: 'Mon état', h: '#/proches/etat', mots: 'statut malade blessé besoin d’aide nouvelles' }, { p: 'radio', n: 'Radio, météo', h: '#/radio' }] };
 export const leTheme = (m: Mode, id?: string) => (id === 'contact' ? CONTACT : THEMES[m].find((t) => t.id === id));
 
 /** Outils du cell, sur leur page. */

@@ -351,3 +351,10 @@ input[type='time'] { width: 100%; min-height: 3rem; }
 .trois-jauges { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; } .trois-jauges li { display: block; } .trois-jauges span, .trois-jauges b { display: block; } .trois-jauges span { font-size: .9rem; color: var(--doux); } .trois-jauges i { display: block; margin-top: .3rem; height: 7px; }
 .chrono > .ligne { margin-top: .3rem !important; padding: .2rem 0; } #vue > .chrono + .suite { margin-top: .5rem; }
 #feuille:has(.bulles-urgence) { box-shadow: 0 0 0 100vmax rgb(0 0 0 / .6); }
+
+/* État de chacun */
+.etat-ok { --pf: #2f7d43; } .etat-malade { --pf: #f2c14e; --sur: #1b1a10; } .etat-blesse { --pf: #c2450f; } .etat-aide { --pf: #b3261e; } .etat-inconnu { --pf: #536470; }
+.mon-etat { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; } .mon-etat .carreau { min-height: 6.5rem; } .mon-etat [aria-pressed='true'] { box-shadow: 0 0 0 3px var(--fond), 0 0 0 7px var(--texte); }
+.proche { display: flex; align-items: center; gap: .5rem; padding: .7rem .6rem .7rem .8rem; border-radius: 14px; background: var(--surface); } .proche + .proche { margin-top: .6rem !important; }
+.proche a { flex: 1; display: flex; align-items: center; gap: .85rem; min-width: 0; text-decoration: none; } .proche span { min-width: 0; } .proche b { display: block; font: 600 1.35rem/1.1 var(--condense); overflow-wrap: anywhere; } .proche small { display: block; } .proche small.alerte { color: var(--urgent); }
+.proche i { flex: none; display: grid; place-items: center; width: 3.6rem; height: 3.6rem; border-radius: 50%; background: var(--pf); color: var(--sur, #fff); } .proche .picto { width: 2.3rem; height: 2.3rem; }
