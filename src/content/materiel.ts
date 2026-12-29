@@ -12,9 +12,18 @@ export interface Materiel {
 export const STERI = /steri ?strip|bandelettes? (de|adhesive)/;
 export const MATERIEL: Materiel[] = [
   { id: 'garrot', nom: 'Garrot', inv: /garrot|tourniquet/, geste: /garrot/ },
-  { id: 'pansement', nom: 'Pansements et compresses', inv: /pansement|compresse|gaze|plasteur|band ?aid/, types: ['x-gaze'], geste: /pansement|compresse|gaze/, trousse: true },
+  // Un petit pansement ne sert jamais pour un gros saignement ni une brûlure : la compresse est une chose à part.
+  { id: 'hemostatique', nom: 'Gaze hémostatique', inv: /hemostat|quick ?clot|quikclot|celox/, types: ['x-hemostatique'], geste: /gaze hemostatique/, connu: 'x-hemostatique' },
+  { id: 'compresse', nom: 'Gazes et compresses', inv: /\bgazes?\b(?! hemostat)|compresses?\b(?! (froide|chaude))/, types: ['x-gaze'], geste: /compresse|\bgaze/, trousse: true, connu: 'x-gaze' },
+  { id: 'pression', nom: 'Bandage compressif', inv: /compressif|israelien/, types: ['x-pression'], geste: /serre un bandage/, connu: 'x-pression' },
+  { id: 'pansement', nom: 'Petits pansements', inv: /pansements?\b(?! (compressif|hemostat|israel|pour|anti|gel|de gel|brul|ampoule|gastri))|plasteur|band ?aid/, geste: /pansement/, trousse: true },
+  { id: 'onguent', nom: 'Onguent antibiotique', inv: /polysporin|onguent antibio/, types: ['x-onguent'], geste: /onguent/, trousse: true, connu: 'x-onguent' },
+  { id: 'serum', nom: 'Sérum physiologique', inv: /serum phys|saline/, types: ['x-serum'], geste: /serum physiologique/, connu: 'x-serum' },
+  { id: 'tensor', nom: 'Bandage élastique', inv: /tensor|(bandage|bande) elastique/, types: ['x-tensor'], geste: /bandage elastique/, trousse: true, connu: 'x-tensor' },
+  { id: 'froid', nom: 'Sac de froid', inv: /sac (de )?froid|ice ?pack|compresses? froide/, types: ['x-froid'], geste: /^froid|froid enveloppe/, connu: 'x-froid' },
+  { id: 'ciseaux', nom: 'Ciseaux', inv: /ciseaux/, types: ['x-ciseaux'], geste: /taille un triangle/, trousse: true, connu: 'x-ciseaux' },
   { id: 'steri', nom: 'Bandelettes (Steri-Strip)', inv: STERI, types: ['x-steri'], geste: /bandelette/, trousse: true, connu: 'x-steri' },
-  { id: 'bandage', nom: 'Bandage', inv: /bandage|triangulaire|tensor/, geste: /attache la|triangle|echarpe|noue/, trousse: true },
+  { id: 'bandage', nom: 'Bandage triangulaire', inv: /bandages?\b(?! (compressif|elastique|israel|adhesif))|triangulaire/, geste: /attache la|triangle|echarpe|noue/, trousse: true },
   { id: 'gants', nom: 'Gants jetables', inv: /gants? (jetable|de nitrile|en nitrile|nitrile|medica|de latex|en latex|latex)|nitrile/, geste: /gants/, trousse: true },
   { id: 'dea', nom: 'Défibrillateur (DEA)', inv: /\bdea\b|defibrillateur/, geste: /\bdea\b/ },
   { id: 'aspirine', nom: 'Aspirine (AAS)', inv: /aspirin|\baas\b|asaphen/, geste: /aspirine/ },
@@ -29,7 +38,7 @@ export const MATERIEL: Materiel[] = [
   { id: 'masque', nom: 'Masques N95', inv: /masque|\bn95\b|\bkn95\b/, geste: /masque/ },
   { id: 'savon', nom: 'Savon', inv: /\bsavon/, geste: /savon/ },
   { id: 'couverture', nom: 'Couverture', inv: /couverture|sac de couchage/, types: ['couverture'], geste: /couverture|^couvre la et|au chaud/, connu: 'couverture' },
-  { id: 'bache', nom: 'Bâche ou tente', inv: /\bbache|\btente|\btarp\b/, types: ['abri'], geste: /bache|tente/, connu: 'abri' },
+  { id: 'bache', nom: 'Bâche ou tente', inv: /^(?!.*impermeable).*(\bbache|\btente|\btarp\b)/, types: ['abri'], geste: /bache|tente/, connu: 'abri' },
   { id: 'corde', nom: 'Corde', inv: /\bcorde(?!s? de bois)|paracorde|cordelette/, geste: /corde/ },
   { id: 'lampe', nom: 'Lampe', inv: /lampe|frontale|flashlight/, types: ['lampe'], geste: /lampe|lumiere/, connu: 'lampe' },
   { id: 'piles', nom: 'Piles', types: ['piles'], geste: /piles/, connu: 'piles' },
@@ -63,8 +72,8 @@ export const materiel = (id: string) => MATERIEL.find((m) => m.id === id)!;
 
 /** Choisi à la main : un mot présent dans le texte ne suffit pas pour dire que l'objet sert. */
 export const MATERIEL_GUIDES: Partial<Record<IdGuide, string[]>> = {
-  rcr: ['dea'], hemorragie: ['pansement', 'garrot', 'couverture'], inconscient: ['couverture'], 'crise-cardiaque': ['aspirine'], allergie: ['epinephrine'], plaie: ['gants', 'steri', 'pansement'], bandages: ['bandage', 'pansement'],
-  brulure: ['pansement'], hypothermie: ['couverture', 'bache'], engelure: ['pansement'], 'eau-froide': ['corde'], deshydratation: ['rehydratation'], fracture: ['attelle', 'bandage'], 'tete-dos': ['couverture'],
+  rcr: ['dea'], hemorragie: ['hemostatique', 'compresse', 'pression', 'garrot', 'couverture'], inconscient: ['couverture'], 'crise-cardiaque': ['aspirine'], allergie: ['epinephrine'], plaie: ['gants', 'serum', 'steri', 'onguent', 'pansement'], bandages: ['ciseaux', 'bandage', 'compresse'],
+  brulure: ['compresse'], hypothermie: ['couverture', 'bache', 'sacs-ordures'], engelure: ['compresse'], 'eau-froide': ['corde'], deshydratation: ['rehydratation'], fracture: ['attelle', 'bandage', 'froid', 'tensor'], 'tete-dos': ['couverture'],
   diabete: ['glucose'], surdose: ['naloxone'], tique: ['pince', 'savon'], fievre: ['thermometre', 'fievre'], gastro: ['rehydratation', 'savon'], rhume: ['masque', 'thermometre'],
   'eau-traiter': ['rechaud', 'traitement'], 'eau-pluie': ['bache', 'traitement'], frigo: ['thermometre'], cuisiner: ['rechaud', 'couverture'], reserves: ['ouvre-boite'], conserves: ['autoclave'],
   'garder-chaleur': ['bache', 'couverture'], feu: ['briquet', 'scie'], abri: ['corde', 'bache'], 'abri-neige': ['pelle', 'bache'], generatrice: ['generatrice', 'rallonge', 'essence'], batterie: ['batterie'], lumiere: ['lampe', 'piles'],

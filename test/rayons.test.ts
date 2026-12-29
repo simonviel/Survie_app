@@ -4,7 +4,7 @@ import { CHOSES } from '../src/content/choses';
 import { inventaire, reclasser } from '../src/lib/inventaire';
 import { mesureDe } from '../src/lib/mesures';
 import { presque } from '../src/lib/recherche';
-import { trouverAjout } from '../src/ui/rayons';
+import { grilleRayons, trouverAjout, vueAjout } from '../src/ui/rayons';
 
 test('chaque chose à ajouter est dans un seul groupe', () => {
   const l = RAYONS.flatMap((r) => r.l.map((x) => x[0]));
@@ -21,11 +21,22 @@ test('ce que Simon a nommé se trouve, fautes comprises', () => {
   expect([presque('riz', 'ris'), presque('lampe', 'rampe')]).toEqual([false, false]);
 });
 test('une chose à soi garde son groupe, et l’ancien « Fièvre, douleur » reste lisible', () => {
-  expect([rayonDe('autre-plaies').id, inventaire.essentiel('autre-plaies')?.nom, rayonDe('mat-fievre').id, inventaire.essentiel('mat-fievre')?.nom]).toEqual(['plaies', 'Autre chose : Plaies', 'pharmacie', 'Fièvre, douleur']);
+  expect([rayonDe('autre-plaies').id, inventaire.essentiel('autre-plaies')?.nom, rayonDe('mat-fievre').id, inventaire.essentiel('mat-fievre')?.nom]).toEqual(['plaies', 'Autre chose : Petite plaie, brûlure', 'douleur', 'Fièvre, douleur']);
   expect(mesureDe('x-antibio').taille?.unite).toBe('mg'); expect(mesureDe('x-cles').sansDate).toBe(true);
 });
 test('Steri-Strip : trouvé, et ce qui était noté sous « Autre chose » est rangé', () => {
   for (const q of ['steri-strip', 'steristrip', 'steri strips']) expect(trouverAjout(q, 'maison').s).toContain('data-v="x-steri"');
   const a = (nom: string, type: string) => reclasser({ id: '1', nom, type, qte: 1 }).type;
   expect([a('Steri-Strips 3M', 'autre-plaies'), a('steristrip', ''), a('Violon', 'autre-plaies'), a('Steri-strip', 'soins')]).toEqual(['x-steri', 'x-steri', 'autre-plaies', 'soins']);
+});
+test('soins déjà notés : reclassés d’après leur nom, sans rien perdre', () => {
+  const a = (nom: string, type: string) => reclasser({ id: '1', nom, type, qte: 3, dans: 's', expire: '2028-01-01' });
+  const l: [string, string, string][] = [['Gazes stériles 4x4', 'mat-pansement', 'x-gaze'], ['QuikClot', 'mat-pansement', 'x-hemostatique'], ['Compeed', 'x-brulure', 'x-ampoule'], ['Tensor', 'mat-bandage', 'x-tensor'], ['Bandage israélien', 'mat-bandage', 'x-pression'], ['Advil 200', 'autre-pharmacie', 'x-ibuprofene'], ['Polysporin', '', 'x-onguent'],
+    ['Pansements et compresses', 'mat-pansement', 'mat-pansement'], ['Band-Aid', 'mat-pansement', 'mat-pansement'], ['Pansements pour brûlures et ampoules', 'x-brulure', 'x-brulure'], ['Trousse avec garrot', 'autre-soins', 'autre-soins'], ['Advil', 'medicaments', 'medicaments'], ['Lait', 'nourriture', 'nourriture']];
+  for (const [n, t, v] of l) expect(a(n, t)).toEqual({ id: '1', nom: n, type: v, qte: 3, dans: 's', expire: '2028-01-01' });
+});
+test('soins par problème, dans une seule grande case', () => {
+  const s = grilleRayons().s; expect(s).toContain('data-v="sante"'); expect(s).not.toContain('data-v="saignement"');
+  expect([...vueAjout('sante', 'maison').s.matchAll(/data-a="ajout-rayon" data-v="(\w+)"/g)].map((m) => m[1])).toEqual(['saignement', 'plaies', 'entorse', 'douleur', 'ventre', 'danger', 'medicaments', 'soins']);
+  expect(trouverAjout('saignement', 'maison').s).toContain('data-v="mat-garrot"'); expect(trouverAjout('entorse', 'maison').s).toContain('data-v="x-tensor"');
 });

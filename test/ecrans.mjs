@@ -67,18 +67,20 @@ const photo = (n) => p.screenshot({ path: `${out}/${n}.png` });
 const clic = async (sel) => { await p.waitForSelector(sel, { timeout: 5000 }); await p.$eval(sel, (e) => e.click()); await att(250); };
 const texte = () => p.evaluate(() => document.body.innerText);
 const verifier = (nom, ok) => { console.log(ok ? 'ok ' : 'ÉCHEC', nom); if (!ok) process.exitCode = 1; };
-// Inventaire en images : un groupe, puis une chose.
+// Inventaire en images : un groupe, puis une chose. Les soins ont un niveau de plus.
 const chercherType = (zone, t) => p.evaluate((z, type) => {
-  for (const id of [...document.querySelectorAll(`${z} [data-a=ajout-rayon]`)].map((b) => b.dataset.v)) {
+  const boutons = (o) => [...document.querySelectorAll(`${o} [data-a=ajout-rayon]`)].map((b) => b.dataset.v), prendre = () => { const b = document.querySelector(`#feuille [data-a=ajout-type][data-v="${type}"]`); b?.click(); return !!b; };
+  for (const id of boutons(z)) {
     document.querySelector(`${z} [data-a=ajout-rayon][data-v="${id}"]`).click();
-    const b = document.querySelector(`#feuille [data-a=ajout-type][data-v="${type}"]`); if (b) { b.click(); return true; }
+    if (prendre()) return true;
+    if (id === 'sante') for (const s of boutons('#feuille')) { document.querySelector(`#feuille [data-a=ajout-rayon][data-v="${s}"]`).click(); if (prendre()) return true; document.querySelector('[data-a=ajout-retour]').click(); }
     document.querySelector(z === '#vue' ? '[data-a=fermer]' : '[data-a=ajout]').click();
   }
   return false;
 }, zone, t);
 const combler = async (t) => { if (!(await chercherType('#vue', t))) throw new Error('pas dans ce qui manque : ' + t); await att(150); };
 const choisirType = async (t) => { await clic('[data-a="article"]'); if (!(await chercherType('#feuille', t))) throw new Error('pas dans les groupes : ' + t); await att(150); };
-const manquants = () => p.evaluate(() => { const r = []; for (const id of [...document.querySelectorAll('#vue [data-a=ajout-rayon]')].map((b) => b.dataset.v)) { document.querySelector(`#vue [data-a=ajout-rayon][data-v="${id}"]`).click(); r.push(document.querySelector('#feuille').innerText); document.querySelector('[data-a=fermer]').click(); } return r.join('\n'); });
+const manquants = () => p.evaluate(() => { const r = []; for (const id of [...document.querySelectorAll('#vue [data-a=ajout-rayon]')].map((b) => b.dataset.v)) { document.querySelector(`#vue [data-a=ajout-rayon][data-v="${id}"]`).click(); r.push(document.querySelector('#feuille').innerText); if (id === 'sante') for (const s of [...document.querySelectorAll('#feuille [data-a=ajout-rayon]')].map((b) => b.dataset.v)) { document.querySelector(`#feuille [data-a=ajout-rayon][data-v="${s}"]`).click(); r.push(document.querySelector('#feuille').innerText); document.querySelector('[data-a=ajout-retour]').click(); } document.querySelector('[data-a=fermer]').click(); } return r.join('\n'); });
 
 try {
   await p.goto('http://localhost:4179/', { waitUntil: 'load' }); await att(400);
@@ -337,12 +339,13 @@ try {
   verifier('nouvelle date gardée', /Chili <b>\s*Expire dans 10 jours/.test(await texte()));
   await va('#/inventaire/maison'); await ouvrirArticle('Essence ou diesel'); await clic('[data-a="effacer-article"]'); await clic('[data-a="effacer-article"]'); await att(100); await va('#/inventaire');
   // Ajouter en images : groupes, recherche, nom libre, changer de sorte, enchaîner.
-  await clic('[data-a="article"]'); verifier('14 groupes, bébé caché sans bébé', (await p.$$('#feuille [data-a=ajout-rayon]')).length === 14 && !/Bébé/.test(await p.$eval('#feuille', (e) => e.innerText))); await photo('43-groupes');
+  await clic('[data-a="article"]'); verifier('11 groupes, bébé caché sans bébé', (await p.$$('#feuille [data-a=ajout-rayon]')).length === 11 && !/Bébé/.test(await p.$eval('#feuille', (e) => e.innerText))); await photo('43-groupes');
   await clic('#feuille [data-a="ajout-rayon"][data-v="lumiere"]'); verifier('un groupe : ses choses', /Lampe[\s\S]*Piles[\s\S]*Pile externe/.test(await p.$eval('#feuille', (e) => e.innerText))); await photo('44-groupe'); await clic('[data-a="ajout"]');
   await p.type('#cherche-ajout', 'tylenol'); verifier('recherche par marque', (await p.$('#rayons [data-v="x-acetaminophene"]')) !== null); await p.$eval('#cherche-ajout', (e) => { e.value = ''; }); await p.type('#cherche-ajout', 'polisporin'); verifier('recherche avec une faute', (await p.$('#rayons [data-v="x-onguent"]')) !== null); await photo('45-faute'); await p.$eval('#cherche-ajout', (e) => { e.value = ''; }); await p.type('#cherche-ajout', 'riz'); await photo('45-recherche'); await clic('[data-a="ajout-aliment"]'); verifier('aliment trouvé et rempli', /Riz/.test(await p.$eval('#aliment [name=nom]', (e) => e.value)) && (await p.$eval('#aliment [name=kcal]', (e) => +e.value)) > 100); await clic('[data-a="fermer"]');
-  await clic('[data-a="article"]'); await photo('45-groupes'); for (const g of ['plaies', 'soins', 'pharmacie', 'medicaments', 'hygiene', 'abri', 'papiers', 'auto', 'signaux', 'lumiere']) { await clic(`[data-a="ajout-rayon"][data-v="${g}"]`); await photo('45-g-' + g); await clic('[data-a="ajout"]'); }
+  await clic('[data-a="article"]'); await photo('45-groupes'); await clic('#feuille [data-v="sante"]'); await photo('45-g-sante'); for (const g of ['saignement', 'plaies', 'entorse', 'douleur', 'ventre', 'danger']) { await clic(`#feuille [data-v="${g}"]`); await photo('45-g-' + g); await clic('[data-a="ajout-retour"]'); }
+  await clic('[data-v="saignement"]'); await clic('[data-v="mat-garrot"]'); verifier('garrot : sert à, pas pour', /Sert à\s*Un saignement grave[\s\S]*Pas pour\s*Le cou/.test(await texte())); await photo('45-garrot'); await clic('[data-a="fermer"]'); await clic('[data-a="article"]'); await clic('#feuille [data-v="sante"]');
   await clic('[data-a="ajout-rayon"][data-v="medicaments"]'); await clic('[data-v="x-antibio"]'); verifier('antibiotiques : nom et force, aucun conseil', /L’app ne donne ni dose ni conseil/.test(await texte()) && !!(await p.$('#article [name=taille]'))); await photo('45-antibio'); await clic('[data-a="fermer"]');
-  await clic('[data-a="article"]'); await clic('[data-a="ajout-rayon"][data-v="plaies"]'); await clic('[data-v="autre-plaies"]'); verifier('une chose à soi dans un groupe', /Autre chose : Plaies/.test(await texte())); await clic('[data-a="fermer"]');
+  await clic('[data-a="article"]'); await clic('#feuille [data-v="sante"]'); await clic('[data-a="ajout-rayon"][data-v="plaies"]'); await clic('[data-v="autre-plaies"]'); verifier('une chose à soi dans un groupe', /Autre chose : Petite plaie/.test(await texte())); await clic('[data-a="fermer"]');
   await clic('[data-a="article"]'); await p.type('#cherche-ajout', 'Violon'); await clic('[data-a="ajout-libre"]'); verifier('nom libre gardé', (await p.$eval('#article [name=nom]', (e) => e.value)) === 'Violon'); await p.type('#article [name=qte]', '2');
   await clic('[data-a="ajout-changer"]'); await chercherType('#feuille', 'outils'); verifier('changer de sorte garde le nom et la quantité', (await p.$eval('#article', (f) => ['type', 'nom', 'qte'].map((n) => f.elements.namedItem(n).value).join(' '))) === 'outils Violon 2'); await photo('46-choisi');
   await clic('#article [name=suite]'); verifier('enregistré, prêt pour le suivant', (await p.$('#feuille [data-a=ajout-rayon]')) !== null && /Violon/.test(await p.evaluate(() => localStorage.getItem('survie.inventaire')))); await clic('[data-a="fermer"]');

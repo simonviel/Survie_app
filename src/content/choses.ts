@@ -1,13 +1,16 @@
 /** Choses utiles à noter, sans jamais les compter comme un manque (demandé par Simon : pansements, garrot, Polysporin, antibiotiques, Advil...). `mots` : marques et autres noms cherchés. */
 export interface Chose { id: string; nom: string; mots: string; /** Compté en pilules, avec leur force. */ pilules?: true; /** Se périme. */ date?: true; note?: string }
 export const CHOSES: Chose[] = [
-  { id: 'x-gaze', nom: 'Gazes et compresses stériles', mots: 'tampon pad', date: true },
+  { id: 'x-gaze', nom: 'Gazes et compresses stériles', mots: 'tampon pad rouleau', date: true },
   { id: 'x-hemostatique', nom: 'Gaze hémostatique', mots: 'quikclot celox saignement hemorragie', date: true },
   { id: 'x-ruban-medical', nom: 'Ruban médical', mots: 'diachylon adhesif micropore tape' },
   { id: 'x-onguent', nom: 'Onguent antibiotique', mots: 'polysporin bacitracine creme pommade plaie', date: true },
   { id: 'x-steri', nom: 'Bandelettes de rapprochement (Steri-Strip)', mots: 'steristrip steri strips suture points papillon leukostrip fermer coupure' },
-  { id: 'x-antiseptique', nom: 'Désinfectant pour les plaies', mots: 'antiseptique alcool iode proviodine betadine peroxyde chlorhexidine tampons lingettes', date: true },
-  { id: 'x-brulure', nom: 'Pansements pour brûlures et ampoules', mots: 'gel burnshield compeed moleskin hydrocolloide second skin', date: true },
+  { id: 'x-antiseptique', nom: 'Alcool, iode ou peroxyde', mots: 'antiseptique desinfectant plaie proviodine betadine peroxyde chlorhexidine tampons lingettes', date: true },
+  { id: 'x-pression', nom: 'Bandage compressif', mots: 'israelien pression olaes emergency bandage hemorragie', date: true },
+  { id: 'x-brulure', nom: 'Pansement pour brûlure', mots: 'gel burnshield hydrogel burn', date: true },
+  { id: 'x-ampoule', nom: 'Pansements pour ampoules', mots: 'compeed moleskin hydrocolloide second skin pied', date: true },
+  { id: 'x-tensor', nom: 'Bandage élastique (Tensor)', mots: 'tenseur foulure cheville genou' },
   { id: 'x-ciseaux', nom: 'Ciseaux de secours', mots: 'ciseau couper vetements shears' },
   { id: 'x-serum', nom: 'Sérum physiologique', mots: 'saline eau saline rincer yeux plaie solution hydrasense', date: true },
   { id: 'x-froid', nom: 'Sacs de froid instantané', mots: 'glace ice pack cold compresse froide entorse' },

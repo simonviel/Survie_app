@@ -13,8 +13,8 @@ android {
     defaultConfig {
         applicationId "app.survie.horsligne"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 40
-        versionName "0.40"
+        versionCode 41
+        versionName "0.41"
         // Dépôt GitHub public où l'app cherche ses mises à jour (« proprio/nom »). Vide : pas de vérification.
         buildConfigField 'String', 'DEPOT', "\"${project.findProperty('depot') ?: ''}\""
         targetSdkVersion rootProject.ext.targetSdkVersion

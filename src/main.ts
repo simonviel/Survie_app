@@ -1409,6 +1409,7 @@ const ACTIONS: Record<string, Action> = {
   'materiel-ajouter': (v) => feuilleArticle({ type: typeDe(materiel(v)) }),
   ajout: () => feuilleAjout(),
   'ajout-rayon': (v, e) => { const d = e.closest<HTMLElement>('[data-dans]')?.dataset.dans; if (d) ajout = { dans: d }; feuilleAjout(v); },
+  'ajout-retour': (v) => feuilleAjout(v),
   'ajout-type': (v) => choisirType(v),
   'ajout-libre': (v) => choisirType(v, $<HTMLInputElement>('#cherche-ajout')?.value.trim() || undefined),
   'ajout-aliment': (v) => { feuilleAliment({}, ajout.dans); choisirAliment(+v); },

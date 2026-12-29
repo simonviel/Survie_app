@@ -123,7 +123,7 @@ const DIVERS: Essentiel[] = ([['essence', 'Essence ou diesel', 'L'], ['propane',
 /** Le matériel que les guides nomment, en types fixes : la fiche le retrouve à coup sûr. */
 const DES_GUIDES: Essentiel[] = MATERIEL.filter((m) => !m.connu).map((m) => ({ id: `mat-${m.id}`, nom: m.nom, unite: '', besoin: () => 0 }));
 
-const DES_GROUPES: Essentiel[] = [...CHOSES, { id: 'mat-fievre', nom: 'Fièvre, douleur' }, ...RAYONS.map((r) => ({ id: 'autre-' + r.id, nom: `Autre chose : ${r.nom}` }))].map(({ id, nom }) => ({ id, nom, unite: '', besoin: () => 0 }));
+const DES_GROUPES: Essentiel[] = [...CHOSES, { id: 'mat-fievre', nom: 'Fièvre, douleur' }, ...RAYONS.map((r) => ({ id: 'autre-' + r.id, nom: `Autre chose : ${r.nom}` })), { id: 'autre-pharmacie', nom: 'Autre chose : Pharmacie' }].map(({ id, nom }) => ({ id, nom, unite: '', besoin: () => 0 }));
 
 const MS_JOUR = 864e5;
 /** Nombre de jours avant la date, compté en jours du calendrier local. Négatif si c'est passé. */
@@ -264,7 +264,15 @@ export function lireQuantite(t: string): number | null {
   return t.trim() && Number.isFinite(n) && n >= 0 && n < 1e6 ? Math.round(n * 100) / 100 : null;
 }
 
-export const reclasser = (a: Article): Article => ((!a.type || a.type.startsWith('autre-')) && STERI.test(normaliser(a.nom)) ? { ...a, type: 'x-steri' } : a);
+/** Le nom dit mieux que la case où ranger : du plus précis au plus général. Seul le classement change, jamais le nom ni la quantité. */
+const SOINS: [RegExp, string][] = [[/hemostat|quick ?clot|quikclot|celox/, 'x-hemostatique'], [STERI, 'x-steri'], [/compressif|israelien/, 'x-pression'], [/tensor|bandages? elastique/, 'x-tensor'], [/compeed|moleskin|pour ampoule/, 'x-ampoule'], [/burnshield|pour brulure/, 'x-brulure'], [/^(gazes?|compresses?)\b(?! (froide|chaude))/, 'x-gaze']];
+const LIBRES: [RegExp, string][] = [[/garrot|tourniquet/, 'mat-garrot'], [/polysporin/, 'x-onguent'], [/band ?aid|^pansements?$/, 'mat-pansement'], [/^(advil|motrin|ibuprofene)/, 'x-ibuprofene'], [/^(tylenol|acetaminophene|tempra)/, 'x-acetaminophene'], [/^(benadryl|reactine|claritin|aerius)/, 'x-allergie'], [/^gravol/, 'x-nausee'], [/^imodium/, 'x-diarrhee'], [/^(tums|gaviscon)/, 'x-estomac'], [/^epi ?pen/, 'mat-epinephrine'], [/^(naloxone|narcan)/, 'mat-naloxone']];
+export const reclasser = (a: Article): Article => {
+  const libre = !a.type || a.type.startsWith('autre-'), n = normaliser(a.nom);
+  if ((!libre && !['mat-pansement', 'mat-bandage', 'x-brulure', 'x-gaze'].includes(a.type)) || /trousse/.test(n) || n === 'pansements pour brulures et ampoules') return a;
+  const vers = (SOINS.find(([r]) => r.test(n)) ?? (libre ? LIBRES.find(([r]) => r.test(n)) : undefined))?.[1];
+  return vers && vers !== a.type ? { ...a, type: vers } : a;
+};
 export const MAISON = 'maison';
 export const endroit = (a: Article) => a.dans ?? MAISON;
 export const inventaire = {
