@@ -290,11 +290,11 @@ const vueSinistres = () => html`${entete('Qu’est-ce qui arrive?', true)}<div c
 /** Rester ou partir, et ce que l'app sait déjà : où se retrouver, où sont les sacs. */
 function blocSinistre(id: string): Brut {
   const s = sinistre(id); if (!s) return html``;
-  const r = s.rdv === undefined ? null : plan.lire().rdv[s.rdv], sacs = inventaire.contenants.filter((c) => c.genre === 'sac' && !c.loin);
+  const r = s.rdv === undefined ? null : plan.lire().rdv[s.rdv], sacs = inventaire.grandsSacs().filter((c) => !inventaire.auLoin(c.id));
   const reste = s.reste ? html`<p class="${s.tete === 'reste' ? 'fort' : ''}"><b>${{ pars: 'Reste seulement si', reste: 'Reste', selon: 'Reste si' }[s.tete]}</b>${s.reste}</p>` : '', pars = s.pars ? html`<p class="${s.tete === 'reste' ? '' : 'fort'}"><b>${s.tete === 'selon' ? 'Pars si' : 'Pars'}</b>${s.pars}</p>` : '';
   return html`<section class="verdict"><h2>${s.mot}</h2>${SCENES[id] ? html`${new Brut(DEFS)}<svg class="dessin" viewBox="0 0 320 216" role="img" aria-label="${s.mot}">${new Brut(SCENES[id])}</svg>` : ''}${s.tete === 'reste' ? html`${reste}${pars}` : html`${pars}${reste}`}</section>
     ${s.rdv !== undefined ? html`<a class="ligne seule" href="#/plan"><span>${r!.texte ? html`Point de rencontre : <b>${r!.texte}</b>` : 'Aucun point de rencontre noté'}<small>${r!.texte ? RDV[s.rdv] : 'Choisis-le maintenant, avec toute la maison'}</small></span>${ico('suite')}</a>` : ''}
-    ${s.rdv === 2 ? html`<button class="principal large" data-a="je-pars">Je pars : ma liste de départ</button>${sacs.length ? html`<p class="note">Tes sacs : ${sacs.map((c) => `${c.nom}${c.ou ? ` (${c.ou})` : ''}`).join(', ')}.</p>` : ''}` : ''}`;
+    ${s.rdv === 2 ? html`<button class="principal large" data-a="je-pars">Je pars : ma liste de départ</button>${sacs.length ? html`<p class="note">Tes sacs : ${sacs.map((c) => `${c.nom}${ouEst(c) ? ` (${ouEst(c)})` : ''}`).join(', ')}.</p>` : ''}` : ''}`;
 }
 const liensSinistre = (id: string) => { const l = sinistre(id)?.liens.map((i) => guide(i)!); return l ? html`<h2>Tu en auras peut-être besoin</h2>${grille(l.map((x) => ({ ...choixGuide(x.id), ton: PICTO_CAT[x.cat][1] })), 'outil')}` : ''; };
 const imageLibre = (i: ImageLibre) => html`<img class="photo-guide" src="${i.src}" alt="${i.alt}">`;
@@ -394,25 +394,26 @@ const detailArticle = (a: Article) => [
   a.gel ? 'au congélateur' : '',
   a.emporte === undefined || a.emporte >= a.qte || inventaire.contenant(endroit(a))?.genre === 'sac' ? '' : a.emporte ? `${nb(a.emporte)} sur ${nb(a.qte)} à emporter` : 'reste à la maison',
 ].filter(Boolean).join(', ').replace(/^./, (c) => c.toLocaleUpperCase('fr'));
-const rangArticle = (a: Article, montrerOu = false) => html`<li class="article"><button class="ligne" data-a="article" data-v="${a.id}"><span><b>${a.nom}</b>${montrerOu ? html`<small>${inventaire.contenant(endroit(a))?.nom ?? 'Maison'}</small>` : ''}${estNourriture(a.type) ? html`<small>${nb(Math.round(apport(a)))} kcal${a.kcal === undefined ? ', estimées. Touche pour préciser' : a.cuire ? ', à cuire' : ''}</small>` : ''}${detailArticle(a) ? html`<small>${detailArticle(a)}</small>` : ''}${a.expire ? html`<small class="${bientotPerime(a) ? 'alerte' : ''}">${quand(a.expire)}</small>` : ''}</span></button>
+const rangArticle = (a: Article, montrerOu = false) => html`<li class="article"><button class="ligne" data-a="article" data-v="${a.id}"><span><b>${a.nom}</b>${montrerOu ? html`<small>${inventaire.chemin(endroit(a))}</small>` : ''}${estNourriture(a.type) ? html`<small>${nb(Math.round(apport(a)))} kcal${a.kcal === undefined ? ', estimées. Touche pour préciser' : a.cuire ? ', à cuire' : ''}</small>` : ''}${detailArticle(a) ? html`<small>${detailArticle(a)}</small>` : ''}${a.expire ? html`<small class="${bientotPerime(a) ? 'alerte' : ''}">${quand(a.expire)}</small>` : ''}</span></button>
     ${a.type === 'argent' ? html`<b class="montant">${a.montant === undefined ? '' : argent.dire(a.montant)}</b></li>` : html`<button class="rond" data-a="moins" data-v="${a.id}" aria-label="Enlever 1 : ${a.nom}">−</button><b class="qte">${nb(a.qte)}<small>${estNourriture(a.type) || a.format ? '' : a.type === 'piles' ? unitePiles(a) : inventaire.essentiel(a.type)?.unite ?? ''}</small></b><button class="rond" data-a="plus" data-v="${a.id}" aria-label="Ajouter 1 : ${a.nom}">+</button></li>`}`;
 /** Combien d'argent, et où. */
 function blocArgent(): Brut | string {
   const l = argent.articles().filter((a) => a.montant !== undefined); if (!l.length) return '';
   const ou = [...new Set(l.map(endroit))];
-  return html`<section class="phase argent"><h2>Argent comptant<small>${argent.dire(argent.total(l))}</small></h2>${ou.length > 1 ? html`<ul class="liste">${ou.map((id) => html`<li><a class="ligne" href="#/inventaire/${id}"><span>${inventaire.contenant(id)?.nom ?? 'Maison'}</span><b>${argent.dire(argent.total(l.filter((a) => endroit(a) === id)))}</b></a></li>`)}</ul>` : ''}<button class="large" data-a="argent-voir">${argent.visible ? 'Cacher les montants' : 'Voir les montants'}</button></section>`;
+  return html`<section class="phase argent"><h2>Argent comptant<small>${argent.dire(argent.total(l))}</small></h2>${ou.length > 1 ? html`<ul class="liste">${ou.map((id) => html`<li><a class="ligne" href="#/inventaire/${id}"><span>${inventaire.chemin(id)}</span><b>${argent.dire(argent.total(l.filter((a) => endroit(a) === id)))}</b></a></li>`)}</ul>` : ''}<button class="large" data-a="argent-voir">${argent.visible ? 'Cacher les montants' : 'Voir les montants'}</button></section>`;
 }
 /** Ce qui manque, par groupe : un groupe s'ouvre sur ses choses, avec le compte de chacune. */
 const listeManque = (b: Bilan, dans = MAISON) => html`<div data-dans="${dans}">${grilleRayons(b, true)}</div>`;
-const listeRemplacer = (l: Article[]) => (l.length ? html`<h2>À remplacer</h2><ul class="liste">${l.map((a) => html`<li><button class="ligne" data-a="article" data-v="${a.id}"><span><b>${a.nom}</b><small class="alerte">${quand(a.expire!)}${perime(a) ? '. Ne compte plus dans ta réserve' : ''}</small><small>${inventaire.contenant(endroit(a))?.nom ?? 'Maison'}</small></span>${ico('suite')}</button><button class="renouveler" data-a="renouveler" data-v="${a.id}">Renouvelé</button></li>`)}</ul>` : '');
-const ouEst = (c: Contenant) => c.ou || points.find((p) => c.pos && distance(p, c.pos) < 5)?.nom || (c.pos ? 'Sur la carte' : '');
+const listeRemplacer = (l: Article[]) => (l.length ? html`<h2>À remplacer</h2><ul class="liste">${l.map((a) => html`<li><button class="ligne" data-a="article" data-v="${a.id}"><span><b>${a.nom}</b><small class="alerte">${quand(a.expire!)}${perime(a) ? '. Ne compte plus dans ta réserve' : ''}</small><small>${inventaire.chemin(endroit(a))}</small></span>${ico('suite')}</button><button class="renouveler" data-a="renouveler" data-v="${a.id}">Renouvelé</button></li>`)}</ul>` : '');
+/** Une trousse : dans quoi elle est; un sac : où il est posé. */
+const ouEst = (c: Contenant) => (c.dedans && inventaire.contenant(c.dedans) ? `Dans ${inventaire.chemin(c.dedans)}${c.ou ? `, ${c.ou}` : ''}` : '') || c.ou || points.find((p) => c.pos && distance(p, c.pos) < 5)?.nom || (c.pos ? 'Sur la carte' : '');
 const aQui = (c: Contenant) => inventaire.proprietaire(c)?.nom ?? 'Toute la famille';
 /** Un sac se lit d'un coup d'œil : à qui, où, prêt ou non. */
 function ligneSac(c: Contenant): Brut {
   const n = inventaire.bilanSac(c, besoinsDuSac(c)).manquants.length, retard = prochaineVerif(c) <= Date.now(), ou = ouEst(c);
   return html`<li><a class="ligne" href="#/inventaire/${c.id}"><span><b>${c.nom}</b><small class="${ou ? '' : 'alerte'}">${ou || 'Emplacement à noter'}</small><small>${aQui(c)}</small></span><span class="etat ${n || retard ? 'partiel' : 'ok'}">${retard ? 'À vérifier' : n ? `${n} à compléter` : 'Prêt'}</span></a></li>`;
 }
-const ligneLieu = (c: Contenant) => { const n = inventaire.dans(c.id).length; return html`<li><a class="ligne" href="#/inventaire/${c.id}"><span><b>${c.nom}</b><small>${n ? `${n} ${n > 1 ? 'articles' : 'article'}` : 'Vide'}${c.loin ? ', pas à la maison' : ''}</small></span>${ico('suite')}</a></li>`; };
+const ligneLieu = (c: Contenant) => { const n = inventaire.tout(c.id).length; return html`<li><a class="ligne" href="#/inventaire/${c.id}"><span><b>${c.nom}</b><small>${n ? `${n} ${n > 1 ? 'articles' : 'article'}` : 'Vide'}${inventaire.auLoin(c.id) ? ', pas à la maison' : ''}</small></span>${ico('suite')}</a></li>`; };
 /** Les besoins de santé restent dans le coffre : connus seulement quand il est ouvert. */
 function besoinsDuSac(c: Contenant) {
   if (!coffre.ouvert) return undefined;
@@ -454,7 +455,7 @@ const jaugesSacs = () => { const t = inventaire.tenirAvecSacs(); return html`<ul
 let cherche = '';
 const trouvailles = () => { const q = normaliser(cherche).split(' ').filter(Boolean), l = inventaire.articles.filter((a) => { const t = normaliser(a.nom + ' ' + (inventaire.essentiel(a.type)?.nom ?? '')); return q.every((m) => t.includes(m)); }); return !q.length ? html`` : l.length ? html`<ul class="liste">${l.map((a) => rangArticle(a, true))}</ul>` : html`<p class="vide">Rien de noté sous ce nom.</p>`; };
 function vueSacs(): Brut {
-  const l = inventaire.sacs();
+  const l = inventaire.grandsSacs();
   return html`${entete('Mes sacs', true)}${l.length ? html`<ul class="liste">${l.map(ligneSac)}</ul><h2>Tous les sacs ensemble</h2>${jaugesSacs()}<p class="note">Pour ${inventaire.foyer().personnes > 1 ? `${inventaire.foyer().personnes} personnes` : '1 personne'}, à ${EAU_A_BOIRE} L d’eau à boire par jour chacun.</p>` : html`<p class="vide">Aucun sac noté. Crées-en un pour chaque personne, avec ce qu’il contient et où il est rangé.</p>`}
     <button class="${l.length ? 'large' : 'principal large'}" data-a="contenant" data-c="sac">Ajouter un sac</button>`;
 }
@@ -462,21 +463,23 @@ const kgSac = (l: Article[]) => Math.round(l.reduce((s, a) => s + (poidsArticle(
 function vueContenant(id: string): Brut {
   const c = inventaire.contenant(id);
   if (!c) return html`${entete('Introuvable', true)}<a class="bouton" href="#/inventaire">Voir l’inventaire</a>`;
-  const l = inventaire.dans(id), sac = c.genre === 'sac', b = sac ? inventaire.bilanSac(c, besoinsDuSac(c)) : null, p = inventaire.proprietaire(c), ou = ouEst(c);
+  const l = inventaire.dans(id), tout = inventaire.tout(id), boites = inventaire.contenus(id), sac = c.genre === 'sac', grand = inventaire.sacDe(id), seul = grand === c, b = sac && seul ? inventaire.bilanSac(c, besoinsDuSac(c)) : null, p = inventaire.proprietaire(c), ou = ouEst(c);
   return html`${entete(c.nom, true)}
-    ${sac || ou || c.pos ? html`<section class="chrono fiche-sac">${sac ? html`<p>${aQui(c)}</p>` : ''}<p class="ou">${ou || 'Emplacement à noter'}</p>${sac && kgSac(l) ? html`<p>Eau et nourriture : ${nb(kgSac(l))} kg</p>` : ''}${sac ? html`<p class="${prochaineVerif(c) <= Date.now() ? 'alerte' : 'note'}">Vérifié ${ilYA(c.verifie)}</p>` : ''}
+    ${sac || ou || c.pos ? html`<section class="chrono fiche-sac">${sac ? html`<p>${aQui(c)}</p>` : ''}<p class="ou">${ou || 'Emplacement à noter'}</p>${sac && kgSac(tout) ? html`<p>Eau et nourriture : ${nb(kgSac(tout))} kg</p>` : ''}${seul ? html`<p class="${prochaineVerif(c) <= Date.now() ? 'alerte' : 'note'}">Vérifié ${ilYA(c.verifie)}</p>` : ''}
       ${c.pos ? html`<a class="bouton" href="#/carte/voir/${c.pos.lat.toFixed(6)},${c.pos.lon.toFixed(6)}/${encodeURIComponent(c.nom)}">${ico('carte')}Voir sur la carte</a>` : ''}</section>` : ''}
     <div class="deux"><button class="principal" data-a="aliment" data-c="${id}">Ajouter à manger</button><button class="principal" data-a="article" data-c="${id}">Ajouter autre chose</button></div>
+    ${id === MAISON ? '' : html`<button class="large" data-a="boite" data-v="${id}">${sac ? 'Mettre une trousse ou un sac dedans' : 'Mettre un sac ou une boîte dedans'}</button>`}
     <button class="large" data-a="contenant" data-v="${id}">Modifier ${sac ? 'ce sac' : 'ce lieu'}</button>
-    ${l.length ? html`<h2>Dedans</h2><ul class="liste">${l.map((a) => rangArticle(a))}</ul>` : html`<p class="vide">Rien de noté ici.</p>`}
-    ${sac ? html`<button class="large" data-a="sac-verifie" data-v="${id}">Tout est là, je viens de vérifier</button>` : ''}
+    ${l.length || boites.length ? html`<h2>Dedans</h2><ul class="liste">${boites.map(ligneLieu)}${l.map((a) => rangArticle(a))}</ul>` : html`<p class="vide">Rien de noté ici.</p>`}
+    ${sac && !seul && grand ? html`<a class="ligne seule" href="#/inventaire/${grand.id}"><span>Ce qui manque et la vérification<small>Avec tout le reste de ${grand.nom}</small></span>${ico('suite')}</a>` : ''}
+    ${seul ? html`<button class="large" data-a="sac-verifie" data-v="${id}">Tout est là, je viens de vérifier</button>` : ''}
     ${b ? html`<section class="phase"><h2>${b.manquants.length ? 'Ce qui manque' : 'Rien ne manque'}<small>${b.lignes.length - b.manquants.length} sur ${b.lignes.length} en place</small></h2>${listeManque(b, id)}</section>
       <p class="note">Pour ${enJours(JOURS_SAC)}${p ? `, selon l’âge de ${p.nom}` : ''}.${famille.special.liste.length ? coffre.ouvert ? ' Ce que tu notes ici se lit sans le coffre.' : ' Ouvre le coffre pour voir aussi les besoins de santé dans cette liste.' : ''}</p>${famille.special.liste.length && !coffre.ouvert ? html`<a class="bouton" href="#/coffre">Ouvrir le coffre</a>` : ''}
       ${c.ignores?.length ? html`<h2>Pas dans ce sac</h2><ul class="liste">${c.ignores.map((i) => html`<li><button class="ligne" data-a="reprendre" data-v="${i}" data-c="${id}"><span>${inventaire.essentiel(i)?.nom ?? 'Autre'}</span><small>Remettre</small></button></li>`)}</ul>` : ''}` : ''}`;
 }
 function vueInventaire(id?: string): Brut {
   if (id) return vueContenant(id);
-  const b = inventaire.bilan(), r = inventaire.reglages, sacs = inventaire.sacs(), lieux = inventaire.lieux();
+  const b = inventaire.bilan(), r = inventaire.reglages, sacs = inventaire.grandsSacs(), lieux = inventaire.grandsLieux();
   const f = inventaire.foyer(), ecartes = inventaire.essentiels().filter((e) => r.ignores.includes(e.id));
   return html`${entete('Inventaire', true)}
     ${previsions(b)}
@@ -493,18 +496,25 @@ function vueInventaire(id?: string): Brut {
     ${ecartes.length ? html`<h2>Pas pour toi</h2><ul class="liste">${ecartes.map((e) => html`<li><button class="ligne" data-a="reprendre" data-v="${e.id}"><span>${e.nom}</span><small>Remettre</small></button></li>`)}</ul>` : ''}
     <p class="note">Liste tirée de Québec.ca et de Canada.ca, avec quelques ajouts. Par jour, il te faut ${nb(Math.round(eauParJour(f) * 10) / 10)} L d’eau et ${nb(Math.round(kcalParJour(f)))} kcal. C’est 2 200 kcal par adulte peu actif : compte davantage pour marcher ou travailler dans le froid. Les calories des aliments viennent du Fichier canadien sur les éléments nutritifs, 2015, de Santé Canada. L’eau sert à boire, cuisiner et se laver : 4 litres chacun, enfants compris. Les sacs comptent aussi à la maison, sauf ceux que tu gardes ailleurs.</p>`;
 }
-function feuilleContenant(genre: Contenant['genre'], c?: Contenant) {
-  const sac = genre === 'sac', noms = sac ? inventaire.lieux().map((l) => l.nom) : [];
-  feuille(html`<h2>${c ? 'Modifier' : sac ? 'Ajouter un sac' : 'Ajouter un lieu'}</h2><form id="contenant" data-id="${c?.id ?? ''}" data-genre="${genre}">
-    <label>Nom<input name="nom" required maxlength="40" value="${c?.nom ?? ''}" placeholder="${sac ? 'Mon sac d’évacuation' : 'Cave, auto, chalet'}"></label>
-    ${sac ? html`<label>À qui<select name="a"><option value="">Toute la famille</option>${famille.personnes.map((p) => html`<option value="${p.id}" ${p.id === c?.a ? 'selected' : ''}>${p.nom}</option>`)}</select></label>${famille.personnes.length ? '' : html`<p class="note">Remplis <a href="#/famille">Ma famille</a> pour dire à qui est chaque sac.</p>`}` : ''}
-    <label>${sac ? 'Où il se trouve' : 'Précision, si tu veux'}<input name="ou" maxlength="80" list="lieux-connus" value="${c?.ou ?? ''}" placeholder="${sac ? 'Garde-robe de l’entrée' : 'Tablette du fond'}"></label><datalist id="lieux-connus">${noms.map((n) => html`<option value="${n}"></option>`)}</datalist>
-    <label>Sur la carte<select name="p"><option value="">Pas de point</option>${c?.pos ? html`<option value="meme" selected>Point déjà choisi</option>` : ''}${gps.fix ? html`<option value="ici">Où je suis maintenant</option>` : ''}${points.map((x) => html`<option value="${x.id}">${x.nom}</option>`)}</select></label>
-    ${c?.id === MAISON ? '' : html`<label class="case"><input type="checkbox" name="loin" ${c?.loin ? 'checked' : ''}><span>Pas à la maison, comme au chalet ou au travail</span></label>`}
-    <button class="principal">Enregistrer</button></form>
-    ${c && c.id !== MAISON ? html`<button class="discret" data-a="effacer-contenant" data-v="${c.id}">${sac ? 'Effacer ce sac' : 'Effacer ce lieu'}${inventaire.dans(c.id).length ? ', garder son contenu à la maison' : ''}</button>` : ''}`);
+/** Mettre un contenant dans celui-ci : un qui existe déjà, ou un neuf en un toucher. */
+function feuilleBoite(id: string) {
+  const v = inventaire.contenant(id)!, l = inventaire.contenants.filter((c) => c.dedans !== id && inventaire.peutAller(c).includes(v));
+  feuille(html`<h2>Mettre dans ${v.nom}</h2>${l.length ? html`<h3>Déjà noté</h3><ul class="liste">${l.map((c) => html`<li><button class="ligne" data-a="ranger" data-v="${c.id}" data-c="${id}"><span><b>${c.nom}</b><small>${ouEst(c) || 'Maison'}</small></span>${ico('suite')}</button></li>`)}</ul>` : ''}
+    <h3>Nouveau</h3><div class="choix">${['Trousse de premiers soins', 'Cuisine', 'Hygiène', 'Outils', 'Vêtements'].map((n) => html`<button data-a="boite-neuve" data-v="${n}" data-c="${id}">${n}</button>`)}<button data-a="contenant" data-c="sac" data-dedans="${id}">Autre nom</button></div>`);
 }
-const choixContenant = (choisi: string) => html`${[...inventaire.sacs(), ...inventaire.lieux()].map((c) => html`<option value="${c.id}" ${c.id === choisi ? 'selected' : ''}>${c.nom}</option>`)}`;
+function feuilleContenant(genre: Contenant['genre'], c?: Contenant, dedans = c?.dedans) {
+  const sac = genre === 'sac', noms = sac ? inventaire.lieux().map((l) => l.nom) : [], vers = inventaire.peutAller({ genre, id: c?.id }), d = vers.find((v) => v.id === dedans);
+  feuille(html`<h2>${c ? 'Modifier' : sac ? 'Ajouter un sac' : 'Ajouter un lieu'}</h2><form id="contenant" data-id="${c?.id ?? ''}" data-genre="${genre}">
+    <label>Nom<input name="nom" required maxlength="40" value="${c?.nom ?? ''}" placeholder="${sac ? 'Mon sac d’évacuation, trousse' : 'Cave, auto, chalet'}"></label>
+    ${vers.length && c?.id !== MAISON ? html`<label>Rangé dans<select name="dedans"><option value="">Aucun autre contenant</option>${vers.map((v) => html`<option value="${v.id}" data-genre="${v.genre}" ${v === d ? 'selected' : ''}>${inventaire.chemin(v.id)}</option>`)}</select></label>` : ''}
+    <div data-sans="sac" ${d?.genre === 'sac' ? 'hidden' : ''}>${sac ? html`<label>À qui<select name="a"><option value="">Toute la famille</option>${famille.personnes.map((p) => html`<option value="${p.id}" ${p.id === c?.a ? 'selected' : ''}>${p.nom}</option>`)}</select></label>${famille.personnes.length ? '' : html`<p class="note">Remplis <a href="#/famille">Ma famille</a> pour dire à qui est chaque sac.</p>`}` : ''}</div>
+    <label>${sac ? 'Où il se trouve' : 'Précision, si tu veux'}<input name="ou" maxlength="80" list="lieux-connus" value="${c?.ou ?? ''}" placeholder="${d ? 'Poche du devant' : sac ? 'Garde-robe de l’entrée' : 'Tablette du fond'}"></label><datalist id="lieux-connus">${noms.map((n) => html`<option value="${n}"></option>`)}</datalist>
+    <div data-sans="tout" ${d ? 'hidden' : ''}><label>Sur la carte<select name="p"><option value="">Pas de point</option>${c?.pos ? html`<option value="meme" selected>Point déjà choisi</option>` : ''}${gps.fix ? html`<option value="ici">Où je suis maintenant</option>` : ''}${points.map((x) => html`<option value="${x.id}">${x.nom}</option>`)}</select></label>
+    ${c?.id === MAISON ? '' : html`<label class="case"><input type="checkbox" name="loin" ${c?.loin ? 'checked' : ''}><span>Pas à la maison, comme au chalet ou au travail</span></label>`}</div>
+    <button class="principal">Enregistrer</button></form>
+    ${c && c.id !== MAISON ? html`<button class="discret" data-a="effacer-contenant" data-v="${c.id}">${sac ? 'Effacer ce sac' : 'Effacer ce lieu'}${inventaire.tout(c.id).length || inventaire.contenus(c.id).length ? `, garder son contenu ${c.dedans && inventaire.contenant(c.dedans) ? `dans ${inventaire.contenant(c.dedans)!.nom}` : 'à la maison'}` : ''}</button>` : ''}`);
+}
+const choixContenant = (choisi: string) => html`${[...inventaire.sacs(), ...inventaire.lieux()].map((c) => html`<option value="${c.id}" ${c.id === choisi ? 'selected' : ''}>${inventaire.chemin(c.id)}</option>`)}`;
 /** L'autorisation est demandée au moment où elle sert, pas à l'ouverture de l'app. */
 async function avisRappel(debut: string) {
   await rappel.suivre();
@@ -513,7 +523,7 @@ async function avisRappel(debut: string) {
 }
 function feuilleDeplacer(a: Article) {
   const autres = [...inventaire.sacs(), ...inventaire.lieux()].filter((c) => c.id !== endroit(a));
-  feuille(html`<h2>Déplacer ${a.nom}</h2><form id="deplacer" data-id="${a.id}"><label>Vers<select name="vers">${autres.map((c) => html`<option value="${c.id}">${c.nom}</option>`)}</select></label>
+  feuille(html`<h2>Déplacer ${a.nom}</h2><form id="deplacer" data-id="${a.id}"><label>Vers<select name="vers">${autres.map((c) => html`<option value="${c.id}">${inventaire.chemin(c.id)}</option>`)}</select></label>
     <label>${a.montant === undefined ? `Combien, sur ${nb(a.qte)}` : `Combien de dollars, sur ${nb(a.montant)}`}<input name="qte" inputmode="decimal" autocomplete="off" required value="${nb(a.montant ?? a.qte)}"></label><button class="principal">Déplacer</button></form>`);
 }
 // ------------------------------------------------------------------ Lieux utiles
@@ -779,7 +789,7 @@ function feuilleAliment(a: Partial<Article> = {}, dans = MAISON) {
     ${regimes.length ? html`<label>Convient à<select name="type"><option value="nourriture">Tout le monde, sans régime spécial</option>${regimes.map((r) => html`<option value="${r.id}" ${r.id === a.type ? 'selected' : ''}>${r.nom}</option>`)}</select></label>` : ''}
     ${a.id || inventaire.contenants.length < 2 ? '' : html`<label>Où<select name="dans">${choixContenant(dans)}</select></label>`}
     ${enregistrer(!a.id)}</form>
-    ${boutonRenouveler(a)}${a.id ? html`${inventaire.contenants.length > 1 ? html`<button class="large" data-a="deplacer" data-v="${a.id}">Déplacer (rangé : ${inventaire.contenant(endroit(a as Article))?.nom ?? 'Maison'})</button>` : ''}<button class="discret" data-a="effacer-article" data-v="${a.id}">Effacer</button>` : ''}`);
+    ${boutonRenouveler(a)}${a.id ? html`${inventaire.contenants.length > 1 ? html`<button class="large" data-a="deplacer" data-v="${a.id}">Déplacer (rangé : ${inventaire.chemin(endroit(a as Article))})</button>` : ''}<button class="discret" data-a="effacer-article" data-v="${a.id}">Effacer</button>` : ''}`);
   totalAliment();
 }
 const champ = (n: string) => $<HTMLInputElement>(`#aliment [name=${n}]`);
@@ -930,7 +940,7 @@ const jourLong = (d: string) => new Date(d + 'T12:00').toLocaleDateString('fr-CA
 
 /** Choisir quoi ajouter, en images. `ajout.a` : l'article dont on change la sorte. */
 let ajout: { dans: string; a?: Partial<Article> } = { dans: MAISON };
-const bilanDe = (id: string) => { const c = inventaire.contenant(id); return c?.genre === 'sac' ? inventaire.bilanSac(c, besoinsDuSac(c)) : c?.loin ? undefined : inventaire.bilan(); };
+const bilanDe = (id: string) => { const c = inventaire.sacDe(id); return c ? inventaire.bilanSac(c, besoinsDuSac(c)) : inventaire.auLoin(id) ? undefined : inventaire.bilan(); };
 function feuilleAjout(rayon = '') { feuille(vueAjout(rayon, ajout.dans, bilanDe(ajout.dans), !!ajout.a)); $('#feuille').scrollTop = 0; }
 function choisirType(type: string, nom?: string) {
   const { a, dans } = ajout; if (!a) { feuilleArticle({ type, nom }, dans); return; }
@@ -950,7 +960,7 @@ function feuilleArticle(a: Partial<Article>, dans = MAISON) {
     ${mesureDe(a.type).leger && a.emporte === undefined ? '' : champEmporte(a, dans)}
     ${a.id || inventaire.contenants.length < 2 ? '' : html`<label>Où<select name="dans">${choixContenant(dans)}</select></label>`}
     ${enregistrer(!a.id)}</form>
-    ${boutonRenouveler(a)}${a.id ? html`${inventaire.contenants.length > 1 ? html`<button class="large" data-a="deplacer" data-v="${a.id}">Déplacer (rangé : ${inventaire.contenant(endroit(a as Article))?.nom ?? 'Maison'})</button>` : ''}<button class="discret" data-a="effacer-article" data-v="${a.id}">Effacer</button>` : a.type ? html`<button class="discret" data-a="ecarter" data-v="${a.type}" data-c="${dans}">${inventaire.contenant(dans)?.genre === 'sac' ? 'Pas besoin de ça dans ce sac' : 'Je n’ai pas besoin de ça'}</button>` : ''}`);
+    ${a.id && a.type === 'soins' ? html`<button class="large" data-a="ouvrir-trousse" data-v="${a.id}">Noter ce qu’elle contient</button>` : ''}${boutonRenouveler(a)}${a.id ? html`${inventaire.contenants.length > 1 ? html`<button class="large" data-a="deplacer" data-v="${a.id}">Déplacer (rangé : ${inventaire.chemin(endroit(a as Article))})</button>` : ''}<button class="discret" data-a="effacer-article" data-v="${a.id}">Effacer</button>` : a.type ? html`<button class="discret" data-a="ecarter" data-v="${a.type}" data-c="${dans}">${inventaire.contenant(dans)?.genre === 'sac' ? 'Pas besoin de ça dans ce sac' : 'Je n’ai pas besoin de ça'}</button>` : ''}`);
   totalLitres();
 }
 
@@ -1408,10 +1418,14 @@ const ACTIONS: Record<string, Action> = {
   aliment: (_, e) => feuilleAliment({}, e.dataset.c || undefined),
   'photo-etiquette': () => photoEtiquette(),
   'choisir-aliment': (v) => choisirAliment(+v),
-  contenant: (v, e) => { const c = inventaire.contenant(v); feuilleContenant(c?.genre ?? (e.dataset.c as Contenant['genre']), c); },
+  contenant: (v, e) => { const c = inventaire.contenant(v); feuilleContenant(c?.genre ?? (e.dataset.c as Contenant['genre']), c, e.dataset.dedans ?? c?.dedans); },
+  boite: (v) => feuilleBoite(v),
+  ranger: (v, e) => { inventaire.ranger(v, e.dataset.c); void rappel.suivre(); fermer(); dessiner(true); avis(`${inventaire.chemin(v)}.`); },
+  'boite-neuve': (v, e) => { const id = inventaire.garderContenant({ genre: 'sac', nom: v, dedans: e.dataset.c, verifie: Date.now() }); fermer(); aller('#/inventaire/' + id); },
+  'ouvrir-trousse': (v) => { const a = inventaire.articles.find((x) => x.id === v); if (!a) return; const id = inventaire.ouvrirTrousse(a); void rappel.suivre(); fermer(); aller('#/inventaire/' + id); avis('Note maintenant ce qu’elle contient.'); },
   deplacer: (v) => { const a = inventaire.articles.find((x) => x.id === v); if (a) feuilleDeplacer(a); },
   'effacer-contenant': (v, e) => { if (!confirmer(e)) return; inventaire.effacerContenant(v); void rappel.suivre(); fermer(); aller('#/inventaire'); },
-  'sac-verifie': async (v) => { const c = inventaire.contenant(v); if (!c) return; inventaire.garderContenant({ ...c, verifie: Date.now() }, v); dessiner(true); await avisRappel('Noté.'); },
+  'sac-verifie': async (v) => { const c = inventaire.contenant(v); if (!c) return; inventaire.verifier(v); dessiner(true); await avisRappel('Noté.'); },
   'modele-eau': (v) => choisirEau(+v),
   'genre-traitement': (v) => { $('#mesure').innerHTML = champsMesure({ traitement: undefined, ...(v === 'pastilles' ? {} : { traitement: { genre: v as GenreTraitement, contenu: v === 'filtre' ? 1000 : 1 } }) }, 'traitement').s; totalLitres(); },
   'grosseur-gaz': (v) => remplir('gaz', v),
@@ -1421,7 +1435,7 @@ const ACTIONS: Record<string, Action> = {
   moins: (v) => { inventaire.changer(v, -1); dessiner(true); },
   personnes: (v) => { inventaire.regler({ personnes: Math.min(20, Math.max(1, inventaire.reglages.personnes + +v)) }); dessiner(true); },
   objectif: (v) => { inventaire.regler({ jours: +v }); dessiner(true); },
-  ecarter: (v, e) => { const c = inventaire.contenant(e.dataset.c ?? ''); if (c?.genre === 'sac') inventaire.garderContenant({ ...c, ignores: [...(c.ignores ?? []), v] }, c.id); else inventaire.regler({ ignores: [...inventaire.reglages.ignores, v] }); fermer(); dessiner(true); },
+  ecarter: (v, e) => { const c = inventaire.sacDe(e.dataset.c ?? ''); if (c?.genre === 'sac') inventaire.garderContenant({ ...c, ignores: [...(c.ignores ?? []), v] }, c.id); else inventaire.regler({ ignores: [...inventaire.reglages.ignores, v] }); fermer(); dessiner(true); },
   reprendre: (v, e) => { const c = inventaire.contenant(e.dataset.c ?? ''); if (c) inventaire.garderContenant({ ...c, ignores: c.ignores?.filter((x) => x !== v) }, c.id); else inventaire.regler({ ignores: inventaire.reglages.ignores.filter((x) => x !== v) }); dessiner(true); },
   'effacer-article': (v, e) => { if (!confirmer(e)) return; inventaire.effacer(v); fermer(); dessiner(true); },
   personne: (v) => feuillePersonne(famille.personnes.find((p) => p.id === v)),
@@ -1484,6 +1498,7 @@ document.addEventListener('click', (ev) => { const l = (ev.target as Element).cl
 // Garde les listes comme la personne les a laissées, même quand la page se redessine.
 document.addEventListener('click', (ev) => { const d = (ev.target as Element).closest('summary')?.parentElement as HTMLDetailsElement | undefined; if (d?.dataset.phase) phasesTouchees.set(d.dataset.phase, !d.open); });
 document.addEventListener('change', (ev) => { const e = ev.target as HTMLElement;
+  if (e.matches('#contenant [name=dedans]')) { const g = (e as HTMLSelectElement).selectedOptions[0]?.dataset.genre; $('#contenant [data-sans=sac]').hidden = g === 'sac'; $('#contenant [data-sans=tout]').hidden = !!g; }
   if (e.dataset.a === 'coche' || e.dataset.a === 'animaux') void ACTIONS[e.dataset.a](e.dataset.v ?? '', e); });
 document.addEventListener('input', (ev) => {
   const e = ev.target as HTMLInputElement;
@@ -1538,14 +1553,16 @@ document.addEventListener('submit', async (ev) => {
   else if (f.id === 'deplacer') {
     const qte = lireQuantite(d.qte);
     if (!qte) { avis('Écris une quantité en chiffres, par exemple 6 ou 1,5.'); return; }
-    inventaire.deplacer(f.dataset.id!, d.vers, qte); fermer(); dessiner(true); avis(`Déplacé : ${inventaire.contenant(d.vers)?.nom}.`);
+    inventaire.deplacer(f.dataset.id!, d.vers, qte); fermer(); dessiner(true); avis(`Déplacé : ${inventaire.chemin(d.vers)}.`);
   }
   else if (f.id === 'contenant') {
     const genre = f.dataset.genre as Contenant['genre'], avant = inventaire.contenant(f.dataset.id ?? ''), x = points.find((p) => p.id === d.p);
+    // Rangé dans un autre, il en suit l'endroit; dans un sac, il en suit aussi la personne.
+    const boite = inventaire.contenant(d.dedans ?? ''); if (boite) { d.p = ''; d.loin = ''; if (boite.genre === 'sac') d.a = ''; }
     const pos = d.p === 'meme' ? avant?.pos : d.p === 'ici' && gps.fix ? { lat: gps.fix.lat, lon: gps.fix.lon } : x ? { lat: x.lat, lon: x.lon } : undefined;
-    const id = inventaire.garderContenant({ genre, nom: d.nom.trim(), a: d.a || undefined, ou: d.ou.trim() || undefined, pos, loin: !!d.loin || undefined, ignores: avant?.ignores, verifie: avant?.verifie ?? Date.now() }, avant?.id);
+    const id = inventaire.garderContenant({ genre, nom: d.nom.trim(), a: d.a || undefined, dedans: boite?.id, ou: d.ou.trim() || undefined, pos, loin: !!d.loin || undefined, ignores: avant?.ignores, verifie: avant?.verifie ?? Date.now() }, avant?.id);
     fermer(); if (avant) dessiner(true); else aller('#/inventaire/' + id);
-    if (genre === 'sac' && !avant) await avisRappel('Sac ajouté.');
+    if (genre === 'sac' && !avant && boite?.genre !== 'sac') await avisRappel('Sac ajouté.'); else void rappel.suivre();
   }
   else if (f.id === 'personne') {
     const age = lireQuantite(d.age);

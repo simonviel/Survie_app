@@ -13,14 +13,14 @@ const convient = (a: Article, m: Materiel) => a.qte > 0 && (a.type === typeDe(m)
 
 function places(l: Article[]): Place[] {
   return l.map((a) => {
-    const c = inventaire.contenant(endroit(a)), p = c && inventaire.proprietaire(c), nom = c?.nom ?? 'Maison';
-    return { lieu: p && !normaliser(nom).includes(normaliser(p.nom)) ? `${nom} (${p.nom})` : nom, ou: c?.ou ?? '', qte: a.qte, nom: a.nom, perime: perime(a), loin: !!c?.loin, sac: c?.genre === 'sac' };
+    const c = inventaire.contenant(endroit(a)), p = c && inventaire.proprietaire(c), tour = inventaire.chaine(endroit(a)), nom = inventaire.chemin(endroit(a));
+    return { lieu: p && !normaliser(nom).includes(normaliser(p.nom)) ? `${nom} (${p.nom})` : nom, ou: tour.find((x) => x.ou)?.ou ?? '', qte: a.qte, nom: a.nom, perime: perime(a), loin: tour.some((x) => x.loin), sac: c?.genre === 'sac' };
   }).sort((a, b) => +a.loin - +b.loin || +a.perime - +b.perime || +b.sac - +a.sac);
 }
 export function materielDe(g: Pick<Guide, 'id' | 'etapes'>, articles = inventaire.articles): Trouve[] {
   const etapes = g.etapes.map(normaliser);
   return (MATERIEL_GUIDES[g.id as keyof typeof MATERIEL_GUIDES] ?? []).map((id) => {
     const m = materiel(id), l = places(articles.filter((a) => convient(a, m)));
-    return { m, etape: etapes.findIndex((e) => m.geste.test(e)), places: l, trousses: l.length || !m.trousse ? [] : places(articles.filter((a) => a.type === 'soins' && a.qte > 0)) };
+    return { m, etape: etapes.findIndex((e) => m.geste.test(e)), places: l, trousses: l.length || !m.trousse ? [] : places([...articles.filter((a) => a.type === 'soins' && a.qte > 0), ...inventaire.trousses()]) };
   });
 }

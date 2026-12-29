@@ -83,7 +83,7 @@ export const journal = {
   aNoter: (debut: number) => joursANoter(debut, journal.lire(debut).notes),
   proposer(debut: number) {
     const loin = (a: Article) => inventaire.contenant(endroit(a));
-    return proposer(inventaire.articles.filter((a) => !loin(a)?.loin), inventaire.foyer(), Math.max(1, journal.aNoter(debut)), debut, Date.now(), loin);
+    return proposer(inventaire.articles.filter((a) => !inventaire.auLoin(endroit(a))), inventaire.foyer(), Math.max(1, journal.aNoter(debut)), debut, Date.now(), loin);
   },
   noter(debut: number, saisie: Record<string, number>, texte: (a: Article, n: number) => string) {
     const j = journal.lire(debut), r = baisser(inventaire.articles, saisie, texte);

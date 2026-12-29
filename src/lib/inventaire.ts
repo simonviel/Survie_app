@@ -1,3 +1,4 @@
+import { normaliser } from './recherche';
 import { ageDe, EAU_PAR_JOUR, famille, part, REPAS_PAR_JOUR, type Personne, type Special } from './famille';
 import { MATERIEL } from '../content/materiel';
 import type { Pos } from './geo';
@@ -36,6 +37,7 @@ export interface Contenant {
   id: string; genre: 'sac' | 'lieu'; nom: string;
   /** Sac : personne à qui il est. Vide : toute la famille. */ a?: string;
   /** Où il se trouve, en mots. */ ou?: string; pos?: Pos;
+  /** Rangé dans cet autre contenant : une trousse dans un sac, un sac dans l'auto. Il en suit l'endroit et la personne. */ dedans?: string;
   /** Pas à la maison : ne compte pas dans ce qu'on peut tenir chez soi. */ loin?: boolean;
   /** Dernière vérification du contenu. */ verifie: number;
   /** Choses jugées inutiles dans ce sac. */ ignores?: string[];
@@ -197,7 +199,7 @@ export function cuisson(articles: Article[], f: Foyer, maintenant = new Date()):
 const froidDehors = () => saison(new Date(), meteo.de('ici')) === 'froid';
 /** Jours de panne en cours. */
 const ecoule = () => { const d = pref<number | null>('debutPanne', null); return d ? Math.max(0, Date.now() - d) / MS_JOUR : 0; };
-const aLaMaison = () => inventaire.articles.filter((a) => !inventaire.contenant(endroit(a))?.loin);
+const aLaMaison = () => [...inventaire.articles, ...inventaire.trousses()].filter((a) => !inventaire.auLoin(endroit(a)));
 /** Le bilan, corrigé par ce qui est vraiment utilisable : eau qu'on peut traiter, nourriture qu'on peut cuire. */
 export function bilanReel(articles: Article[], f: Foyer, ignores: string[] = [], maintenant = new Date(), froid = false, ecoule = 0): Bilan {
   const b = bilan(articles, f, ignores, maintenant), s = systeme(articles, f, maintenant, { froid, ecoule });
@@ -211,6 +213,27 @@ export function bilanReel(articles: Article[], f: Foyer, ignores: string[] = [],
 
 /** Vérifier un sac tous les 6 mois : piles, dates, vêtements de saison. */
 export function prochaineVerif(c: Contenant): number { const d = new Date(c.verifie), j = d.getDate(); d.setMonth(d.getMonth() + 6); if (d.getDate() !== j) d.setDate(0); return d.getTime(); }
+
+/** Du contenant jusqu'au plus grand qui le contient. Un lien brisé ou en rond s'arrête là. */
+export function chaine(l: Contenant[], id: string): Contenant[] {
+  const r: Contenant[] = []; let c = l.find((x) => x.id === id);
+  while (c && !r.includes(c)) { r.push(c); const d: string | undefined = c.dedans; c = d ? l.find((x) => x.id === d) : undefined; }
+  return r;
+}
+/** Peut-on mettre `c` dans `vers` ? Jamais dans lui-même ni dans ce qu'il contient; un lieu ne va pas dans un sac. */
+export const peutAller = (l: Contenant[], c: Pick<Contenant, 'genre'> & { id?: string }, vers: Contenant) =>
+  c.id !== MAISON && vers.id !== MAISON && !(c.genre === 'lieu' && vers.genre === 'sac') && !chaine(l, vers.id).some((x) => x.id === c.id);
+/** Après un partage : défait les liens brisés ou en rond, pareil sur chaque téléphone. */
+export function redresser(l: Contenant[]): Contenant[] {
+  let r = l;
+  for (const { id } of [...l].sort((a, b) => (a.id < b.id ? -1 : 1))) {
+    const c = r.find((x) => x.id === id)!; if (!c.dedans) continue;
+    const v = r.find((x) => x.id === c.dedans);
+    if (!v || !peutAller(r, c, v)) r = r.map((x) => { if (x !== c) return x; const { dedans: _, ...y } = x; return y; });
+  }
+  return r;
+}
+const TROUSSE = /premiers? (soins|secours)|first aid/;
 
 /** Déplace une quantité. Ce qui est pareil au même endroit se regroupe. */
 export function deplacer(l: Article[], id: string, vers: string, qte: number, neuf = () => crypto.randomUUID() as string): Article[] {
@@ -257,6 +280,22 @@ export const inventaire = {
   sacs: () => inventaire.contenants.filter((c) => c.genre === 'sac'),
   lieux: () => inventaire.contenants.filter((c) => c.genre === 'lieu'),
   dans: (id: string) => inventaire.articles.filter((a) => endroit(a) === id),
+  chaine: (id: string) => chaine(inventaire.contenants, id),
+  /** « Trousse, dans Sac d'Alex ». */
+  chemin: (id: string) => inventaire.chaine(id).map((c) => c.nom).join(', dans ') || 'Maison',
+  /** Le sac qu'on prend sur le dos : le plus grand sac autour de ce contenant. */
+  sacDe: (id: string) => inventaire.chaine(id).filter((c) => c.genre === 'sac').at(-1),
+  auLoin: (id: string) => inventaire.chaine(id).some((c) => c.loin),
+  /** Contenants rangés directement dans celui-ci. */
+  contenus: (id: string) => inventaire.contenants.filter((c) => c.dedans === id && c.id !== id),
+  /** Sacs qui ne sont pas dans un autre sac. */
+  grandsSacs: () => inventaire.sacs().filter((c) => inventaire.sacDe(c.id) === c),
+  grandsLieux: () => inventaire.lieux().filter((c) => inventaire.chaine(c.id).length === 1),
+  /** Tout ce qui part si on prend ce contenant, trousses comprises. */
+  tout: (id: string) => inventaire.articles.filter((a) => inventaire.chaine(endroit(a)).some((c) => c.id === id)),
+  peutAller: (c: Pick<Contenant, 'genre'> & { id?: string }) => inventaire.contenants.filter((v) => peutAller(inventaire.contenants, c, v)),
+  /** Un contenant « premiers soins » qui n'est pas vide compte comme une trousse de premiers soins. */
+  trousses: (): Article[] => inventaire.contenants.filter((c) => TROUSSE.test(normaliser(c.nom)) && inventaire.tout(c.id).some((a) => a.qte > 0)).map((c) => ({ id: 'contenant:' + c.id, type: 'soins', nom: c.nom, qte: 1, dans: c.id })),
   /** À la maison : tout ce qui n'est pas rangé au loin, sacs compris. */
   bilan: () => bilanReel(aLaMaison(), inventaire.foyer(), inventaire.reglages.ignores, undefined, froidDehors(), ecoule()),
   /** `plus` : un article pas encore enregistré, pour voir ce qu'il changerait. */
@@ -267,13 +306,14 @@ export const inventaire = {
   tenirEnAuto: () => tenirEnAuto(aLaMaison(), inventaire.foyer(), undefined, froidDehors()),
   cuisson: () => cuisson(aLaMaison().filter((a) => !a.gel), inventaire.foyer()),
   aRemplacer: () => bilan(inventaire.articles, inventaire.foyer()).bientot,
-  aVerifier: (maintenant = Date.now()) => inventaire.sacs().filter((c) => prochaineVerif(c) <= maintenant),
-  proprietaire: (c: Contenant): Personne | undefined => famille.personnes.find((p) => p.id === c.a),
+  /** Une trousse se vérifie avec le sac qui la contient. */
+  aVerifier: (maintenant = Date.now()) => inventaire.grandsSacs().filter((c) => prochaineVerif(c) <= maintenant),
+  proprietaire: (c: Contenant): Personne | undefined => famille.personnes.find((p) => p.id === (inventaire.sacDe(c.id) ?? c).a),
   /** `special` : besoins de la personne, lus dans le coffre ouvert. */
   bilanSac(c: Contenant, special?: { eau: number; liste: Special[] }) {
     const p = inventaire.proprietaire(c), tous = inventaire.foyer();
     const f: Foyer = p ? { ...tous, personnes: 1, ages: [ageDe(p)], eauEnPlus: special?.eau ?? 0, special: special?.liste ?? [] } : { ...tous, special: special?.liste ?? [] };
-    return bilan(inventaire.dans(c.id), f, c.ignores, undefined, essentielsSac(f, special?.liste));
+    return bilan([...inventaire.tout(c.id), ...inventaire.trousses().filter((t) => inventaire.chaine(t.dans!).some((x) => x.id === c.id))], f, c.ignores, undefined, essentielsSac(f, special?.liste));
   },
   garderContenant(c: Omit<Contenant, 'id'>, id?: string): string {
     const n = { ...c, id: id || crypto.randomUUID() };
@@ -281,11 +321,31 @@ export const inventaire = {
     setPref('contenants', inventaire.contenants);
     return n.id;
   },
-  /** Le contenu n'est jamais perdu : il retourne à la maison. */
+  /** Met un contenant dans un autre; sans `vers`, il en sort et reprend sa place à la maison. */
+  ranger(id: string, vers?: string) {
+    const c = inventaire.contenant(id), v = vers ? inventaire.contenant(vers) : undefined;
+    if (!c || (v && !peutAller(inventaire.contenants, c, v))) return;
+    inventaire.garderContenant({ ...c, dedans: v?.id }, id);
+  },
+  verifier(id: string) {
+    inventaire.contenants = inventaire.contenants.map((c) => (inventaire.chaine(c.id).some((x) => x.id === id) ? { ...c, verifie: Date.now() } : c));
+    setPref('contenants', inventaire.contenants);
+  },
+  /** Une trousse notée comme une seule chose devient un contenant, au même endroit. */
+  ouvrirTrousse(a: Article): string {
+    const ici = inventaire.contenant(endroit(a)), nom = TROUSSE.test(normaliser(a.nom)) ? a.nom : `${a.nom} (premiers soins)`;
+    const id = inventaire.garderContenant({ genre: 'sac', nom, dedans: ici && ici.id !== MAISON ? ici.id : undefined, verifie: Date.now() });
+    // Une date notée sur la trousse reste suivie.
+    if (a.expire) inventaire.enregistrer({ ...a, nom: 'Contenu d’origine', dans: id }, a.id);
+    else if (a.qte > 1) inventaire.changer(a.id, -1); else inventaire.effacer(a.id);
+    return id;
+  },
+  /** Le contenu n'est jamais perdu : il va dans le contenant du dessus, sinon à la maison. */
   effacerContenant(id: string) {
     if (id === MAISON) return;
-    inventaire.articles = inventaire.articles.map((a) => (endroit(a) === id ? { ...a, dans: MAISON } : a));
-    inventaire.contenants = inventaire.contenants.filter((c) => c.id !== id);
+    const dessus = inventaire.chaine(id)[1]?.id;
+    inventaire.articles = inventaire.articles.map((a) => (endroit(a) === id ? { ...a, dans: dessus ?? MAISON } : a));
+    inventaire.contenants = inventaire.contenants.filter((c) => c.id !== id).map((c) => (c.dedans === id ? { ...c, dedans: dessus } : c));
     setPref('inventaire', inventaire.articles); setPref('contenants', inventaire.contenants);
   },
   deplacer(id: string, vers: string, qte: number) {

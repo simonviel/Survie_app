@@ -1,7 +1,7 @@
 import { clePhrase, desceller, ITER, sceller } from './coffre-chiffre';
 import { ecrire, effacer } from './db';
 import { famille, type Personne, type Special } from './famille';
-import { inventaire, MAISON, type Article, type Contenant, type Reglages } from './inventaire';
+import { redresser, inventaire, MAISON, type Article, type Contenant, type Reglages } from './inventaire';
 import { VIDE, plan, type Plan } from './plan';
 import { chargerPoints, GENRES, points, surPoints, type Point } from './points';
 import { pref, setPref, surEcriture } from './prefs';
@@ -88,6 +88,7 @@ export function fusionner(ici: Etat, s: Suivi, p: Paquet): Fusion {
     (etat as unknown as Record<string, unknown>)[c] = v; n.t[k] = t;
   }
   // Un sac effacé d'un côté pendant qu'on le remplissait de l'autre : son contenu retourne à la maison, comme partout ailleurs.
+  etat.contenants = redresser(etat.contenants);
   const lieux = new Set(etat.contenants.map((c) => c.id));
   etat.articles = etat.articles.map((a) => (a.dans && !lieux.has(a.dans) ? { ...a, dans: MAISON } : a));
   for (const [k, v] of toutes(etat)) n.h[k] = empreinte(v);
@@ -158,7 +159,7 @@ function article(o: Objet): Article | undefined {
 }
 function contenant(o: Objet): Contenant | undefined {
   const id = ident(o.id), genre = parmi(o.genre, ['sac', 'lieu'] as const), nom = txt(o.nom);
-  return id && genre && nom ? sans<Contenant>({ id, genre, nom, a: ident(o.a), ou: txt(o.ou, 200), pos: lieu(o.pos), loin: vrai(o.loin), verifie: nbr(o.verifie, 1e14) ?? 0, ignores: Array.isArray(o.ignores) ? mots(o.ignores) : undefined }) : undefined;
+  return id && genre && nom ? sans<Contenant>({ id, genre, nom, a: ident(o.a), dedans: ident(o.dedans), ou: txt(o.ou, 200), pos: lieu(o.pos), loin: vrai(o.loin), verifie: nbr(o.verifie, 1e14) ?? 0, ignores: Array.isArray(o.ignores) ? mots(o.ignores) : undefined }) : undefined;
 }
 const personne = (o: Objet): Personne | undefined => { const id = ident(o.id), nom = txt(o.nom, 30), age = nbr(o.age, 130); return id && nom && age !== undefined && age >= 0 ? { id, nom, age, note: nbr(o.note, 1e14) ?? Date.now() } : undefined; };
 const point = (o: Objet): Point | undefined => { const id = ident(o.id), p = lieu(o), genre = parmi(o.genre, Object.keys(GENRES) as Point['genre'][]); return id && p && genre ? { id, nom: txt(o.nom, 40) ?? '', genre, ...p, temps: nbr(o.temps, 1e14) ?? 0 } : undefined; };

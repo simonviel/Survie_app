@@ -467,6 +467,20 @@ try {
   await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (localStorage[k].includes('"genre":"sac"')) localStorage[k] = localStorage[k].replace(/("genre":"sac".*?"verifie":)\d+/, `$1${Date.now() - 213 * 864e5}`); });
   await p.reload(); await att(800); verifier('rappel des 6 mois sur l’accueil', /1 sac à vérifier/.test(await texte()));
   await va('#/sacs'); await p.$eval('#vue .liste a', (e) => e.click()); await clic('[data-a="sac-verifie"]'); await va('#/preparation'); verifier('rappel levé après vérification', !/à vérifier/.test(await texte()));
+  // Une trousse dans le sac : créée, remplie, sortie, remise, effacée.
+  const lien = (t) => p.evaluate((x) => [...document.querySelectorAll('#vue a')].find((e) => e.textContent.includes(x))?.click(), t);
+  await va('#/sacs'); await p.$eval('#vue .liste a', (e) => e.click()); await att(250); const duSac = (await p.$$('.article')).length;
+  await clic('[data-a="boite"]'); await photo('19-boite'); await clic('[data-a="boite-neuve"][data-v^="Trousse"]');
+  verifier('trousse dans le sac : le chemin se lit', /Trousse de premiers soins[\s\S]*Dans Sac d’Alex, Garde-robe <b>|Trousse de premiers soins[\s\S]*Dans Sac d’Alex/.test(await texte()) && /Avec tout le reste de Sac d’Alex/.test(await texte()));
+  await lien('Ce qui manque et la vérification'); await att(250); await clic('.article [data-a="article"]'); await clic('[data-a="deplacer"]');
+  await p.evaluate(() => { const v = document.querySelector('#deplacer [name=vers]'); v.value = [...v.options].find((o) => /^Trousse/.test(o.textContent)).value; }); await clic('#deplacer button.principal');
+  verifier('la chose est dans la trousse, plus dans le sac', (await p.$$('.article')).length === duSac - 1 && /Trousse de premiers soins\s*1 article/.test(await texte())); await photo('19-sac-trousse');
+  await lien('Trousse de premiers soins'); await att(250); verifier('dedans', (await p.$$('.article')).length === 1); await photo('19-trousse');
+  await clic('[data-a="contenant"][data-v]'); await photo('19-form-trousse'); verifier('dans un sac, ni personne ni carte à choisir', await p.evaluate(() => [...document.querySelectorAll('#contenant [data-sans]')].every((e) => !e.offsetParent)));
+  await p.select('#contenant [name=dedans]', ''); await clic('#contenant button.principal'); await va('#/sacs'); verifier('sortie du sac : deux sacs', /Trousse de premiers soins/.test(await texte()));
+  await lien('Sac d’Alex'); await att(250); await clic('[data-a="boite"]'); await clic('[data-a="ranger"]'); await va('#/sacs'); verifier('remise dans le sac', !/Trousse de premiers soins/.test(await p.$eval('#vue', (e) => e.innerText)));
+  await lien('Sac d’Alex'); await att(250); await lien('Trousse de premiers soins'); await att(250); await clic('[data-a="contenant"][data-v]'); await clic('[data-a="effacer-contenant"]'); await clic('[data-a="effacer-contenant"]'); await att(200);
+  await va('#/sacs'); await lien('Sac d’Alex'); await att(250); verifier('trousse effacée, contenu resté dans le sac', (await p.$$('.article')).length === duSac);
   await va('#/sacs'); await p.$eval('#vue .liste a', (e) => e.click()); await clic('[data-a="contenant"][data-v]'); await clic('[data-a="effacer-contenant"]'); await clic('[data-a="effacer-contenant"]'); await att(200);
   await va('#/inventaire/maison'); verifier('sac effacé, contenu revenu à la maison', (await p.$$('.article')).length === 7);
   verifier('sacs sans débordement', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

@@ -21,7 +21,7 @@ export const rappel = {
   /** À refaire à chaque changement de sac. Sans sac, retire l'avis. */
   async suivre() {
     if (!surCell) return;
-    const d = inventaire.sacs().map(prochaineVerif);
+    const d = inventaire.grandsSacs().map(prochaineVerif);
     await natif.programmer({ quand: d.length ? Math.max(Date.now() + 864e5, Math.min(...d)) : 0 }).catch(() => {});
   },
   permettre: async () => !surCell || (await natif.permettre().catch(() => ({ notifications: 'denied' }))).notifications === 'granted',

@@ -49,7 +49,7 @@ export function vueJournal(): Brut {
     <p class="note">${tient ? `Tu tiens jusqu’au ${jusquau(tient)}.` : 'Tu es au bout d’une réserve. Cherche de l’eau ou de l’aide maintenant.'}${r.estime ? ` Estimation : ${enJours(r.estime)} pas encore ${r.estime > 1 ? 'notés' : 'noté'}.` : ''}</p></section>${ligneRadio()}`;
   if (!n) return html`${tete}<p>Aujourd’hui est noté. Reviens demain.</p><a class="bouton" href="#/inventaire">Corriger l’inventaire</a>${historique(j.notes, true)}`;
   const p = journal.proposer(d), pris = new Set([...p.eau, ...p.nourriture].map((x) => x.a.id)), aTraiter = p.eau.filter((x) => x.a.eau === 'traiter').reduce((t, x) => t + x.n, 0), traite = p.autres.find((a) => a.type === 'traitement');
-  const autres = inventaire.articles.filter((a) => a.qte > 0 && !pris.has(a.id) && !a.gel && a.eau !== 'laver' && (estNourriture(a.type) || a.type === 'eau') && !inventaire.contenant(endroit(a))?.loin);
+  const autres = inventaire.articles.filter((a) => a.qte > 0 && !pris.has(a.id) && !a.gel && a.eau !== 'laver' && (estNourriture(a.type) || a.type === 'eau') && !inventaire.auLoin(endroit(a)));
   const liste = (t: string, x: Proposition[], vide: string) => html`<h2>${t}</h2>${x.length ? html`<ul class="liste">${x.map((y) => rangee(y.a, y.n, pourquoi(y)))}</ul>` : html`<p class="alerte">${vide}</p>`}`;
   return html`${tete}
     ${p.aTrier.length ? html`<p class="alerte">Congelé depuis trop longtemps sans courant : ${p.aTrier.map((a) => a.nom).join(', ')}. Garde seulement ce qui est encore givré ou à 4 °C et moins. <a href="#/guide/frigo">Quoi jeter</a></p>` : p.nourriture.some((x) => x.raison === 'congele') ? html`<p><a href="#/guide/conserves">Trop de viande à dégeler? La sauver</a></p>` : ''}

@@ -25,3 +25,10 @@ it('un type offert dans l’inventaire est toujours reconnu, et un nom voisin ne
   const vus = (g: string, nom: string) => materielDe(guide(g)!, [a(nom)]).filter((x) => x.places.length).map((x) => x.m.id);
   expect(vus('plaie', 'Gants d’hiver')).toEqual([]); expect(vus('plaie', 'Gants de nitrile')).toEqual(['gants']); expect(vus('allergie', 'EpiPen de Léa')).toEqual(['epinephrine']); expect(vus('eau-traiter', 'Filtre à huile')).toEqual([]); expect(vus('abri', 'Cordes de bois')).toEqual([]);
 });
+it('une trousse dans un sac : le chemin complet, l’endroit et la personne du sac', () => {
+  inventaire.contenants = [...inventaire.contenants, { id: 't', genre: 'sac', nom: 'Trousse de premiers soins', dedans: 's', verifie: 0 }];
+  const l = materielDe(guide('hemorragie')!, [a('Garrot', 't')]).find((x) => x.m.id === 'garrot')!;
+  expect([l.places[0].lieu, l.places[0].ou]).toEqual(['Trousse de premiers soins, dans Sac de Simon', 'Entrée']);
+  inventaire.contenants = inventaire.contenants.map((c) => (c.id === 's' ? { ...c, dedans: 'c' } : c));
+  expect(materielDe(guide('hemorragie')!, [a('Garrot', 't')]).find((x) => x.m.id === 'garrot')!.places[0].loin).toBe(true);
+});

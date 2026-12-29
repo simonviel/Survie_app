@@ -64,7 +64,7 @@ const garderTour = (t: Tour) => { setPref('demiTour', t); const e = document.que
 
 // ------------------------------------------------------------------ Durée à pied
 let montee: { cle: string; m: number } | null = null;
-const plusLourd = () => Math.round(Math.max(0, ...inventaire.sacs().map((c) => inventaire.dans(c.id).reduce((s, a) => s + (poids(a) ?? 0), 0))));
+const plusLourd = () => Math.round(Math.max(0, ...inventaire.grandsSacs().map((c) => inventaire.tout(c.id).reduce((s, a) => s + (poids(a) ?? 0), 0))));
 function vueMarche(): Brut {
   const d = l.dest(), f = gps.fix, m = d && f ? distance(f, d) : 0, ages = famille.personnes.map((p) => ageDe(p)), cle = d && f ? `${fmtPos(d)} ${f.lat.toFixed(3)} ${f.lon.toFixed(3)}` : '';
   if (cle && montee?.cle !== cle) void relief(f!, d!).then((r) => { if (r) { montee = { cle, m: r.montee }; const e = document.querySelector<HTMLInputElement>('#marche [name=montee]'); if (e && !e.dataset.touche) { e.value = String(r.montee); majMarche(); } } });
