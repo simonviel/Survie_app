@@ -1,4 +1,5 @@
 import { ageDe, EAU_PAR_JOUR, famille, part, REPAS_PAR_JOUR, type Personne, type Special } from './famille';
+import { MATERIEL } from '../content/materiel';
 import type { Pos } from './geo';
 import { meteo } from './meteo';
 import { pref, setPref } from './prefs';
@@ -110,6 +111,9 @@ export const essentielsSac = (f: Foyer, special: Special[] = []): Essentiel[] =>
 
 /** Utile à noter, sans être un manque si on n'en a pas. */
 const DIVERS: Essentiel[] = ([['essence', 'Essence ou diesel', 'L'], ['propane', 'Propane ou butane', 'bonbonnes'], ['bois', 'Bois de chauffage', 'cordes'], ['generatrice', 'Génératrice', ''], ['rechaud', 'Réchaud ou poêle de camping', ''], ['abri', 'Tente ou bâche', ''], ['outils', 'Outils', '']] as const).map(([id, nom, unite]) => ({ id, nom, unite, besoin: () => 0 }));
+
+/** Le matériel que les guides nomment, en types fixes : la fiche le retrouve à coup sûr. */
+const DES_GUIDES: Essentiel[] = MATERIEL.filter((m) => !m.connu).map((m) => ({ id: `mat-${m.id}`, nom: m.nom, unite: '', besoin: () => 0 }));
 
 const MS_JOUR = 864e5;
 /** Nombre de jours avant la date, compté en jours du calendrier local. Négatif si c'est passé. */
@@ -232,9 +236,10 @@ export const inventaire = {
     return { personnes: l.length || r.personnes, ages: l.map((p) => ageDe(p)), jours: r.jours, animaux: famille.animaux, eauEnPlus: famille.special.eau, special: famille.special.liste };
   },
   essentiels: () => essentielsDe(inventaire.foyer()),
-  essentiel: (id: string) => inventaire.essentiels().find((e) => e.id === id) ?? ESSENTIELS.find((e) => e.id === id) ?? DU_SAC.find((e) => e.id === id) ?? DIVERS.find((e) => e.id === id),
+  essentiel: (id: string) => inventaire.essentiels().find((e) => e.id === id) ?? ESSENTIELS.find((e) => e.id === id) ?? DU_SAC.find((e) => e.id === id) ?? DIVERS.find((e) => e.id === id) ?? DES_GUIDES.find((e) => e.id === id),
   /** Tout ce qu'on peut choisir en ajoutant un article. */
   types: () => { const l = inventaire.essentiels(); return [...l, ...DU_SAC.filter((d) => !l.some((e) => e.id === d.id) && !d.si), ...DIVERS]; },
+  desGuides: DES_GUIDES,
   contenant: (id: string) => inventaire.contenants.find((c) => c.id === id),
   sacs: () => inventaire.contenants.filter((c) => c.genre === 'sac'),
   lieux: () => inventaire.contenants.filter((c) => c.genre === 'lieu'),

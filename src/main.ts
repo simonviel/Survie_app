@@ -23,6 +23,8 @@ import { ALIMENTS } from './content/aliments';
 import { CONSO, GAZ_PETITE, HEURES_JOUR, traiteParUnite, type Genre as GenreTraitement } from './lib/systeme';
 import { apport, enLitres, enVolume, JOURS_CONGELE, poids as poidsArticle, TROP_LOURD_KG, type UniteVolume, type UsageEau, EAU_A_BOIRE, eauParJour, endroit, estNourriture, inventaire, kcalEmballage, kcalParJour, JOURS_SAC, joursAvant, lireQuantite, MAISON, perime, prochaineVerif, type Article, type Bilan, type Contenant, type Ligne } from './lib/inventaire';
 import { rappel } from './lib/rappel';
+import { materielDe, typeDe, type Place, type Trouve } from './lib/materiel';
+import { materiel } from './content/materiel';
 import { capActuel, demarrerGps, arreterGps, estRecent, gps, releverGps, surGps } from './lib/gps';
 import { CATALOGUE, livres, taille, type Trouvaille } from './lib/livres';
 import { GENRES_LIEUX, lieuxProches, type Trouves } from './lib/lieux';
@@ -289,19 +291,27 @@ function blocSinistre(id: string): Brut {
 }
 const liensSinistre = (id: string) => { const l = sinistre(id)?.liens.map((i) => guide(i)!); return l ? html`<h2>Tu en auras peut-être besoin</h2>${grille(l.map((x) => ({ ...choixGuide(x.id), ton: PICTO_CAT[x.cat][1] })), 'outil')}` : ''; };
 const imageLibre = (i: ImageLibre) => html`<img class="photo-guide" src="${i.src}" alt="${i.alt}">`;
+const enPlace = (p: Place, m: string) => html`<b>${p.lieu}</b>${[normaliser(p.nom).includes(normaliser(m).split(' ')[0]) || normaliser(m).startsWith(normaliser(p.nom)) ? '' : `« ${p.nom} »`, p.ou, p.loin ? 'pas à la maison' : '', p.perime ? 'date passée' : ''].filter(Boolean).map((t) => html`, ${t}`)}`;
+/** Sous l'étape qui s'en sert, là où on lit. */
+const ouPrendre = (l: Trouve[], i: number) => html`${l.filter((t) => t.etape === i && (t.places.length || t.trousses.length)).map((t) => html`<div class="ou-prendre">${ico('sac')}<span>${t.places.length ? html`${t.m.nom} : ${t.places.map((p, n) => html`${n ? '; ' : ''}${enPlace(p, t.m.nom)}`)}` : html`${t.m.nom} : peut-être dans la trousse, ${t.trousses.map((p, n) => html`${n ? '; ' : ''}${enPlace(p, t.m.nom)}`)}`}</span></div>`)}`;
+/** Après les gestes, jamais avant : ce qui n'est pas noté ne doit pas retarder les soins. */
+function pasNote(l: Trouve[]): Brut {
+  const m = l.filter((t) => !t.places.length);
+  return m.length ? html`<h2>Pas noté dans ton inventaire</h2><p class="note">L’app connaît seulement ce que tu y as écrit.</p><ul class="liste">${m.map((t) => html`<li><button class="ligne" data-a="materiel-ajouter" data-v="${t.m.id}"><span>${t.m.nom}</span><small>Ajouter</small></button></li>`)}</ul>` : html``;
+}
 function vueGuide(id: string): Brut {
-  const g = guide(id);
+  const g = guide(id), mat = g ? materielDe(g) : [];
   const libres = IMAGES[id];
   if (!g) return html`${entete('Guide introuvable', true)}<a class="bouton" href="#/guides">Voir tous les guides</a>`;
   return html`<article class="guide">${entete(g.titre, true)}${blocSinistre(id)}
     ${g.quand ? html`<p class="quand">${g.quand}</p>` : ''}${g.appel ? html`<p class="appel">${g.appel}</p>` : ''}
     ${g.outil === 'doses' ? html`<a class="bouton principal" href="#/famille">Noter une dose dans le carnet</a><p class="note">Choisis la personne. Le carnet est dans le coffre chiffré.</p>` : g.outil === 'pluie' ? html`<a class="bouton principal" href="#/outils/pluie">Calculer ce que mon toit donne</a>` : g.outil === 'signaux' ? boutonsSignaux() : g.outil ? html`<button class="principal metronome" data-a="metronome" aria-pressed="${!!metronome}">${metronome ? 'Arrêter le rythme' : 'Donner le rythme (110 par minute)'}</button>` : ''}
-    ${DESSINS[g.id] ? html`${new Brut(DEFS)}<ol class="etapes-dessin">${g.etapes.map((e, i) => html`<li>${libres?.etapes[i] ? imageLibre(libres.etapes[i]) : html`<svg class="dessin" viewBox="0 0 320 240" aria-hidden="true">${new Brut(DESSINS[g.id][i].svg)}</svg>`}<h3>${DESSINS[g.id][i].bref}</h3><p>${e}</p></li>`)}</ol>` : html`<ol>${g.etapes.map((e, i) => html`<li>${libres?.etapes[i] ? html`<div>${e}${imageLibre(libres.etapes[i])}</div>` : e}</li>`)}</ol>`}
+    ${DESSINS[g.id] ? html`${new Brut(DEFS)}<ol class="etapes-dessin">${g.etapes.map((e, i) => html`<li>${libres?.etapes[i] ? imageLibre(libres.etapes[i]) : html`<svg class="dessin" viewBox="0 0 320 240" aria-hidden="true">${new Brut(DESSINS[g.id][i].svg)}</svg>`}<h3>${DESSINS[g.id][i].bref}</h3><p>${e}</p>${ouPrendre(mat, i)}</li>`)}</ol>` : html`<ol>${g.etapes.map((e, i) => html`<li><div>${e}${libres?.etapes[i] ? imageLibre(libres.etapes[i]) : ''}${ouPrendre(mat, i)}</div></li>`)}</ol>`}
     ${libres?.plus?.map((i) => html`<figure class="plus">${imageLibre(i)}<figcaption>${i.legende ?? ''}</figcaption></figure>`) ?? ''}
     <div id="mes-images" data-guide="${g.id}"></div>
     ${g.eviter ? html`<h2>À éviter</h2><ul class="eviter">${g.eviter.map((e) => html`<li>${e}</li>`)}</ul>` : ''}
     ${g.savoir ? html`<h2>Bon à savoir</h2><ul>${g.savoir.map((e) => html`<li>${e}</li>`)}</ul>` : ''}
-    ${liensSinistre(id)}
+    ${pasNote(mat)}${liensSinistre(id)}
     <p class="source">${g.sources.length ? `D’après : ${g.sources.join('; ')}. Résumé, ne remplace pas une formation.` : 'Connaissances générales, sans source officielle. Fais valider ou pratique avant d’en dépendre.'}${libres ? ` ${libres.credit}` : ''}</p>
     <button class="large" data-a="image-ajouter" data-v="${g.id}">Ajouter mes images à ce guide</button>
     ${g.cat === 'soins' && aCroixRouge ? html`<button class="large" data-a="croix-rouge">Ouvrir l’app de la Croix-Rouge</button><p class="note">Elle s’ouvre à son accueil, pas sur ce sujet.</p>` : ''}</article>`;
@@ -861,7 +871,7 @@ function choisirEau(i: number) {
 function feuilleArticle(a: Partial<Article>, dans = MAISON) {
   if (estNourriture(a.type ?? '')) return feuilleAliment(a, dans);
   feuille(html`<h2>${a.id ? 'Modifier' : 'Ajouter'}</h2>${a.id || estSac(dans) || (a.type ?? 'eau') !== 'eau' ? '' : html`<div class="choix" id="modeles"><span>Vite fait</span>${EAUX.map((m, i) => html`<button type="button" data-a="modele-eau" data-v="${i}">${m.nom}</button>`)}</div>`}<form id="article" data-id="${a.id ?? ''}" data-dans="${dans}">
-    <label>Quoi<select name="type">${inventaire.types().filter((e) => !estNourriture(e.id)).map((e) => html`<option value="${e.id}" ${e.id === (a.type ?? 'eau') ? 'selected' : ''}>${e.nom}${e.unite ? ` (${e.unite})` : ''}</option>`)}<option value="" ${a.type === '' ? 'selected' : ''}>Autre chose</option></select></label>
+    <label>Quoi<select name="type">${inventaire.types().filter((e) => !estNourriture(e.id)).map((e) => html`<option value="${e.id}" ${e.id === (a.type ?? 'eau') ? 'selected' : ''}>${e.nom}${e.unite ? ` (${e.unite})` : ''}</option>`)}<optgroup label="Matériel des fiches">${inventaire.desGuides.map((e) => html`<option value="${e.id}" ${e.id === a.type ? 'selected' : ''}>${e.nom}</option>`)}</optgroup><option value="" ${a.type === '' ? 'selected' : ''}>Autre chose</option></select></label>
     <label>Nom, si tu veux préciser<input name="nom" maxlength="60" value="${a.nom ?? ''}" placeholder="Bidon bleu"></label>
     <div id="mesure">${champsMesure(a, a.type ?? 'eau')}</div>
     <label>Expire le<input name="expire" type="date" value="${a.expire ?? ''}"></label>
@@ -1302,6 +1312,7 @@ const ACTIONS: Record<string, Action> = {
   renvoyer: (v) => radio.renvoyer(v),
   'arreter-proches': () => proches.arreter(),
   metronome: () => { rythme(); dessiner(true); },
+  'materiel-ajouter': (v) => feuilleArticle({ type: typeDe(materiel(v)) }),
   article: (v, e) => feuilleArticle(inventaire.articles.find((a) => a.id === v) ?? {}, e.dataset.c || undefined),
   aliment: (_, e) => feuilleAliment({}, e.dataset.c || undefined),
   'photo-etiquette': () => photoEtiquette(),
