@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs';
 // Parcourt l'app construite dans Chrome, avec un companion Bluetooth et un serveur de cartes simulés, puis coupe le réseau.
 import puppeteer from 'puppeteer-core';
 import { createRequire } from 'node:module';
@@ -102,6 +103,11 @@ try {
   await clic('[data-a="fermer"]'); await clic('[data-a="point-ici"]'); await p.type('#point input[name=nom]', 'Chalet'); await clic('#point button.principal');
   await va('#/messages'); await clic('[data-a="jumeler"]'); await att(1200); await photo('6-messages');
   verifier('contacts reçus', /Alex/.test(await texte()));
+  await va('#/proches'); verifier('mes proches : dernière position connue', /Alex\s*il y a [\s\S]*km au/.test(await texte()) || /Alex\s*à l’instant[\s\S]*km au/.test(await texte())); await photo('28-proches');
+  await va('#/proches/position'); await clic('#position-auto [name=a]'); await photo('28-position-choix'); await clic('#position-auto button.principal'); await att(2500);
+  verifier('position envoyée aux 3 heures, reçue', /Envoyée aux 3 heures/.test(await texte()) && /Alex\s*Reçue/.test(await texte())); await photo('28-position');
+  await va('#/messages'); verifier('message lisible sans l’app', /Position auto : 45\.50170, -73\.56730 à \d+ h \d\d/.test(await texte()));
+  await va('#/proches/position'); await clic('[data-a="position-stop"]'); verifier('partage arrêté', !!(await p.$('#position-auto')));
   await va('#/messages/loin/' + encodeURIComponent('c:020202020202')); await p.type('#composer textarea', 'Bien reçu'); await clic('#composer .principal'); await att(500); await photo('7-fil');
   const fil = await texte();
   verifier('accusé de réception', /Bien reçu[\s\S]*reçu/.test(fil)); verifier('HTML reçu échappé', fil.includes('<b>ici</b>'));
@@ -222,6 +228,23 @@ try {
   await p.$eval('#vue', (e) => { e.scrollTop = 0; }); await photo('19-inventaire'); await p.type('#cherche', 'couteau'); verifier('retrouvé : dans la cave', /Couteau[^\n]*\s*Cave/.test(await texte()));
   await p.$eval('#cherche', (e) => e.scrollIntoView()); await photo('19-cherche');
   await va('#/'); await clic('[data-v="bugout"]'); verifier('bugout : où est le sac, dès l’accueil', /Mes sacs\s*Sac d’Alex : Garde-robe <b>/.test(await texte())); await photo('19-bugout');
+  // Tout le setup passe à un deuxième téléphone, vide, puis revient.
+  await p.evaluate(() => { navigator.canShare = () => true; navigator.share = async (o) => { window.__f = await o.files[0].text(); }; });
+  await va('#/proches/envoyer'); await photo('28-envoyer'); await p.type('#partage-envoi [name=nom]', 'Alex <b>'); await clic('#partage-envoi button.principal'); await p.waitForSelector('.code-partage', { timeout: 8000 }); await photo('28-code');
+  const code = await p.$eval('.code-partage', (e) => e.textContent), fichier = await p.evaluate(() => window.__f);
+  verifier('fichier chiffré', fichier.length > 500 && !/Riz|Sac|Chili/.test(fichier)); writeFileSync('/tmp/partage-survie.txt', fichier);
+  const ctx2 = await nav.createBrowserContext(), q = await ctx2.newPage(); q.on('pageerror', (e) => erreurs.push('2e : ' + e.message)); await q.setViewport({ width: 390, height: 844 });
+  await q.goto('http://localhost:4179/#/proches/recevoir', { waitUntil: 'load' }); await att(600);
+  await (await q.$('#partage-recu [name=f]')).uploadFile('/tmp/partage-survie.txt'); await q.type('#partage-recu [name=code]', 'AAAA-AAAA-AAAA'); await q.$eval('#partage-recu button.principal', (e) => e.click()); await att(1500);
+  verifier('mauvais code refusé', /Code incorrect/.test(await q.evaluate(() => document.body.innerText)));
+  await q.$eval('#partage-recu [name=code]', (e, c) => { e.value = c.toLowerCase(); }, code); await q.$eval('#partage-recu button.principal', (e) => e.click()); await q.waitForSelector('[data-a="partage-accepter"]', { timeout: 8000 }); await q.screenshot({ path: `${out}/28-recevoir.png` });
+  verifier('aperçu avant d’accepter', /De Alex <b>[\s\S]*choses ajoutées/.test(await q.evaluate(() => document.body.innerText)));
+  await q.$eval('[data-a="partage-accepter"]', (e) => e.click()); await att(900);
+  const compte = (g) => g.evaluate(() => ['inventaire', 'contenants', 'famille'].map((k) => JSON.parse(localStorage.getItem('survie.' + k) ?? '[]').length).join());
+  verifier('même inventaire, mêmes sacs, même famille', (await compte(q)) === (await compte(p)) && !/^0/.test(await compte(q)));
+  await q.evaluate(() => { location.hash = '#/sacs'; }); await att(300); verifier('sacs visibles sur l’autre téléphone', /Sac d’Alex/.test(await q.evaluate(() => document.body.innerText)));
+  await q.evaluate(() => { location.hash = '#/proches'; }); await att(300); await q.$eval('[data-a="partage-annuler"]', (e) => e.click()); await att(500); verifier('retour en arrière', /^0,1,0$/.test(await compte(q)));
+  await ctx2.close(); await va('#/');
   await clic('a[href="#/sacs"]'); await photo('19-sacs'); await p.$eval('#vue .liste a', (e) => e.click()); await att(300); await clic('#vue a[href*="carte/voir"]'); await att(1200); await photo('19-sac-carte'); await va('#/'); await clic('[data-v="panne"]');
   // Sept mois plus tard, le sac est à vérifier. Le vérifier le remet à jour.
   await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (localStorage[k].includes('"genre":"sac"')) localStorage[k] = localStorage[k].replace(/("genre":"sac".*?"verifie":)\d+/, `$1${Date.now() - 213 * 864e5}`); });

@@ -2,6 +2,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { changerPhrase, creer, deverrouiller, fermerPiece, ligneFin, lignePiece, ligneSerrure, lireContenu, lireFiche, lireSauvegarde, type Fiche, type Piece, type Serrure } from './coffre-chiffre';
 import { famille, type Besoins } from './famille';
 import { maj } from './maj';
+import { pref } from './prefs';
 import { cles, ecrire, effacer, lire } from './db';
 import { iphone } from './web';
 
@@ -54,6 +55,12 @@ export const coffre = {
   async lireBesoins() {
     const p = await lire<Piece>('coffre', BESOINS);
     this.besoins = p ? JSON.parse(new TextDecoder().decode(await lireContenu(cle!, p))) : { personnes: [], fiches: {} };
+    // Une fusion avec un autre téléphone a pu changer l'identifiant d'une personne.
+    for (const [vieux, neuf] of Object.entries(pref<Record<string, string>>('personnesAlias', {}))) {
+      const f = this.besoins.fiches[vieux]; if (!f) continue;
+      this.besoins.fiches[neuf] ??= f; delete this.besoins.fiches[vieux];
+      this.besoins.personnes = this.besoins.personnes.map((x) => (x.id === vieux ? { ...x, id: neuf } : x));
+    }
     // Téléphone neuf : la copie redonne aussi la liste de la famille.
     if (!famille.personnes.length && this.besoins.personnes.length) famille.remplacer(this.besoins.personnes);
     if (p) await this.garderBesoins();

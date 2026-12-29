@@ -1,6 +1,6 @@
 import Constants from '@liamcottle/meshcore.js/src/constants.js';
 import { ecrire, tout } from './db';
-import type { Pos } from './geo';
+import { estPositionAuto, type Pos } from './geo';
 import { pref, setPref } from './prefs';
 
 export interface Contact { cle: string; nom: string; type: number; pos: Pos | null; vu: number; brut: Uint8Array }
@@ -202,7 +202,7 @@ export class Radio {
     const id = `${fil}|${de}|${m.senderTimestamp}|${texte}`;
     if (this.messages.some((x) => x.id === id)) return;
     // L'horloge de l'expéditeur peut être fausse : on classe à l'heure de réception.
-    await this.garder({ id, fil, de, texte, temps: Date.now(), etat: 'entrant', lu: false, snr: m.snr });
+    await this.garder({ id, fil, de, texte, temps: Date.now(), etat: 'entrant', lu: estPositionAuto(texte), snr: m.snr });
   }
 
   private async garder(m: Message) {
@@ -215,10 +215,12 @@ export class Radio {
   filContact(c: Contact) { return 'c:' + c.cle.slice(0, 12); }
   limite(fil: string) { return fil.startsWith('k:') ? Math.min(MAX_OCTETS_MSG, 158 - octets(this.moi?.nom ?? '')) : MAX_OCTETS_MSG; }
 
-  async envoyer(fil: string, texte: string): Promise<void> {
+  /** Rend le message dans son état final : reçu, sans réponse ou pas envoyé. */
+  async envoyer(fil: string, texte: string): Promise<Message> {
     const m: Message = { id: crypto.randomUUID(), fil, de: 'moi', texte, temps: Date.now(), etat: 'envoi', lu: true };
     await this.garder(m);
     await this.transmettre(m);
+    return this.messages.find((x) => x.id === m.id) ?? m;
   }
   async renvoyer(id: string) {
     const m = this.messages.find((x) => x.id === id);

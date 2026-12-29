@@ -8,22 +8,22 @@ export interface Fiche { nom: string; type: string; taille: number; temps: numbe
 export interface Piece { id: string; fiche: Scelle; contenu: Scelle }
 type Octets = Uint8Array<ArrayBuffer>;
 
-const ITER = 600_000; // recommandation OWASP pour PBKDF2-SHA256
+export const ITER = 600_000; // recommandation OWASP pour PBKDF2-SHA256
 const hasard = (n: number) => crypto.getRandomValues(new Uint8Array(n));
 const texte = (t: string) => new TextEncoder().encode(t) as Octets;
 /** Le même accent peut se taper de deux façons selon le clavier. */
 const normaliser = (p: string) => p.normalize('NFKC').trim();
 
-async function clePhrase(phrase: string, sel: Uint8Array, iterations: number) {
+export async function clePhrase(phrase: string, sel: Uint8Array, iterations: number) {
   const k = await crypto.subtle.importKey('raw', texte(normaliser(phrase)), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: sel as Octets, iterations }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
 const importer = (brut: Uint8Array) => crypto.subtle.importKey('raw', brut as Octets, 'AES-GCM', false, ['encrypt', 'decrypt']);
-async function sceller(k: CryptoKey, d: Uint8Array, lien: string): Promise<Scelle> {
+export async function sceller(k: CryptoKey, d: Uint8Array, lien: string): Promise<Scelle> {
   const iv = hasard(12);
   return { iv, d: new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: texte(lien) }, k, d as Octets)) };
 }
-async function desceller(k: CryptoKey, s: Scelle, lien: string): Promise<Octets> {
+export async function desceller(k: CryptoKey, s: Scelle, lien: string): Promise<Octets> {
   return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: s.iv as Octets, additionalData: texte(lien) }, k, s.d as Octets));
 }
 async function serrure(phrase: string, brut: Uint8Array): Promise<Serrure> {

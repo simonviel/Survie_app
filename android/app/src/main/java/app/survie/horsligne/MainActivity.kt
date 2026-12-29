@@ -12,6 +12,7 @@ class MainActivity : BridgeActivity() {
         registerPlugin(TracePlugin::class.java)
         registerPlugin(AppsPlugin::class.java)
         registerPlugin(RappelPlugin::class.java)
+        registerPlugin(PositionPlugin::class.java)
         super.onCreate(savedInstanceState)
     }
 }

@@ -26,14 +26,17 @@ import { GENRES_LIEUX, lieuxProches, type Trouves } from './lib/lieux';
 import { maj } from './lib/maj';
 import { saison } from './lib/saison';
 import { meteo, type Lieu, type Meteo } from './lib/meteo';
-import { croixRouge, partager } from './lib/apps';
+import { Geolocation } from '@capacitor/geolocation';
+import { croixRouge, partager, partagerFichier } from './lib/apps';
+import { partage, type Fusion, type Paquet } from './lib/partage';
+import { creerPosition, HEURES, MAX_GENS, positionsRecues, releverPosition } from './lib/position';
 import { LIEN, QR } from './content/partage';
 import { images } from './lib/images';
 import { chargerPoints, effacerPoint, garderPoint, GENRES, points, type Genre } from './lib/points';
 import { plan, RDV, type Plan } from './lib/plan';
 import { pref, setPref } from './lib/prefs';
 import { proches } from './lib/proches';
-import { octets, Radio, type EtatMsg, type Message } from './lib/radio';
+import { octets, Radio, type Contact, type EtatMsg, type Message } from './lib/radio';
 import { chercher, normaliser } from './lib/recherche';
 import { longueur, retourVers, trace } from './lib/trace';
 import { couvre, detail, planifier, supprimerZone, telecharger, zones, type Avancement, type Bbox, type Zone } from './lib/tuiles';
@@ -43,6 +46,9 @@ import type * as CarteUI from './ui/carte';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
 const radio = new Radio({ choisir: ConnexionBle.choisir, creer: (id) => new ConnexionBle(id) });
+const position = creerPosition(radio, releverPosition);
+/** Contacts avec leur dernière position connue : l'annonce de leur radio ou un message, le plus récent des deux. */
+const avecPos = (c: Contact): Contact => { const r = positionsRecues(radio.messages, c); return r ? { ...c, pos: r.pos } : c; };
 
 let mode = pref<Mode>('mode', 'panne');
 let coches = new Set(pref<string[]>('coches', []));
@@ -78,7 +84,7 @@ function dessinerCadre() {
     <button class="urgence" data-a="urgence">${ico('urgence', true)}Urgence</button>`.s;
   const n = radio.nonLus();
   const onglets: [string, string, string][] = [['', 'accueil', 'Accueil'], ['guides', 'guides', 'Guides'], ['carte', 'carte', 'Carte'], ['messages', 'messages', 'Messages']];
-  const actif = r === 'guide' || r === 'livres' ? 'guides' : r === 'radio' || r === 'inventaire' || r === 'sacs' || r === 'coffre' || r === 'famille' || r === 'listes' || r === 'lieux' || r === 'trajet' || r === 'plan' || r === 'fiche' || r === 'urgence' ? '' : r;
+  const actif = r === 'guide' || r === 'livres' ? 'guides' : r === 'radio' || r === 'inventaire' || r === 'sacs' || r === 'coffre' || r === 'famille' || r === 'listes' || r === 'lieux' || r === 'trajet' || r === 'plan' || r === 'proches' || r === 'fiche' || r === 'urgence' ? '' : r;
   $('#nav').innerHTML = onglets.map(([h, i, t]) => html`<a href="#/${h}" ${actif === h ? html`aria-current="page"` : ''}>${ico(i)}<span>${t}</span>${i === 'messages' && n ? html`<b class="pastille">${n}</b>` : ''}</a>`.s).join('');
 }
 
@@ -97,7 +103,7 @@ function vueAccueil(): Brut {
   const panne = mode === 'panne';
   return html`<div id="maj">${blocMaj()}</div>${blocInstaller()}${teteIci()}${panne ? tetePanne() : ''}
     <nav class="ronds" aria-label="Guides rapides">${RACCOURCIS[mode].map(([i, t, h]) => html`<a href="${h}"><i>${ico(i)}</i>${t}</a>`)}</nav>
-    <div class="tuiles">${famille.personnes.length ? '' : html`<a class="aremplir" href="#/famille"><b>Ma famille</b><small>À remplir : qui vit chez toi, âges et besoins, pour calculer tes réserves.</small></a>`}${panne ? html`${tuileInventaire()}${tuileMeteo()}` : html`${tuileSacs()}${tuile('#/listes', 'Départ', 'Quoi faire et emporter')}`}${tuile('#/lieux', 'Lieux utiles', 'Hôpital, eau, refuge')}${tuile('#/plan', 'Plan familial', plan.existe() ? 'Où se retrouver' : 'À remplir ensemble')}${panne ? '' : html`${tuileTrajet()}${tuileMeteo()}`}
+    <div class="tuiles">${famille.personnes.length ? '' : html`<a class="aremplir" href="#/famille"><b>Ma famille</b><small>À remplir : qui vit chez toi, âges et besoins, pour calculer tes réserves.</small></a>`}${panne ? html`${tuileInventaire()}${tuileMeteo()}` : html`${tuileSacs()}${tuile('#/listes', 'Départ', 'Quoi faire et emporter')}`}${tuile('#/lieux', 'Lieux utiles', 'Hôpital, eau, refuge')}${tuile('#/proches', 'Mes proches', position.actif() ? 'Ma position est partagée' : 'Position et partage', position.actif())}${tuile('#/plan', 'Plan familial', plan.existe() ? 'Où se retrouver' : 'À remplir ensemble')}${panne ? '' : html`${tuileTrajet()}${tuileMeteo()}`}
       ${famille.personnes.length ? tuile('#/famille', 'Ma famille', resumeFamille()) : ''}${tuile('#/coffre', 'Coffre', 'Papiers et numéros')}</div>
     ${panne ? blocListes() : ''}
     <button class="discret" data-a="chercher-maj">Version ${__VERSION__}. Chercher une mise à jour</button>
@@ -484,6 +490,67 @@ function vuePlan(sous?: string): Brut {
     <div class="deux"><button class="principal" data-a="plan-partager">${ico('envoyer')}Envoyer</button><a class="bouton" href="#/plan/modifier">Modifier</a></div><button class="discret" data-a="plan-coller">Coller un plan reçu</button>
     <p class="note">Modifié ${ilYA(p.change)}. Un texto passe souvent quand un appel ne passe plus.</p>`;
 }
+
+// ------------------------------------------------------------------ Mes proches
+let codeMontre: { code: string; foyer: boolean } | null = null, recu: { p: Paquet; f: Fusion } | null = null;
+const suite = (h: string, t: string, sous: string) => html`<li><a class="ligne" href="${h}"><span><b>${t}</b><small>${sous}</small></span>${ico('suite')}</a></li>`;
+function vueMesProches(sous?: string): Brut {
+  if (sous === 'position') return vueMaPosition();
+  if (sous === 'envoyer') return vueEnvoyer();
+  if (sous === 'recevoir') return vueRecevoir();
+  const f = gps.fix, l = radio.contacts.filter((c) => c.type === 1).map((c) => ({ c, r: positionsRecues(radio.messages, c) })).filter((x) => x.r).sort((a, b) => b.r!.temps - a.r!.temps);
+  return html`${entete('Mes proches', true)}
+    ${l.length ? html`<h2>Dernière position connue</h2><ul class="liste">${l.map(({ c, r }) => html`<li><button class="ligne" data-a="voir" data-v="${r!.pos.lat},${r!.pos.lon}"><span><b>${c.nom}</b><small>${ilYA(r!.temps)}${f ? `, ${ou(f, r!.pos)}` : ''}</small></span>${ico('carte')}</button></li>`)}</ul>` : ''}
+    <h2>Ma position</h2><ul class="liste">${suite('#/proches/position', 'L’envoyer toutes les X heures', position.reglage && position.actif() ? position.phrase() : 'À des gens choisis, par la radio MeshCore')}</ul>
+    <button class="large" data-a="envoyer-position">${ico('envoyer')}L’envoyer une fois maintenant</button>
+    <h2>Tout ce que j’ai noté</h2><ul class="liste">${suite('#/proches/envoyer', 'Envoyer', 'Inventaire, sacs, famille, plan et points')}${suite('#/proches/recevoir', 'Recevoir', 'Un fichier envoyé par un autre téléphone')}</ul>
+    ${partage.dernier() ? html`<p class="note">Reçu de ${partage.dernier()!.de} ${ilYA(partage.dernier()!.temps)}.</p><button class="discret" data-a="partage-annuler">Revenir à avant cette réception</button>` : ''}`;
+}
+const ETATS_POS = { recu: 'Reçue', envoye: 'Envoyée, sans accusé de réception', rate: 'Pas partie' };
+function vueMaPosition(): Brut {
+  const r = position.reglage;
+  if (r && position.actif()) return html`${entete('Ma position', true)}
+    <section class="appareil"><span><b>${r.heures === 1 ? 'Envoyée chaque heure' : `Envoyée aux ${r.heures} heures`}</b><small>${position.enCours ? 'Envoi en cours…' : `Prochain envoi vers ${heure(position.prochain())}`}${r.fin ? `. S’arrête ${heure(r.fin)}` : ''}</small></span><button data-a="position-stop">Arrêter</button></section>
+    <ul class="liste">${r.a.map((d) => { const z = position.resultats[d.cle]; return html`<li><span class="ligne"><span><b>${d.nom}</b><small class="${z?.etat === 'rate' ? 'alerte' : ''}">${z ? `${ETATS_POS[z.etat]}${z.raison ? ` : ${z.raison}` : ''}, ${heure(z.temps)}` : 'Pas encore envoyée'}</small></span></span></li>`; })}</ul>
+    <button class="large" data-a="position-maintenant" ${position.enCours ? 'disabled' : ''}>Envoyer maintenant</button>
+    <p class="note">${surWeb ? 'Dans cette version, l’envoi marche seulement quand l’app est ouverte à l’écran.' : 'Garde ta radio près de toi. Ne balaie pas Survie hors des apps récentes : l’envoi s’arrêterait, et un avis te le dirait.'}</p>`;
+  if (!bluetooth) return html`${entete('Ma position', true)}<p>L’envoi automatique passe par une radio MeshCore en Bluetooth, et Safari ne donne pas accès au Bluetooth.</p><p class="note">Sur un iPhone, l’app gratuite MeshCore reçoit les positions envoyées par Survie. Tant qu’il y a du réseau, l’app Localiser d’Apple fait ce travail toute seule.</p><button class="principal large" data-a="envoyer-position">${ico('envoyer')}L’envoyer une fois maintenant</button>`;
+  const gens = radio.contacts.filter((c) => c.type === 1);
+  if (!gens.length) return html`${entete('Ma position', true)}<p>Il te faut une radio MeshCore jumelée, et au moins une personne dans ses contacts. Elle doit avoir sa propre radio.</p><a class="bouton principal" href="#/messages">Aller à Messages</a>`;
+  return html`${entete('Ma position', true)}<form id="position-auto">
+    <fieldset><legend>À qui, ${MAX_GENS} personnes au plus</legend>${gens.map((c) => html`<label class="case"><input type="checkbox" name="a" value="${c.cle}"><span>${c.nom}</span></label>`)}</fieldset>
+    <label>Envoyer<select name="heures">${HEURES.map((h) => html`<option value="${h}" ${h === 3 ? 'selected' : ''}>${h === 1 ? 'Chaque heure' : h === 24 ? 'Une fois par jour' : `Aux ${h} heures`}</option>`)}</select></label>
+    <label>Pendant<select name="jours"><option value="1">24 heures</option><option value="3" selected>3 jours</option><option value="7">7 jours</option><option value="0">Jusqu’à ce que je l’arrête</option></select></label>
+    <button class="principal">Commencer</button></form>
+    <p class="note">Chaque envoi est chiffré : seules les personnes choisies le lisent. Si la personne est hors de portée, sans répéteur entre vous, il ne se rendra pas, et tu verras « sans accusé de réception ».</p>`;
+}
+function vueEnvoyer(): Brut {
+  if (codeMontre) return html`${entete('Le code', true)}<p>Donne ce code de vive voix. Ne l’écris pas dans le même message que le fichier.</p><p class="code-partage">${codeMontre.code}</p>
+    <p class="note">${codeMontre.foyer ? 'C’est le code de votre maison : il reste le même la prochaine fois, et l’autre téléphone le retient.' : 'Il sert pour ce fichier seulement.'}</p>
+    <p class="note">L’autre personne ouvre Survie, Mes proches, Recevoir, choisit le fichier et tape le code.</p><button class="large" data-a="partage-renvoyer">${ico('envoyer')}Envoyer le fichier encore</button>`;
+  return html`${entete('Envoyer', true)}<form id="partage-envoi">
+    <fieldset><legend>À qui</legend><label class="case"><input type="radio" name="foyer" value="1" checked><span><b>Quelqu’un de ma maison</b><small>Inventaire, sacs, famille, plan, points et réglages. Vos changements se combinent.</small></span></label>
+    <label class="case"><input type="radio" name="foyer" value=""><span><b>Quelqu’un d’ailleurs</b><small>Seulement tes points sur la carte, sans tes réserves.</small></span></label></fieldset>
+    <label>Ton prénom<input name="nom" required maxlength="30" value="${partage.nom()}"></label>
+    ${famille.special.liste.length ? html`<label class="case" id="avec-sante"><input type="checkbox" name="sante"><span>Ajouter ce qu’il faut avoir pour la santé, sans dire pour qui</span></label>` : ''}
+    <button class="principal">Préparer le fichier</button></form>
+    <p class="note">Le fichier est chiffré. Envoie-le par texto, courriel ou clé USB. Le coffre, ta fiche médicale et tes images ne partent pas. Les cartes sont trop lourdes : l’autre téléphone reçoit la liste des zones à télécharger.</p>`;
+}
+function vueRecevoir(): Brut {
+  if (recu) {
+    const { p, f } = recu, rien = !f.nouveaux && !f.changes && !f.retires, n = (k: number, un: string, des: string) => (k ? html`<li><b>${k}</b> ${k > 1 ? des : un}</li>` : '');
+    return html`${entete(`De ${p.de}`, true)}<p class="note">Préparé ${ilYA(p.temps)}.</p>
+      ${rien ? html`<p>Tout est déjà pareil sur ce téléphone.</p>` : html`<ul class="compte">${n(f.nouveaux, 'chose ajoutée', 'choses ajoutées')}${n(f.changes, 'chose mise à jour', 'choses mises à jour')}${n(f.retires, 'chose retirée', 'choses retirées')}</ul>
+      ${p.foyer && inventaire.articles.length && !partage.dernier() ? html`<p class="alerte">Ton inventaire n’est pas vide. Si vous avez noté les mêmes choses chacun de votre côté, elles seront en double : efface celles en trop ensuite.</p>` : ''}`}
+      ${rien && !f.zones.length ? html`<button class="principal large" data-a="partage-refuser">Fermer</button>` : html`<button class="principal large" data-a="partage-accepter">Ajouter à ce téléphone</button><button class="discret" data-a="partage-refuser">Ne rien changer</button>`}
+      <p class="note">Le changement le plus récent gagne, d’un côté comme de l’autre. Tu pourras revenir en arrière.</p>`;
+  }
+  return html`${entete('Recevoir', true)}<form id="partage-recu"><label>Fichier reçu<input name="f" type="file" required data-choix></label>
+    <label>Code<input name="code" required maxlength="20" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${partage.codeFoyer()}" placeholder="ABCD-EFGH-JKMN"></label><button class="principal">Ouvrir</button></form>
+    <p class="note">Rien ne change avant que tu acceptes.</p>`;
+}
+/** Zones de l'autre téléphone qu'on n'a pas encore. */
+const zonesOffertes = () => partage.zonesVoulues().filter((z) => !listeZones.some((y) => y.id === z.id));
 
 // ------------------------------------------------------------------ Famille
 function resumeFamille(): string {
@@ -892,7 +959,7 @@ async function montrerCarte(sous?: string, arg?: string, nom?: string, genre?: s
 }
 function poserZones() { ui?.poserZones(listeZones, trous(listeZones), (i) => comblerTrou(i)); }
 const cheminVisible = () => (trace.retour ? trace.aSuivre() : trace.points);
-function marquer() { poserZones(); if (route()[1] !== 'trajet') ui?.poserChemin(cheminVisible()); ui?.poserMarques(points, radio.contacts, (t, id) => { if (t === 'point') { const p = points.find((x) => x.id === id)!; feuillePoint(p, p.id); } else { const c = radio.contacts.find((x) => x.cle === id)!; feuilleContact(c.cle); } }); }
+function marquer() { poserZones(); if (route()[1] !== 'trajet') ui?.poserChemin(cheminVisible()); ui?.poserMarques(points, radio.contacts.map(avecPos), (t, id) => { if (t === 'point') { const p = points.find((x) => x.id === id)!; feuillePoint(p, p.id); } else { const c = radio.contacts.find((x) => x.cle === id)!; feuilleContact(c.cle); } }); }
 function majBarre() {
   const b = $('#barre'); if (!b) return;
   const f = gps.fix, d = dest();
@@ -904,6 +971,8 @@ async function envoyerTexte(t: string, copie: string) {
   if (await partager(t)) return;
   try { await navigator.clipboard.writeText(t); avis(copie); } catch { feuille(html`<h2>Copie ce texte</h2><textarea rows="12" readonly>${t}</textarea>`); }
 }
+const NOM_FICHIER = 'partage-survie.txt';
+let fichierPret = '';
 const INVITATION = `Voici Survie, une app de crise qui marche sans réseau : premiers soins, carte, inventaire. Pour Android 8 ou plus récent.\n${LIEN}\nOuvre le lien, puis le fichier téléchargé. Android demandera d’autoriser l’installation : c’est normal pour une app hors du Play Store.`;
 function feuillePartage() {
   feuille(html`<h2>Partager l’app</h2><p>Le lien donne toujours la dernière version pour Android. Tes données ne partent pas avec.</p>
@@ -920,8 +989,8 @@ function feuillePoint(p: Pos & { nom?: string; genre?: Genre }, id?: string) {
     ${!id && p.nom ? boutonItineraire(p, p.nom) : ''}${id ? html`${boutonItineraire(p, p.nom)}<div class="deux"><button data-a="destination" data-v="${id}">En faire ma destination</button><button data-a="effacer-point" data-v="${id}">Effacer le point</button></div>` : ''}`);
 }
 function feuilleContact(cle: string) {
-  const c = radio.contacts.find((x) => x.cle === cle)!, f = gps.fix;
-  feuille(html`<h2>${c.nom}</h2><p class="note">${fmtPos(c.pos!)}${f ? ` : ${ou(f, c.pos!)}` : ''}. ${c.vu ? `Entendu ${heure(c.vu)}.` : ''}</p>${c.type !== 2 ? html`<a class="bouton principal" href="#/messages/loin/${encodeURIComponent(radio.filContact(c))}">Écrire</a>` : html`<p>Répéteur : il relaie les messages.</p>`}${boutonItineraire(c.pos!, c.nom)}`);
+  const c0 = radio.contacts.find((x) => x.cle === cle)!, r = positionsRecues(radio.messages, c0), c = avecPos(c0), f = gps.fix;
+  feuille(html`<h2>${c.nom}</h2><p class="note">${fmtPos(c.pos!)}${f ? ` : ${ou(f, c.pos!)}` : ''}. ${r ? `Position de ${heure(r.temps)}.` : ''}</p>${c.type !== 2 ? html`<a class="bouton principal" href="#/messages/loin/${encodeURIComponent(radio.filContact(c))}">Écrire</a>` : html`<p>Répéteur : il relaie les messages.</p>`}${boutonItineraire(c.pos!, c.nom)}`);
 }
 /** Cadre la carte sur un trou et propose de le télécharger. */
 function comblerTrou(i: number) {
@@ -946,7 +1015,7 @@ function feuilleZones(nom = '') {
       <form id="zone"><label>Nom de la zone<input name="nom" required maxlength="40" value="${nom}" placeholder="Autour de la maison"></label><button class="principal" ${navigator.onLine ? '' : 'disabled'}>${navigator.onLine ? 'Télécharger cette zone' : 'Réseau requis pour télécharger'}</button></form>`;
   }
   const plates = listeZones.filter((z) => !z.relief);
-  feuille(html`<h2>Cartes hors ligne</h2>${choix}${!dl && plates.length && navigator.onLine ? html`<button data-a="relief">Ajouter le relief à ${plates.length > 1 ? `mes ${plates.length} zones` : plates[0].nom}</button>` : ''}${blocTrous()}${listeZones.length ? html`<p class="note">Le contour de tes zones est tracé sur la carte : ligne pleine si les sentiers y sont, pointillée sinon.</p><ul class="liste zones">${listeZones.map((z) => html`<li><button class="ligne" data-a="voir-zone" data-v="${z.id}"><span><b>${z.nom}</b><small>${detail(z.zoom)}${z.relief ? ', relief' : ''}, ${Math.max(1, Math.round(z.octets / 1048576))} Mo${z.manquantes ? `. Incomplète : ${z.manquantes} morceaux manquent` : ''}</small></span></button>${z.manquantes ? html`<button data-a="completer" data-v="${z.id}">Compléter</button>` : ''}<button data-a="effacer-zone" data-v="${z.id}">Effacer</button></li>`)}</ul>` : ''}`);
+  feuille(html`<h2>Cartes hors ligne</h2>${choix}${!dl && plates.length && navigator.onLine ? html`<button data-a="relief">Ajouter le relief à ${plates.length > 1 ? `mes ${plates.length} zones` : plates[0].nom}</button>` : ''}${blocTrous()}${!dl && zonesOffertes().length ? html`<h3>Zones de ton proche</h3><ul class="liste zones">${zonesOffertes().map((z) => html`<li><span class="ligne"><b>${z.nom}</b></span><button data-a="zone-offerte" data-v="${z.id}" ${navigator.onLine ? '' : 'disabled'}>Télécharger</button></li>`)}</ul>` : ''}${listeZones.length ? html`<p class="note">Le contour de tes zones est tracé sur la carte : ligne pleine si les sentiers y sont, pointillée sinon.</p><ul class="liste zones">${listeZones.map((z) => html`<li><button class="ligne" data-a="voir-zone" data-v="${z.id}"><span><b>${z.nom}</b><small>${detail(z.zoom)}${z.relief ? ', relief' : ''}, ${Math.max(1, Math.round(z.octets / 1048576))} Mo${z.manquantes ? `. Incomplète : ${z.manquantes} morceaux manquent` : ''}</small></span></button>${z.manquantes ? html`<button data-a="completer" data-v="${z.id}">Compléter</button>` : ''}<button data-a="effacer-zone" data-v="${z.id}">Effacer</button></li>`)}</ul>` : ''}`);
 }
 /** Faux si le téléchargement a été arrêté ou a échoué. */
 async function lancerZone(z: { id: string; nom: string; bbox: Bbox }): Promise<boolean> {
@@ -975,7 +1044,7 @@ function dessiner(garderDefil = false) {
   if (r === 'carte') { void montrerCarte(a, b, route()[3], route()[4]); return; }
   $('#carte').hidden = true;
   if (!garderDefil) fermer();
-  const vues: Record<string, () => Brut> = { '': vueAccueil, listes: vueListes, lieux: vueLieux, trajet: vueTrajet, plan: () => vuePlan(a), guides: () => vueGuides(a), guide: () => vueGuide(a), urgence: vueUrgence, fiche: vueFiche, livres: vueLivres, radio: vueRadio, inventaire: () => vueInventaire(a), sacs: vueSacs, coffre: () => vueCoffre(a), famille: () => vueFamille(a), messages: () => vueMessages(a ?? 'loin', b) };
+  const vues: Record<string, () => Brut> = { '': vueAccueil, listes: vueListes, lieux: vueLieux, trajet: vueTrajet, plan: () => vuePlan(a), proches: () => vueMesProches(a), guides: () => vueGuides(a), guide: () => vueGuide(a), urgence: vueUrgence, fiche: vueFiche, livres: vueLivres, radio: vueRadio, inventaire: () => vueInventaire(a), sacs: vueSacs, coffre: () => vueCoffre(a), famille: () => vueFamille(a), messages: () => vueMessages(a ?? 'loin', b) };
   v.innerHTML = (vues[r] ?? vueAccueil)().s;
   v.scrollTop = garderDefil ? y : 0;
   coffre.secret(r === 'coffre' || (r === 'famille' && !!a));
@@ -1004,7 +1073,7 @@ function rafraichir() {
       if (a === 'loin' && !document.hidden) void radio.marquerLu(b);
       return;
     }
-    if (r === 'messages' && !document.activeElement?.closest('form')) dessiner(true);
+    if ((r === 'messages' && !document.activeElement?.closest('form')) || (r === 'proches' && !document.querySelector('#vue form'))) dessiner(true);
     else dessinerCadre();
   });
 }
@@ -1041,6 +1110,13 @@ const ACTIONS: Record<string, Action> = {
   'trajet-retour': async (v) => { trace.revenir(v || null); if (v) { await demarrerGps(); aller('#/'); } },
   'trajet-effacer': async (v, e) => { if (confirmer(e)) { delete e.dataset.sur; await trace.effacer(v); } },
   'plan-partager': async () => { const t = plan.texte(plan.lire()); await envoyerTexte(t, 'Plan copié. Colle-le dans un texto ou un courriel.'); },
+  'position-stop': () => position.arreter(),
+  'position-maintenant': () => position.envoyer(),
+  'partage-renvoyer': () => { if (fichierPret) void partagerFichier(NOM_FICHIER, fichierPret); },
+  'partage-refuser': () => { recu = null; aller('#/proches'); },
+  'partage-accepter': async () => { const { p, f } = recu!; recu = null; await partage.appliquer(p, f, listeZones); void rappel.suivre(); const z = zonesOffertes().length; aller('#/proches'); avis(`Ajouté.${z ? ` ${z > 1 ? `${z} zones` : 'Une zone'} de carte à télécharger : Carte, Cartes hors ligne.` : ''}`); },
+  'partage-annuler': async () => { await partage.annuler(); void rappel.suivre(); dessiner(true); avis('Remis comme avant.'); },
+  'zone-offerte': async (v) => { const z = zonesOffertes().find((x) => x.id === v); if (z && (await lancerZone(z))) { partage.oublierZone(z.id); feuilleZones(); } },
   'partager-app': () => feuillePartage(),
   'partager-lien': () => envoyerTexte(INVITATION, 'Lien copié. Colle-le dans un texto ou un courriel.'),
   'plan-coller': () => feuille(html`<h2>Coller un plan reçu</h2><form id="plan-recu"><label>Le message au complet<textarea name="t" rows="6" required></textarea></label>${plan.existe() ? html`<p class="alerte">Il remplacera ton plan actuel.</p>` : ''}<button class="principal">Ajouter ce plan</button></form>`),
@@ -1197,6 +1273,25 @@ document.addEventListener('submit', async (ev) => {
     coffre.besoins.fiches[f.dataset.id!] = { choix: new FormData(f).getAll('choix').map(String), medicaments: d.medicaments.trim(), notes: d.notes.trim() };
     await coffre.garderBesoins(); avis('Enregistré. L’inventaire est à jour.'); aller('#/famille');
   });
+  else if (f.id === 'position-auto') {
+    const a = new FormData(f).getAll('a').map((cle) => { const c = radio.contacts.find((x) => x.cle === cle)!; return { cle: c.cle, nom: c.nom }; });
+    if (!a.length || a.length > MAX_GENS) { avis(a.length ? `Choisis ${MAX_GENS} personnes au plus : le réseau radio est lent et partagé.` : 'Choisis au moins une personne.'); return; }
+    await essayer(f, async () => {
+      if (!surWeb && (await Geolocation.requestPermissions({ permissions: ['location'] })).location !== 'granted') throw new Error('Il faut la position exacte. Change-la dans les réglages Android de l’app.');
+      await rappel.permettre();
+      void position.demarrer({ a, heures: +d.heures, fin: +d.jours ? Date.now() + +d.jours * 864e5 : 0 }).catch((e) => { void position.arreter(); avis((e as Error).message); });
+      dessiner();
+    });
+  }
+  else if (f.id === 'partage-envoi') await essayer(f, async () => {
+    const r = await partage.preparer({ nom: d.nom.trim(), foyer: !!d.foyer, sante: !!d.sante, zones: listeZones });
+    fichierPret = r.texte; codeMontre = { code: r.code, foyer: !!d.foyer }; dessiner(); await partagerFichier(NOM_FICHIER, r.texte);
+  });
+  else if (f.id === 'partage-recu') await essayer(f, async () => {
+    const x = new FormData(f).get('f') as File;
+    if (x.size > 20e6) throw new Error('Ce fichier est trop gros pour être un partage de Survie.');
+    recu = await partage.lire(await x.text(), d.code); dessiner();
+  });
   else if (f.id === 'coffre-creer') await essayer(f, async () => { nouvellePhrase(d); await coffre.creer(d.phrase); dessiner(); });
   else if (f.id === 'coffre-ouvrir') await essayer(f, async () => { await coffre.ouvrir(d.phrase); dessiner(); });
   else if (f.id === 'coffre-changer') await essayer(f, async () => { nouvellePhrase(d); await coffre.changer(d.ancienne, d.phrase); f.reset(); avis('Phrase changée. Fais une nouvelle copie chiffrée.'); });
@@ -1224,19 +1319,20 @@ document.addEventListener('submit', async (ev) => {
     else await proches.envoyer(t, fil === 'tous' ? undefined : fil).catch((e) => { avis(`Pas envoyé. ${(e as Error).message}`); $<HTMLTextAreaElement>('#composer textarea').value = t; });
   }
 });
-window.addEventListener('hashchange', () => { if (metronome && route()[0] !== 'guide') rythme(); dessiner(); });
+window.addEventListener('hashchange', () => { if (route()[1] !== 'recevoir') recu = null; if (route()[1] !== 'envoyer') { codeMontre = null; fichierPret = ''; } if (metronome && route()[0] !== 'guide') rythme(); dessiner(); });
 for (const n of ['pointerdown', 'keydown', 'scroll']) document.addEventListener(n, () => coffre.activite(), { capture: true, passive: true });
 document.addEventListener('click', (e) => { if ((e.target as Element).closest('[data-choix]')) coffre.vaChoisir(); }, true);
 document.addEventListener('visibilitychange', () => coffre.cache(document.hidden));
 // Jamais pendant une panne en cours ni quand une radio est branchée.
-document.addEventListener('visibilitychange', () => { if (document.hidden && !debutPanne && radio.statut !== 'connecte' && !proches.etat.actif && !dl && !trace.actif) maj.quitter(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (!route()[0]) void releverGps(); void trace.relire(); void maj.verifier(); void majMeteo(false); void livres.rafraichir(); void radio.connecter(); if (radio.statut === 'connecte') void radio.recevoir(); if (!route()[0]) dessiner(true); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !debutPanne && radio.statut !== 'connecte' && !proches.etat.actif && !dl && !trace.actif && !position.reglage) maj.quitter(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (!route()[0]) void releverGps(); void trace.relire(); void maj.verifier(); void majMeteo(false); void livres.rafraichir(); void radio.connecter(); void position.verifier(); if (radio.statut === 'connecte') void radio.recevoir(); if (!route()[0]) dessiner(true); } });
 void App.addListener('backButton', () => { if (!$('#feuille').hidden) fermer(); else if (route()[0]) history.back(); else void App.minimizeApp(); });
 
 let tGps = 0;
 surGps(() => { if (Date.now() - tGps < 500) return; tGps = Date.now(); if (route()[0] === 'carte') majBarre(); else if (!route()[0]) majIci(); });
 setInterval(() => { if (!route()[0] && mode === 'panne' && debutPanne && !document.hidden) { const s = $('.chrono'); if (s) s.outerHTML = tetePanne().s; } }, 30000);
 radio.surChangement(rafraichir);
+position.surChangement = () => { if (route()[0] === 'proches' && !document.querySelector('#vue form')) dessiner(true); };
 proches.abonnes.add(rafraichir);
 horsLigne.surChangement = () => { if (!route()[0] || route()[0] === 'listes') dessiner(true); };
 trace.surChangement = () => { if (route()[0] === 'carte') { if (route()[1] !== 'trajet') ui?.poserChemin(cheminVisible()); } else if (!route()[0]) majIci(); else if (route()[0] === 'trajet' && !document.activeElement?.closest('form') && !document.querySelector('[data-sur]')) dessiner(true); };
@@ -1248,7 +1344,9 @@ dessiner();
 void (async () => {
   await Promise.all([trace.charger(), coffre.charger(), chargerPoints(), radio.charger(), zones().then((z) => { listeZones = z; })]);
   if (route()[0] !== 'carte') dessiner(true); else marquer();
+  partage.suivre();
   void radio.connecter();
+  void position.init();
   void horsLigne.preparer();
   void rappel.suivre();
   if (!route()[0]) void releverGps();

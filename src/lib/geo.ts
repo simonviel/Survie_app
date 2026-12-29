@@ -27,6 +27,12 @@ export const fmtPos = (p: Pos) => `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`;
 export function textePosition(p: Pos, precision?: number | null): string {
   return `Ma position : ${fmtPos(p)}${precision ? ` (±${Math.round(precision)} m)` : ''}`;
 }
+/** Lisible aussi dans l'app MeshCore officielle, donc sur un iPhone. L'heure est celle du relevé. */
+export function textePositionAuto(p: Pos, temps: number, precision?: number | null): string {
+  const d = new Date(temps), h = `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`;
+  return `Position auto : ${fmtPos(p)} à ${h}${precision ? ` (±${Math.round(precision)} m)` : ''}`;
+}
+export const estPositionAuto = (t: string) => t.startsWith('Position auto : ');
 /** Retrouve des coordonnées décimales dans un message reçu. */
 export function extrairePosition(t: string): Pos | null {
   const m = /(-?\d{1,2}\.\d{3,})\s*[,;]\s*(-?\d{1,3}\.\d{3,})/.exec(t);
