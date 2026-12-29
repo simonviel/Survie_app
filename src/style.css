@@ -119,7 +119,7 @@ button:disabled { opacity: .55; }
 .cats b { font: 600 1.4rem/1.2 var(--condense); }
 .zones li { display: flex; align-items: center; gap: .5rem; padding-bottom: .5rem; }
 
-input:not([type]), input[type='search'], input[type='date'], input[type='password'], select, textarea { width: 100%; padding: .75rem .9rem; border: 2px solid var(--trait); border-radius: 10px; background: var(--surface); color: inherit; font: inherit; }
+input:not([type]), input[type='search'], input[type='time'], input[type='date'], input[type='password'], select, textarea { width: 100%; padding: .75rem .9rem; border: 2px solid var(--trait); border-radius: 10px; background: var(--surface); color: inherit; font: inherit; }
 ::placeholder { color: var(--doux); opacity: 1; }
 textarea { resize: none; display: block; }
 form { display: grid; gap: 1rem; }
@@ -304,3 +304,10 @@ canvas.qr { image-rendering: pixelated; width: min(100%, 26rem); border-radius: 
 .deux { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; } .deux .bouton { text-align: center; }
 .dessin path.feu { fill: #ef6a1f; } .dessin path.feu2 { fill: #ffd24a; } .dessin path.sapin { fill: #3f7a52; } .dessin path.neige { fill: #f4f8f8; } .dessin path.terre { fill: #8d6a45; } .dessin path.gravat { fill: #8a9a9a; }
 .dessin path.vitre { fill: #7cc4ea; stroke: var(--texte); stroke-width: 5; } .dessin .ruban { stroke: #ff9d2e; stroke-width: 7; } .dessin .table { stroke: #a8743c; stroke-width: 13; } .dessin .fente { stroke: var(--bord); stroke-width: 5; } .dessin .flocon { stroke: var(--doux); stroke-width: 3; } .dessin .tourbillon { stroke: #6fa9c0; stroke-width: 11; }
+
+.signaux { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+.signaux button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .35rem; min-height: 6rem; padding: .5rem .25rem; font: 600 1.125rem/1.1 var(--condense); }
+.signaux .ico { width: 2rem; height: 2rem; } .signaux [aria-pressed='true'] { background: var(--urgent); border-color: var(--urgent); color: var(--sur-urgent); }
+#flash { position: fixed; inset: 0; z-index: 99; border: 0; border-radius: 0; background: #fff; color: #555; font: 600 1.5rem/1 var(--condense); } #flash.noir { background: #000; }
+#tour > * + *, #duree > * + * { margin-top: .75rem; }
+input[type='time'] { width: 100%; min-height: 3rem; }

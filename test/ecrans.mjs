@@ -25,6 +25,7 @@ const p = await nav.newPage();
 const erreurs = []; let externes = 0, horsLigne = false;
 p.on('pageerror', (e) => erreurs.push(String(e)));
 p.on('console', (m) => { if (m.type() === 'error' && !/ERR_FAILED|ERR_INTERNET/.test(m.text())) erreurs.push(m.text()); });
+await p.emulateTimezone('America/Toronto');
 await p.setViewport({ width: 390, height: 800, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
 await nav.defaultBrowserContext().overridePermissions('http://localhost:4179', ['geolocation']);
 await p.setGeolocation({ latitude: 45.5017, longitude: -73.5673, accuracy: 8 });
@@ -87,13 +88,22 @@ try {
     return vus;
   });
   const guides = Object.keys(prof).filter((h) => h.startsWith('#/guide/'));
-  verifier(`tout à 3 touchers au plus (${guides.length} guides)`, guides.length === 65 && ['#/lieux', '#/plan', '#/coffre', '#/sinistres'].every((h) => prof[h] === 1) && Object.values(prof).every((n) => n <= 3));
+  verifier(`tout à 3 touchers au plus (${guides.length} guides)`, guides.length === 65 && ['#/lieux', '#/plan', '#/coffre', '#/sinistres', '#/outils'].every((h) => prof[h] === 1) && Object.values(prof).every((n) => n <= 3));
   await va('#/'); verifier('panne : listes sur l’accueil', (await p.$$('#vue input[type=checkbox]')).length > 0 && /À préparer/.test(await texte()));
   for (const m of ['bugout', 'panne']) { await clic(`[data-v="${m}"]`); verifier(`${m} : famille à remplir, en évidence`, (await p.$('.tuiles > .aremplir:first-child[href="#/famille"]')) !== null); await photo(`18-famille-${m}`); }
   await clic('[data-v="bugout"]'); verifier('bugout : aucune liste ni pastille sur l’accueil', (await p.$$('#vue input[type=checkbox], #vue .pastille')).length === 0 && !/À préparer/.test(await texte()));
   await clic('#vue a[href="#/listes"]'); verifier('bugout : le sac à un toucher', /Dans le sac/.test(await texte())); await va('#/'); await clic('[data-v="panne"]');
   await clic('.urgence'); verifier('six bulles', (await p.$$('.bulles-urgence a')).length === 6); await photo('4b-bulles');
   await clic('.bulles-urgence a:last-child'); verifier('déshydratation en images', (await p.$$('.dessin')).length === 6 && /6 c\. à thé rases/.test(await texte()));
+  await va('#/outils'); await photo('32-outils'); await clic('[data-a="lampe"][data-v="sos"]'); verifier('sans lampe, l’écran clignote', !!(await p.$('#flash'))); await p.$eval('#flash', (e) => e.click()); await att(100); verifier('éteint d’un toucher', !(await p.$('#flash')));
+  await clic('[data-a="sifflet"]'); verifier('sifflet', !!(await p.$('[data-a="sifflet"][aria-pressed="true"]'))); await va('#/outils/demi-tour'); await att(100);
+  await p.$eval('#demi-tour [name=h]', (e) => { e.value = '08:00'; e.dispatchEvent(new Event('input', { bubbles: true })); }); verifier('demi-tour calculé', /Fais demi-tour au plus tard à\s*1[1-3] h \d\d[\s\S]*noir à \d\d h/.test(await texte())); await photo('32-demi-tour');
+  await va('#/outils/marche'); await p.$eval('#marche [name=km]', (e) => { e.value = '10'; e.dispatchEvent(new Event('input', { bubbles: true })); }); await p.$eval('#marche [name=montee]', (e) => { e.value = '600'; e.dispatchEvent(new Event('input', { bubbles: true })); }); verifier('durée à pied', /3 h 30/.test(await texte())); await photo('32-marche');
+  const incliner = (alpha, beta) => p.evaluate((o) => { for (const t of ['deviceorientationabsolute', 'deviceorientation']) window.dispatchEvent(Object.assign(new Event(t), o)); }, { alpha, beta, gamma: 0 });
+  await va('#/outils/pente'); await att(300); await incliner(0, 34); verifier('pente', /34°[\s\S]*avalanches/.test(await texte())); await photo('32-pente');
+  await va('#/outils/visee'); if (await p.$('[data-a="outils-gps"]')) { await clic('[data-a="outils-gps"]'); await att(800); } await incliner(0, 0); await att(700); await incliner(0, 0); await clic('[data-a="visee-noter"]'); await photo('32-visee');
+  await p.setGeolocation({ latitude: 45.5017, longitude: -73.5545, accuracy: 8 }); await att(900); await incliner(27, 0); await att(700); await incliner(27, 0); await clic('[data-a="visee-noter"]'); await photo('32-visee-2'); verifier('deux visées : endroit trouvé', /L’endroit est à peu près ici[\s\S]*km au nord-ouest/.test(await texte())); await clic('[data-a="visee-mode"]');
+  await p.setGeolocation({ latitude: 45.5017, longitude: -73.5673, accuracy: 8 }); await att(900);
   await va('#/sinistres'); verifier('neuf sinistres, le feu en premier', (await p.$$('.sinistres a')).length === 9 && /^Feu dans la maison/.test(await p.$eval('.sinistres b', (e) => e.textContent))); await photo('29-sinistres');
   await va('#/guide/incendie'); verifier('incendie : partir et point de rencontre', /Sors tout de suite[\s\S]*Aucun point de rencontre/.test(await texte())); await photo('29-incendie');
   for (const x of ['feu-foret', 'deversement', 'tornade', 'seisme', 'orage', 'tempete', 'glissement']) { await va('#/guide/' + x); await photo('29-' + x); }

@@ -792,7 +792,7 @@ export const GUIDES: Guide[] = [
     sources: [],
   },
   {
-    id: 'signaux', cat: 'orientation', titre: 'Signaux de détresse',
+    id: 'signaux', cat: 'orientation', titre: 'Signaux de détresse', outil: 'signaux',
     mots: 'signal sos sifflet miroir fumée hélicoptère détresse aide',
     etapes: [
       'Tout ce qui va par trois veut dire détresse : 3 coups de sifflet, 3 feux, 3 lumières. Attends une minute et recommence.',

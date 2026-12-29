@@ -13,7 +13,7 @@ export interface Guide {
   etapes: string[];
   eviter?: string[];
   savoir?: string[];
-  outil?: 'metronome';
+  outil?: 'metronome' | 'signaux';
   /** Vide = rédigé sans source officielle; l'app l'affiche. */
   sources: string[];
 }

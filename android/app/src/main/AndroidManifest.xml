@@ -58,6 +58,8 @@
             </intent-filter>
         </receiver>
 
+        <receiver android:name=".AvisOutils" android:exported="false" />
+
         <service
             android:name=".ServiceProches"
             android:exported="false"

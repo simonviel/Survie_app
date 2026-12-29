@@ -39,6 +39,9 @@ const D: Record<string, string> = {
   tornade: 'M3 4h18M5 8h14M7 12h10M10 16h6M11 20h3',
   seisme: 'M2 12h4l2-6 3 13 3-16 3 13 2-4h3',
   pente: 'M2 5h6l12 15H2zM13 5l2 3M18 8l1.500 3M12 9.500h.01M20 14h.01',
+  son: 'M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.500 6a8 8 0 0 1 0 12',
   boussole: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM16 8l-2.500 5.500L8 16l2.500-5.500z',
 };
 export const ico = (n: string, plein = false) => new Brut(`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="${plein ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${D[n]}"/></svg>`);
+
+export const entete = (titre: string, retour = false) => html`<div class="titre">${retour ? html`<button class="rond" data-a="retour" aria-label="Retour">${ico('retour')}</button>` : ''}<h1>${titre}</h1></div>`;
