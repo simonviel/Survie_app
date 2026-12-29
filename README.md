@@ -35,6 +35,8 @@ Calories des aliments : Fichier canadien sur les éléments nutritifs, 2015, San
 
 Lecture des étiquettes : Tesseract.js (Apache-2.0) et son modèle français. Rien ne sort du téléphone.
 
+Codes QR : jsQR (Apache-2.0) et qrcode-generator (MIT).
+
 Relief : Terrain Tiles sur AWS (Mapzen, USGS, Ressources naturelles Canada). Courbes : maplibre-contour (BSD-3).
 
 Images des guides : voir src/content/images-guides.ts pour les auteurs et les licences.

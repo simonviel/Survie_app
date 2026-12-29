@@ -286,3 +286,21 @@ form .case, .case { display: flex; align-items: center; gap: .75rem; min-height:
 .case small { display: block; font-weight: 400; }
 .compte { list-style: none; padding: 0; } .compte li { padding: .5rem 0; border-bottom: 1px solid var(--trait); } .compte b { font: 600 1.6rem/1 var(--condense); margin-right: .35rem; }
 #partage-envoi fieldset, #position-auto fieldset { border: 0; padding: 0; margin: 0; }
+
+canvas.qr { image-rendering: pixelated; width: min(100%, 26rem); border-radius: 0; }
+#viseur { position: relative; overflow: hidden; width: min(100%, 26rem); aspect-ratio: 1; margin: .6rem auto; border-radius: 12px; background: #000; }
+#viseur video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.compte-qr { font: 600 1.375rem/1.2 var(--condense); text-align: center; }
+
+.sinistres { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: .5rem; }
+.sinistres a { display: grid; grid-template-columns: 3rem 1fr auto; align-items: center; gap: .8rem; min-height: 4.25rem; padding: .5rem .8rem; border-radius: 10px; background: var(--surface); text-decoration: none; }
+.sinistres i { display: grid; place-items: center; } .sinistres .ico { width: 2.4rem; height: 2.4rem; }
+.sinistres b { display: block; font: 600 1.375rem/1.1 var(--condense); } .sinistres small { display: block; margin-top: .15rem; }
+.sinistres em { max-width: 5rem; padding: .3rem .55rem; border-radius: 6px; border: 2px solid currentColor; font: 600 1rem/1.05 var(--condense); text-align: center; }
+.sinistres em.pars { background: var(--urgent); border-color: var(--urgent); color: var(--sur-urgent); }
+.verdict h2 { font-size: 1.875rem; margin: .2rem 0 .6rem; }
+.verdict p { margin: .6rem 0; } .verdict p b { display: block; font: 600 1.25rem/1.2 var(--condense); }
+.verdict p.fort { font-size: 1.125rem; }
+.deux { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; } .deux .bouton { text-align: center; }
+.dessin path.feu { fill: #ef6a1f; } .dessin path.feu2 { fill: #ffd24a; } .dessin path.sapin { fill: #3f7a52; } .dessin path.neige { fill: #f4f8f8; } .dessin path.terre { fill: #8d6a45; } .dessin path.gravat { fill: #8a9a9a; }
+.dessin path.vitre { fill: #7cc4ea; stroke: var(--texte); stroke-width: 5; } .dessin .ruban { stroke: #ff9d2e; stroke-width: 7; } .dessin .table { stroke: #a8743c; stroke-width: 13; } .dessin .fente { stroke: var(--bord); stroke-width: 5; } .dessin .flocon { stroke: var(--doux); stroke-width: 3; } .dessin .tourbillon { stroke: #6fa9c0; stroke-width: 11; }

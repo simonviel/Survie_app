@@ -34,6 +34,11 @@ const D: Record<string, string> = {
   manger: 'M6 3v6a2.500 2.500 0 0 0 5 0V3M8.500 3v18M17 3c-2 1-3 4-3 9h3zM17 12v9',
   eclair: 'M13 2 5 14h6l-1 8 8-12h-6z',
   abri: 'M2 20h20L12 4zM12 11l-4 9M12 11l4 9',
+  vagues: 'M4 12 12 5l8 7M7 10v4M17 10v4M2 17c2-1.500 3.300-1.500 5 0s3.300 1.500 5 0 3.300-1.500 5 0 3.300 1.500 5 0M2 21c2-1.500 3.300-1.500 5 0s3.300 1.500 5 0 3.300-1.500 5 0 3.300 1.500 5 0',
+  arbre: 'M9 3 4 11h3l-4 7h12l-4-7h3zM9 18v4M18 11c.6 2.200 3 3.500 3 6.500a3 3 0 0 1-6 0',
+  tornade: 'M3 4h18M5 8h14M7 12h10M10 16h6M11 20h3',
+  seisme: 'M2 12h4l2-6 3 13 3-16 3 13 2-4h3',
+  pente: 'M2 5h6l12 15H2zM13 5l2 3M18 8l1.500 3M12 9.500h.01M20 14h.01',
   boussole: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM16 8l-2.500 5.500L8 16l2.500-5.500z',
 };
 export const ico = (n: string, plein = false) => new Brut(`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="${plein ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${D[n]}"/></svg>`);

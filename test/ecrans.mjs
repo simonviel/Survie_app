@@ -87,14 +87,18 @@ try {
     return vus;
   });
   const guides = Object.keys(prof).filter((h) => h.startsWith('#/guide/'));
-  verifier(`tout à 3 touchers au plus (${guides.length} guides)`, guides.length === 56 && ['#/lieux', '#/plan', '#/coffre'].every((h) => prof[h] === 1) && Object.values(prof).every((n) => n <= 3));
+  verifier(`tout à 3 touchers au plus (${guides.length} guides)`, guides.length === 65 && ['#/lieux', '#/plan', '#/coffre', '#/sinistres'].every((h) => prof[h] === 1) && Object.values(prof).every((n) => n <= 3));
   await va('#/'); verifier('panne : listes sur l’accueil', (await p.$$('#vue input[type=checkbox]')).length > 0 && /À préparer/.test(await texte()));
   for (const m of ['bugout', 'panne']) { await clic(`[data-v="${m}"]`); verifier(`${m} : famille à remplir, en évidence`, (await p.$('.tuiles > .aremplir:first-child[href="#/famille"]')) !== null); await photo(`18-famille-${m}`); }
   await clic('[data-v="bugout"]'); verifier('bugout : aucune liste ni pastille sur l’accueil', (await p.$$('#vue input[type=checkbox], #vue .pastille')).length === 0 && !/À préparer/.test(await texte()));
   await clic('#vue a[href="#/listes"]'); verifier('bugout : le sac à un toucher', /Dans le sac/.test(await texte())); await va('#/'); await clic('[data-v="panne"]');
   await clic('.urgence'); verifier('six bulles', (await p.$$('.bulles-urgence a')).length === 6); await photo('4b-bulles');
   await clic('.bulles-urgence a:last-child'); verifier('déshydratation en images', (await p.$$('.dessin')).length === 6 && /6 c\. à thé rases/.test(await texte()));
-  await clic('.urgence'); await clic('.bulles-urgence a:last-child'); verifier('feuille fermée même si on y est déjà', await p.$eval('#feuille', (e) => e.hidden));
+  await va('#/sinistres'); verifier('neuf sinistres, le feu en premier', (await p.$$('.sinistres a')).length === 9 && /^Feu dans la maison/.test(await p.$eval('.sinistres b', (e) => e.textContent))); await photo('29-sinistres');
+  await va('#/guide/incendie'); verifier('incendie : partir et point de rencontre', /Sors tout de suite[\s\S]*Aucun point de rencontre/.test(await texte())); await photo('29-incendie');
+  for (const x of ['feu-foret', 'deversement', 'tornade', 'seisme', 'orage', 'tempete', 'glissement']) { await va('#/guide/' + x); await photo('29-' + x); }
+  await va('#/guide/inondation'); await photo('29-inondation'); await clic('[data-a="je-pars"]'); verifier('je pars : mode bugout et liste de départ', /Dans le sac/.test(await texte()) && await p.evaluate(() => document.documentElement.dataset.mode === 'bugout')); await clic('[data-v="panne"]'); await va('#/guide/deshydratation');
+  await clic('.urgence'); await photo('29-urgence'); await clic('.bulles-urgence a:last-child'); verifier('feuille fermée même si on y est déjà', await p.$eval('#feuille', (e) => e.hidden));
   await va('#/carte'); await clic('[data-a="centrer"]'); await att(2500);
   await clic('[data-a="zones"]'); await photo('5-zones');
   await p.type('#zone input', 'Maison'); await clic('#zone button');
@@ -230,7 +234,7 @@ try {
   await va('#/'); await clic('[data-v="bugout"]'); verifier('bugout : où est le sac, dès l’accueil', /Mes sacs\s*Sac d’Alex : Garde-robe <b>/.test(await texte())); await photo('19-bugout');
   // Tout le setup passe à un deuxième téléphone, vide, puis revient.
   await p.evaluate(() => { navigator.canShare = () => true; navigator.share = async (o) => { window.__f = await o.files[0].text(); }; });
-  await va('#/proches/envoyer'); await photo('28-envoyer'); await p.type('#partage-envoi [name=nom]', 'Alex <b>'); await clic('#partage-envoi button.principal'); await p.waitForSelector('.code-partage', { timeout: 8000 }); await photo('28-code');
+  await va('#/proches/envoyer'); await photo('28-envoyer'); await p.type('#partage-envoi [name=nom]', 'Alex <b>'); await clic('#partage-envoi button[value=fichier]'); await p.waitForSelector('.code-partage', { timeout: 8000 }); await photo('28-code');
   const code = await p.$eval('.code-partage', (e) => e.textContent), fichier = await p.evaluate(() => window.__f);
   verifier('fichier chiffré', fichier.length > 500 && !/Riz|Sac|Chili/.test(fichier)); writeFileSync('/tmp/partage-survie.txt', fichier);
   const ctx2 = await nav.createBrowserContext(), q = await ctx2.newPage(); q.on('pageerror', (e) => erreurs.push('2e : ' + e.message)); await q.setViewport({ width: 390, height: 844 });
@@ -244,6 +248,21 @@ try {
   verifier('même inventaire, mêmes sacs, même famille', (await compte(q)) === (await compte(p)) && !/^0/.test(await compte(q)));
   await q.evaluate(() => { location.hash = '#/sacs'; }); await att(300); verifier('sacs visibles sur l’autre téléphone', /Sac d’Alex/.test(await q.evaluate(() => document.body.innerText)));
   await q.evaluate(() => { location.hash = '#/proches'; }); await att(300); await q.$eval('[data-a="partage-annuler"]', (e) => e.click()); await att(500); verifier('retour en arrière', /^0,1,0$/.test(await compte(q)));
+  // Le même setup, d'écran à caméra. La caméra simulée voit l'écran du premier téléphone un peu flou et de travers.
+  await va('#/'); await va('#/proches/envoyer'); await clic('#partage-envoi button.principal'); await p.waitForSelector('#qr-defile'); await att(400); await photo('30-montrer');
+  const total = await p.evaluate(() => +(/dans (\d+) images/.exec(document.body.innerText)?.[1] ?? 1)), vues = new Set();
+  for (let i = 0; i < 400 && vues.size < total; i++) { vues.add(await p.$eval('#qr-defile', (c) => c.toDataURL())); await att(70); }
+  verifier(`toutes les images défilent (${total})`, vues.size === total);
+  await q.evaluate((l) => {
+    const c = document.createElement('canvas'); c.width = 1280; c.height = 720; const g = c.getContext('2d'); let i = 0; window.__cam = [];
+    Promise.all(l.map((u) => { const im = new Image(); im.src = u; return im.decode().then(() => im); })).then((ims) => setInterval(() => { g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#665'; g.fillRect(0, 0, 1280, 720); g.translate(640, 360); g.rotate(.06); g.filter = 'blur(1px)'; g.drawImage(ims[i++ % ims.length], -270, -270, 540, 540); }, 220));
+    navigator.mediaDevices.getUserMedia = async () => { const f = c.captureStream(15); window.__cam.push(...f.getTracks()); return f; };
+    location.hash = '#/proches/recevoir';
+  }, [...vues]);
+  await att(500); await q.screenshot({ path: `${out}/30-recevoir.png` }); await q.$eval('[data-a="qr-lire"]', (e) => e.click()); await q.waitForSelector('#viseur video'); await att(900); await q.screenshot({ path: `${out}/30-viser.png` });
+  await q.waitForSelector('[data-a="partage-accepter"]', { timeout: 45000 }); verifier('QR lu, caméra fermée', /De Alex <b>/.test(await q.evaluate(() => document.body.innerText)) && await q.evaluate(() => window.__cam.every((t) => t.readyState === 'ended')));
+  await q.$eval('[data-a="partage-accepter"]', (e) => e.click()); await att(900); verifier('QR : même inventaire de l’autre côté', (await compte(q)) === (await compte(p)));
+  await clic('[data-a="qr-fin"]'); verifier('fin du code', !(await p.$('#qr-defile')));
   await ctx2.close(); await va('#/');
   await clic('a[href="#/sacs"]'); await photo('19-sacs'); await p.$eval('#vue .liste a', (e) => e.click()); await att(300); await clic('#vue a[href*="carte/voir"]'); await att(1200); await photo('19-sac-carte'); await va('#/'); await clic('[data-v="panne"]');
   // Sept mois plus tard, le sac est à vérifier. Le vérifier le remet à jour.

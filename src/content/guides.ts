@@ -1,4 +1,5 @@
 import type { Saison } from '../lib/saison';
+import { GUIDES_SINISTRES } from './sinistres';
 import type { Guide } from './types';
 
 const CR = 'Croix-Rouge canadienne, guide Secourisme et RCR 2025';
@@ -830,6 +831,7 @@ export const GUIDES: Guide[] = [
     savoir: ['Sur un canal public, tout le monde peut lire ta position. Préfère un message direct.', 'Aucune radio amateur ou LoRa ne remplace le 911.'],
     sources: ['Documentation MeshCore, docs.meshcore.io'],
   },
+  ...GUIDES_SINISTRES,
 ];
 
 type Bulle = { id: string; nom: string; icone: string };

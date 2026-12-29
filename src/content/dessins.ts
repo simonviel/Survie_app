@@ -7,14 +7,14 @@ interface Corps { tete: P; cou: P; hanche: P; bras?: P[][]; jambes?: P[][]; r?: 
 const pts = (l: P[]) => l.map((p) => p.join(',')).join(' ');
 const membre = (l: P[], e: number, c: string) => `<polyline points="${pts(l)}" class="${c}" stroke-width="${e}"/>`;
 /** Silhouette à gros membres ronds. Le premier bras et la première jambe passent derrière le tronc. */
-function corps(c: 'aide' | 'vic', { tete, cou, hanche, bras = [], jambes = [], r = 17, e = 15 }: Corps): string {
+export function corps(c: 'aide' | 'vic', { tete, cou, hanche, bras = [], jambes = [], r = 17, e = 15 }: Corps): string {
   const loin = [bras[0], jambes[0]].filter(Boolean).map((l) => membre(l, e, c + ' loin')).join('');
   const pres = [...jambes.slice(1)].map((l) => membre(l, e + 1, c)).join('');
   return `<g>${loin}${pres}${membre([cou, hanche], e * 1.9, c)}<circle cx="${tete[0]}" cy="${tete[1]}" r="${r}" class="plein ${c}"/>${bras.slice(1).map((l) => membre(l, e + 6, 'bord') + membre(l, e, c)).join('')}</g>`;
 }
-const fleche = (l: P[], courbe = '') => `<path d="${courbe || 'M' + l.map((p) => p.join(' ')).join('L')}" class="geste" marker-end="url(#pointe)"/>`;
+export const fleche = (l: P[], courbe = '') => `<path d="${courbe || 'M' + l.map((p) => p.join(' ')).join('L')}" class="geste" marker-end="url(#pointe)"/>`;
 const mot = (x: number, y: number, t: string, taille = 30, c = 'mot') => `<text x="${x}" y="${y}" font-size="${taille}" class="${c}">${t}</text>`;
-const sol = (y = 205) => `<path d="M10 ${y}H310" class="sol"/>`;
+export const sol = (y = 205) => `<path d="M10 ${y}H310" class="sol"/>`;
 const sang = (x: number, y: number) => `<path d="M${x} ${y - 11}c7 9 9 12 9 16a9 9 0 0 1-18 0c0-4 2-7 9-16z" class="sang"/>`;
 
 const couche = (o: Partial<Corps> = {}) => corps('vic', { tete: [52, 178], cou: [82, 187], hanche: [165, 187], bras: [[[92, 190], [130, 197], [160, 198]]], jambes: [[[165, 190], [225, 194], [285, 194]], [[165, 190], [225, 194], [285, 194]]], ...o });
@@ -35,12 +35,12 @@ const surCote = `<path d="M96 112H190" class="vic" stroke-width="54"/><path d="M
 const tente = `<path d="M24 205L170 52L312 205" class="tente"/>`;
 const chandail = (x: number, y: number, c: string) => `<path transform="translate(${x} ${y})" d="M0 24L30 4C38 14 54 14 62 4L92 24L78 52L68 46V108H24V46L14 52z" class="${c}"/>`;
 const drap = `<path d="M84 200V176C110 158 230 164 292 178V200z" class="couverture"/>`;
-const maison = (x: number, e = 1) => `<g transform="translate(${x} 0) scale(${e})"><path d="M6 104L82 40L158 104M22 94V205H142V94" class="mur"/></g>`;
+export const maison = (x: number, e = 1) => `<g transform="translate(${x} 0) scale(${e})"><path d="M6 104L82 40L158 104M22 94V205H142V94" class="mur"/></g>`;
 const nuage = (x: number, y: number, e = 1) => `<g transform="translate(${x} ${y}) scale(${e})"><path d="M20 52a18 18 0 0 1 0-36 26 26 0 0 1 50-2 20 20 0 0 1 2 38z" class="gaz"/><text x="46" y="44" font-size="26" class="encre">CO</text></g>`;
-const debout = (x: number, c: 'aide' | 'vic' = 'vic', e = 1) => `<g transform="translate(${x} ${205 - 205 * e}) scale(${e})">${corps(c, { tete: [0, 78], cou: [0, 106], hanche: [0, 150], bras: [[[0, 110], [-18, 130], [-16, 152]], [[0, 110], [18, 130], [16, 152]]], jambes: [[[0, 152], [-8, 178], [-10, 202]], [[0, 152], [8, 178], [10, 202]]] })}</g>`;
+export const debout = (x: number, c: 'aide' | 'vic' = 'vic', e = 1) => `<g transform="translate(${x} ${205 - 205 * e}) scale(${e})">${corps(c, { tete: [0, 78], cou: [0, 106], hanche: [0, 150], bras: [[[0, 110], [-18, 130], [-16, 152]], [[0, 110], [18, 130], [16, 152]]], jambes: [[[0, 152], [-8, 178], [-10, 202]], [[0, 152], [8, 178], [10, 202]]] })}</g>`;
 
 const roue = (x: number, y: number, r: number, mou = false) => `<circle cx="${x}" cy="${y}" r="${r}" class="horloge" style="stroke-width:${r * .3}"/><circle cx="${x}" cy="${y}" r="${r * .5}" class="tissu"/>${mou ? `<path d="M${x - r} ${y + r}H${x + r}" class="horloge" style="stroke-width:9"/>` : ''}`;
-const auto = (dy = 0, mou = false) => `<g transform="rotate(${dy ? -4 : 0} 80 190)"><path d="M24 176V136L74 126L108 84H212L250 126L292 136V176z" class="tissu"/><path d="M116 92H156V126H88zM166 92H206L236 126H166z" class="eau"/>${roue(80, 178, 25)}${roue(238, 178, 25, mou)}</g>`;
+export const auto = (dy = 0, mou = false) => `<g transform="rotate(${dy ? -4 : 0} 80 190)"><path d="M24 176V136L74 126L108 84H212L250 126L292 136V176z" class="tissu"/><path d="M116 92H156V126H88zM166 92H206L236 126H166z" class="eau"/>${roue(80, 178, 25)}${roue(238, 178, 25, mou)}</g>`;
 /** Écrous d'une roue, numérotés dans l'ordre de serrage. */
 const ecrous = (n: string[], r = 30) => n.map((t, i) => { const a = (i * 72 - 90) * Math.PI / 180, x = Math.round(150 + 56 * Math.cos(a)), y = Math.round(120 + 56 * Math.sin(a)); return `<circle cx="${x}" cy="${y}" r="15" class="plein rouge"/>${t ? `<text x="${x}" y="${y + 8}" font-size="${r - 6}" class="mot" style="fill:#fff">${t}</text>` : ''}`; }).join('');
 export const DESSINS: Record<string, { bref: string; svg: string }[]> = {

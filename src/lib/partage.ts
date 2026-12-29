@@ -122,6 +122,18 @@ export async function deballer(t: string, code: string): Promise<Paquet> {
   return nettoyer(JSON.parse(new TextDecoder().decode(o[0] ? await passer(d, new DecompressionStream('gzip')) : d)));
 }
 
+/** Pas chiffré : les octets passent d'un écran à une caméra, dans la même pièce. gzip vérifie qu'ils sont arrivés entiers. */
+export async function versQr(p: Paquet, code: string): Promise<Uint8Array> {
+  const brut = new TextEncoder().encode(JSON.stringify(p)), petit = typeof CompressionStream === 'function', d = petit ? await passer(brut, new CompressionStream('gzip')) : brut;
+  const o = new Uint8Array(13 + d.length); o[0] = petit ? 1 : 0; o.set(new TextEncoder().encode(codePur(code).padEnd(12).slice(0, 12)), 1); o.set(d, 13);
+  return o;
+}
+export async function deQr(o: Uint8Array): Promise<{ p: Paquet; code: string }> {
+  let v: unknown;
+  try { const d = o.slice(13); v = JSON.parse(new TextDecoder().decode(o[0] ? await passer(d, new DecompressionStream('gzip')) : d)); } catch { throw new Error('Lecture incomplète. Recommence.'); }
+  return { p: nettoyer(v), code: new TextDecoder().decode(o.slice(1, 13)).trim() };
+}
+
 // ------------------------------------------------------------------ Ce qui arrive vient d'ailleurs : seuls les champs connus, à la bonne taille, sont gardés.
 type Objet = Record<string, unknown>;
 const obj = (v: unknown): Objet => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Objet) : {});
@@ -187,6 +199,7 @@ const SUIVIES = new Set(['inventaire', 'contenants', 'inventaireReglages', 'fami
 let enPause = true;
 const noter = () => { if (!enPause) setPref('suivi', relever(etatActuel(), pref<Suivi | null>('suivi', null))); };
 
+export interface Choix { nom: string; foyer: boolean; sante: boolean; zones: Zone[] }
 export const partage = {
   /** Mon nom, tel que vu par la personne qui reçoit. */
   nom: () => pref('partageNom', ''),
@@ -195,19 +208,29 @@ export const partage = {
   zonesVoulues: () => pref<ZoneVoulue[]>('zonesVoulues', []),
   /** À appeler une fois les points chargés, sinon ils passeraient pour effacés. */
   suivre() { enPause = false; noter(); surEcriture.add((c) => { if (SUIVIES.has(c)) noter(); }); surPoints.f = noter; },
-  async preparer(o: { nom: string; foyer: boolean; sante: boolean; zones: Zone[] }): Promise<{ texte: string; code: string }> {
+  composer(o: Choix): { p: Paquet; code: string } {
     setPref('partageNom', o.nom); noter();
     const e = etatActuel(), s = pref<Suivi>('suivi', { h: {}, t: {}, x: {} });
     let code = o.foyer ? this.codeFoyer() : nouveauCode();
     if (!code) setPref('codeFoyer', (code = nouveauCode()));
     const etat: Partial<Etat> = o.foyer ? { ...e, special: o.sante ? e.special : undefined } : { points: e.points.filter((p) => p.genre !== 'cache') };
     const t = o.foyer ? s.t : Object.fromEntries(etat.points!.map((p) => ['i:' + p.id, s.t['i:' + p.id] ?? 1]));
-    const p: Paquet = { v: 1, de: o.nom, temps: Date.now(), foyer: o.foyer, etat, t, x: o.foyer ? s.x : {}, zones: o.foyer ? o.zones.map(({ id, nom, bbox }) => ({ id, nom, bbox })) : [] };
+    return { code, p: { v: 1, de: o.nom, temps: Date.now(), foyer: o.foyer, etat, t, x: o.foyer ? s.x : {}, zones: o.foyer ? o.zones.map(({ id, nom, bbox }) => ({ id, nom, bbox })) : [] } };
+  },
+  async preparer(o: Choix): Promise<{ texte: string; code: string }> {
+    const { p, code } = this.composer(o);
     return { texte: await emballer(p, code), code };
   },
+  /** Pour l'autre téléphone, placé devant celui-ci. Le code de la maison suit, pour les prochains fichiers. */
+  async preparerQr(o: Choix): Promise<Uint8Array> { const { p, code } = this.composer(o); return versQr(p, o.foyer ? code : ''); },
+  async lireQr(d: Uint8Array): Promise<{ p: Paquet; f: Fusion }> { const { p, code } = await deQr(d); return this.voir(p, code); },
   async lire(t: string, code: string): Promise<{ p: Paquet; f: Fusion }> {
-    const p = await deballer(t, code); noter();
-    if (p.foyer) setPref('codeFoyer', codePur(code).match(/.{1,4}/g)!.join('-'));
+    return this.voir(await deballer(t, code), code);
+  },
+  /** Ce que la réception changerait, sans rien changer encore. */
+  voir(p: Paquet, code: string): { p: Paquet; f: Fusion } {
+    noter();
+    if (p.foyer && codePur(code).length === 12) setPref('codeFoyer', codePur(code).match(/.{1,4}/g)!.join('-'));
     return { p, f: fusionner(etatActuel(), pref<Suivi>('suivi', { h: {}, t: {}, x: {} }), p) };
   },
   async appliquer(p: Paquet, f: Fusion, zones: Zone[]) {

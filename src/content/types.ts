@@ -1,4 +1,4 @@
-export type Categorie = 'soins' | 'eau' | 'nourriture' | 'chaleur' | 'energie' | 'reparation' | 'hygiene' | 'orientation';
+export type Categorie = 'soins' | 'eau' | 'nourriture' | 'chaleur' | 'energie' | 'reparation' | 'hygiene' | 'orientation' | 'sinistres';
 
 export interface Guide {
   id: string;
@@ -20,6 +20,7 @@ export interface Guide {
 
 export const CATEGORIES: { id: Categorie; nom: string; desc: string }[] = [
   { id: 'soins', nom: 'Premiers soins', desc: 'Blessures, malaises, froid, chaleur' },
+  { id: 'sinistres', nom: 'Sinistres', desc: 'Feu, inondation, tornade, fuite toxique' },
   { id: 'eau', nom: 'Eau', desc: 'Trouver, traiter, conserver' },
   { id: 'nourriture', nom: 'Nourriture', desc: 'Garder, jeter, cuisiner, rationner' },
   { id: 'chaleur', nom: 'Chaleur et abri', desc: 'Chauffer, faire un feu, s’abriter' },

@@ -30,7 +30,10 @@ import { Geolocation } from '@capacitor/geolocation';
 import { croixRouge, partager, partagerFichier } from './lib/apps';
 import { partage, type Fusion, type Paquet } from './lib/partage';
 import { creerPosition, HEURES, MAX_GENS, positionsRecues, releverPosition } from './lib/position';
+import { sinistre, sinistresDe } from './content/sinistres';
+import { SCENES } from './content/scenes';
 import { LIEN, QR } from './content/partage';
+import { Assembleur, carres, decouper, tracer, viser } from './lib/qr';
 import { images } from './lib/images';
 import { chargerPoints, effacerPoint, garderPoint, GENRES, points, type Genre } from './lib/points';
 import { plan, RDV, type Plan } from './lib/plan';
@@ -103,7 +106,7 @@ function vueAccueil(): Brut {
   const panne = mode === 'panne';
   return html`<div id="maj">${blocMaj()}</div>${blocInstaller()}${teteIci()}${panne ? tetePanne() : ''}
     <nav class="ronds" aria-label="Guides rapides">${RACCOURCIS[mode].map(([i, t, h]) => html`<a href="${h}"><i>${ico(i)}</i>${t}</a>`)}</nav>
-    <div class="tuiles">${famille.personnes.length ? '' : html`<a class="aremplir" href="#/famille"><b>Ma famille</b><small>À remplir : qui vit chez toi, âges et besoins, pour calculer tes réserves.</small></a>`}${panne ? html`${tuileInventaire()}${tuileMeteo()}` : html`${tuileSacs()}${tuile('#/listes', 'Départ', 'Quoi faire et emporter')}`}${tuile('#/lieux', 'Lieux utiles', 'Hôpital, eau, refuge')}${tuile('#/proches', 'Mes proches', position.actif() ? 'Ma position est partagée' : 'Position et partage', position.actif())}${tuile('#/plan', 'Plan familial', plan.existe() ? 'Où se retrouver' : 'À remplir ensemble')}${panne ? '' : html`${tuileTrajet()}${tuileMeteo()}`}
+    <div class="tuiles">${famille.personnes.length ? '' : html`<a class="aremplir" href="#/famille"><b>Ma famille</b><small>À remplir : qui vit chez toi, âges et besoins, pour calculer tes réserves.</small></a>`}${panne ? html`${tuileInventaire()}${tuileMeteo()}` : html`${tuileSacs()}${tuile('#/listes', 'Départ', 'Quoi faire et emporter')}`}${tuile('#/sinistres', 'Qu’est-ce qui arrive?', 'Feu, inondation, tornade : rester ou partir')}${tuile('#/lieux', 'Lieux utiles', 'Hôpital, eau, refuge')}${tuile('#/proches', 'Mes proches', position.actif() ? 'Ma position est partagée' : 'Position et partage', position.actif())}${tuile('#/plan', 'Plan familial', plan.existe() ? 'Où se retrouver' : 'À remplir ensemble')}${panne ? '' : html`${tuileTrajet()}${tuileMeteo()}`}
       ${famille.personnes.length ? tuile('#/famille', 'Ma famille', resumeFamille()) : ''}${tuile('#/coffre', 'Coffre', 'Papiers et numéros')}</div>
     ${panne ? blocListes() : ''}
     <button class="discret" data-a="chercher-maj">Version ${__VERSION__}. Chercher une mise à jour</button>
@@ -226,12 +229,26 @@ function resultats(): Brut {
   if (r.length || l.length) return html`${r.length ? html`<ul class="liste">${r.map(lienGuide)}</ul>` : ''}${autres}`;
   return html`<p class="vide">Aucun guide pour « ${recherche} ». Essaie un mot plus simple, comme « brûlure » ou « eau ».</p>`;
 }
+// ------------------------------------------------------------------ Sinistres
+const VERDICT = { pars: 'Partir', reste: 'Rester', selon: 'Rester ou partir' };
+const vueSinistres = () => html`${entete('Qu’est-ce qui arrive?', true)}<ul class="sinistres">${sinistresDe(cetteSaison()).map((s) => html`<li><a href="#/guide/${s.id}"><i>${ico(s.icone)}</i><span><b>${s.nom}</b><small>${s.mot}</small></span><em class="${s.tete}">${VERDICT[s.tete]}</em></a></li>`)}</ul>
+    <a class="bouton large" href="#/urgence">Quelqu’un est blessé</a><a class="ligne seule" href="#/listes"><span>Panne de courant ou départ<small>Tes listes à cocher</small></span>${ico('suite')}</a>`;
+/** Rester ou partir, et ce que l'app sait déjà : où se retrouver, où sont les sacs. */
+function blocSinistre(id: string): Brut {
+  const s = sinistre(id); if (!s) return html``;
+  const r = s.rdv === undefined ? null : plan.lire().rdv[s.rdv], sacs = inventaire.contenants.filter((c) => c.genre === 'sac' && !c.loin);
+  const reste = s.reste ? html`<p class="${s.tete === 'reste' ? 'fort' : ''}"><b>${{ pars: 'Reste seulement si', reste: 'Reste', selon: 'Reste si' }[s.tete]}</b>${s.reste}</p>` : '', pars = s.pars ? html`<p class="${s.tete === 'reste' ? '' : 'fort'}"><b>${s.tete === 'selon' ? 'Pars si' : 'Pars'}</b>${s.pars}</p>` : '';
+  return html`<section class="verdict"><h2>${s.mot}</h2>${SCENES[id] ? html`${new Brut(DEFS)}<svg class="dessin" viewBox="0 0 320 216" role="img" aria-label="${s.mot}">${new Brut(SCENES[id])}</svg>` : ''}${s.tete === 'reste' ? html`${reste}${pars}` : html`${pars}${reste}`}</section>
+    ${s.rdv !== undefined ? html`<a class="ligne seule" href="#/plan"><span>${r!.texte ? html`Point de rencontre : <b>${r!.texte}</b>` : 'Aucun point de rencontre noté'}<small>${r!.texte ? RDV[s.rdv] : 'Choisis-le maintenant, avec toute la maison'}</small></span>${ico('suite')}</a>` : ''}
+    ${s.rdv === 2 ? html`<button class="principal large" data-a="je-pars">Je pars : ma liste de départ</button>${sacs.length ? html`<p class="note">Tes sacs : ${sacs.map((c) => `${c.nom}${c.ou ? ` (${c.ou})` : ''}`).join(', ')}.</p>` : ''}` : ''}`;
+}
+const liensSinistre = (id: string) => { const l = sinistre(id)?.liens.map((i) => guide(i)!); return l ? html`<h2>Tu en auras peut-être besoin</h2><ul class="liste">${l.map(lienGuide)}</ul>` : ''; };
 const imageLibre = (i: ImageLibre) => html`<img class="photo-guide" src="${i.src}" alt="${i.alt}">`;
 function vueGuide(id: string): Brut {
   const g = guide(id);
   const libres = IMAGES[id];
   if (!g) return html`${entete('Guide introuvable', true)}<a class="bouton" href="#/guides">Voir tous les guides</a>`;
-  return html`<article class="guide">${entete(g.titre, true)}
+  return html`<article class="guide">${entete(g.titre, true)}${blocSinistre(id)}
     ${g.quand ? html`<p class="quand">${g.quand}</p>` : ''}${g.appel ? html`<p class="appel">${g.appel}</p>` : ''}
     ${g.outil ? html`<button class="principal metronome" data-a="metronome" aria-pressed="${!!metronome}">${metronome ? 'Arrêter le rythme' : 'Donner le rythme (110 par minute)'}</button>` : ''}
     ${DESSINS[g.id] ? html`${new Brut(DEFS)}<ol class="etapes-dessin">${g.etapes.map((e, i) => html`<li>${libres?.etapes[i] ? imageLibre(libres.etapes[i]) : html`<svg class="dessin" viewBox="0 0 320 240" aria-hidden="true">${new Brut(DESSINS[g.id][i].svg)}</svg>`}<h3>${DESSINS[g.id][i].bref}</h3><p>${e}</p></li>`)}</ol>` : html`<ol>${g.etapes.map((e, i) => html`<li>${libres?.etapes[i] ? html`<div>${e}${imageLibre(libres.etapes[i])}</div>` : e}</li>`)}</ol>`}
@@ -239,6 +256,7 @@ function vueGuide(id: string): Brut {
     <div id="mes-images" data-guide="${g.id}"></div>
     ${g.eviter ? html`<h2>À éviter</h2><ul class="eviter">${g.eviter.map((e) => html`<li>${e}</li>`)}</ul>` : ''}
     ${g.savoir ? html`<h2>Bon à savoir</h2><ul>${g.savoir.map((e) => html`<li>${e}</li>`)}</ul>` : ''}
+    ${liensSinistre(id)}
     <p class="source">${g.sources.length ? `D’après : ${g.sources.join('; ')}. Résumé, ne remplace pas une formation.` : 'Connaissances générales, sans source officielle. Fais valider ou pratique avant d’en dépendre.'}${libres ? ` ${libres.credit}` : ''}</p>
     <button class="large" data-a="image-ajouter" data-v="${g.id}">Ajouter mes images à ce guide</button>
     ${g.cat === 'soins' && aCroixRouge ? html`<button class="large" data-a="croix-rouge">Ouvrir l’app de la Croix-Rouge</button><p class="note">Elle s’ouvre à son accueil, pas sur ce sujet.</p>` : ''}</article>`;
@@ -492,6 +510,26 @@ function vuePlan(sous?: string): Brut {
 }
 
 // ------------------------------------------------------------------ Mes proches
+/** Codes QR qui défilent à l'écran, et caméra qui les lit. Ils survivent à un redessin de la page. */
+let defile: { l: boolean[][][]; i: number; foyer: boolean } | null = null, viseur: { video: HTMLVideoElement; arreter: () => void } | null = null, lecture = new Assembleur();
+let veille: WakeLockSentinel | null = null;
+const garderAllume = (oui: boolean) => { if (oui) void navigator.wakeLock?.request('screen').then((v) => { if (defile || viseur) veille = v; else void v.release(); }).catch(() => {}); else { void veille?.release().catch(() => {}); veille = null; } };
+const finQr = () => { defile = null; viseur?.arreter(); viseur = null; garderAllume(false); };
+setInterval(() => { const c = $<HTMLCanvasElement>('#qr-defile'); if (!defile || !c) return; tracer(c, defile.l[defile.i]); defile.i = (defile.i + 1) % defile.l.length; }, 220);
+async function lireCamera() {
+  lecture = new Assembleur();
+  let occupe = false;
+  const v = await viser((o) => {
+    if (occupe) return;
+    const tout = lecture.ajouter(o), b = $('#qr-compte');
+    if (b) b.textContent = lecture.lus < lecture.total ? `${lecture.lus} sur ${lecture.total}. Garde le code dans le carré.` : 'Reçu.';
+    if (!tout) return;
+    occupe = true;
+    void partage.lireQr(tout).then((r) => { finQr(); recu = r; navigator.vibrate?.(80); dessiner(); }).catch((e) => { finQr(); dessiner(); avis((e as Error).message); });
+  });
+  if (route()[1] !== 'recevoir') { v.arreter(); return; }
+  viseur = v; garderAllume(true); dessiner();
+}
 let codeMontre: { code: string; foyer: boolean } | null = null, recu: { p: Paquet; f: Fusion } | null = null;
 const suite = (h: string, t: string, sous: string) => html`<li><a class="ligne" href="${h}"><span><b>${t}</b><small>${sous}</small></span>${ico('suite')}</a></li>`;
 function vueMesProches(sous?: string): Brut {
@@ -503,7 +541,7 @@ function vueMesProches(sous?: string): Brut {
     ${l.length ? html`<h2>Dernière position connue</h2><ul class="liste">${l.map(({ c, r }) => html`<li><button class="ligne" data-a="voir" data-v="${r!.pos.lat},${r!.pos.lon}"><span><b>${c.nom}</b><small>${ilYA(r!.temps)}${f ? `, ${ou(f, r!.pos)}` : ''}</small></span>${ico('carte')}</button></li>`)}</ul>` : ''}
     <h2>Ma position</h2><ul class="liste">${suite('#/proches/position', 'L’envoyer toutes les X heures', position.reglage && position.actif() ? position.phrase() : 'À des gens choisis, par la radio MeshCore')}</ul>
     <button class="large" data-a="envoyer-position">${ico('envoyer')}L’envoyer une fois maintenant</button>
-    <h2>Tout ce que j’ai noté</h2><ul class="liste">${suite('#/proches/envoyer', 'Envoyer', 'Inventaire, sacs, famille, plan et points')}${suite('#/proches/recevoir', 'Recevoir', 'Un fichier envoyé par un autre téléphone')}</ul>
+    <h2>Tout ce que j’ai noté</h2><ul class="liste">${suite('#/proches/envoyer', 'Envoyer', 'Inventaire, sacs, famille, plan et points')}${suite('#/proches/recevoir', 'Recevoir', 'Par code QR ou par fichier')}</ul>
     ${partage.dernier() ? html`<p class="note">Reçu de ${partage.dernier()!.de} ${ilYA(partage.dernier()!.temps)}.</p><button class="discret" data-a="partage-annuler">Revenir à avant cette réception</button>` : ''}`;
 }
 const ETATS_POS = { recu: 'Reçue', envoye: 'Envoyée, sans accusé de réception', rate: 'Pas partie' };
@@ -525,6 +563,10 @@ function vueMaPosition(): Brut {
     <p class="note">Chaque envoi est chiffré : seules les personnes choisies le lisent. Si la personne est hors de portée, sans répéteur entre vous, il ne se rendra pas, et tu verras « sans accusé de réception ».</p>`;
 }
 function vueEnvoyer(): Brut {
+  if (defile) return html`${entete('Montre ce code', true)}<canvas id="qr-defile" class="qr" role="img" aria-label="Code QR à montrer à l’autre téléphone"></canvas>
+    <p>Sur l’autre cell : <b>Survie, Mes proches, Recevoir, Lire le code QR</b>. Tiens-le à une largeur de main de cet écran.</p>
+    <p class="note">${defile.l.length > 1 ? `Le code change sans arrêt, c’est normal : tout tient dans ${defile.l.length} images. ` : ''}Aucun réseau nécessaire.${defile.foyer ? ' Pour combiner vos deux inventaires, faites ensuite l’inverse.' : ''} Ne le montre qu’à la personne voulue.</p>
+    <button class="large" data-a="partager-app">L’autre cell n’a pas encore Survie</button><button class="discret" data-a="qr-fin">Terminé</button>`;
   if (codeMontre) return html`${entete('Le code', true)}<p>Donne ce code de vive voix. Ne l’écris pas dans le même message que le fichier.</p><p class="code-partage">${codeMontre.code}</p>
     <p class="note">${codeMontre.foyer ? 'C’est le code de votre maison : il reste le même la prochaine fois, et l’autre téléphone le retient.' : 'Il sert pour ce fichier seulement.'}</p>
     <p class="note">L’autre personne ouvre Survie, Mes proches, Recevoir, choisit le fichier et tape le code.</p><button class="large" data-a="partage-renvoyer">${ico('envoyer')}Envoyer le fichier encore</button>`;
@@ -533,8 +575,8 @@ function vueEnvoyer(): Brut {
     <label class="case"><input type="radio" name="foyer" value=""><span><b>Quelqu’un d’ailleurs</b><small>Seulement tes points sur la carte, sans tes réserves.</small></span></label></fieldset>
     <label>Ton prénom<input name="nom" required maxlength="30" value="${partage.nom()}"></label>
     ${famille.special.liste.length ? html`<label class="case" id="avec-sante"><input type="checkbox" name="sante"><span>Ajouter ce qu’il faut avoir pour la santé, sans dire pour qui</span></label>` : ''}
-    <button class="principal">Préparer le fichier</button></form>
-    <p class="note">Le fichier est chiffré. Envoie-le par texto, courriel ou clé USB. Le coffre, ta fiche médicale et tes images ne partent pas. Les cartes sont trop lourdes : l’autre téléphone reçoit la liste des zones à télécharger.</p>`;
+    <button class="principal" value="qr">Montrer un code QR</button><button value="fichier">Envoyer un fichier</button></form>
+    <p class="note"><b>Code QR</b> : l’autre personne est à côté de toi. <b>Fichier</b> : elle est loin. Il est chiffré, et tu lui dis le code de vive voix. Le coffre, ta fiche médicale et tes images ne partent pas. Les cartes sont trop lourdes : l’autre téléphone reçoit la liste des zones à télécharger.</p>`;
 }
 function vueRecevoir(): Brut {
   if (recu) {
@@ -545,8 +587,10 @@ function vueRecevoir(): Brut {
       ${rien && !f.zones.length ? html`<button class="principal large" data-a="partage-refuser">Fermer</button>` : html`<button class="principal large" data-a="partage-accepter">Ajouter à ce téléphone</button><button class="discret" data-a="partage-refuser">Ne rien changer</button>`}
       <p class="note">Le changement le plus récent gagne, d’un côté comme de l’autre. Tu pourras revenir en arrière.</p>`;
   }
-  return html`${entete('Recevoir', true)}<form id="partage-recu"><label>Fichier reçu<input name="f" type="file" required data-choix></label>
-    <label>Code<input name="code" required maxlength="20" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${partage.codeFoyer()}" placeholder="ABCD-EFGH-JKMN"></label><button class="principal">Ouvrir</button></form>
+  if (viseur) return html`${entete('Vise le code', true)}<div id="viseur"></div><p id="qr-compte" class="compte-qr" role="status">Place tout le code dans le carré.</p><button class="discret" data-a="qr-fin">Arrêter</button>`;
+  return html`${entete('Recevoir', true)}<button class="principal large" data-a="qr-lire">Lire le code QR</button><p class="note">Sur l’autre cell : Mes proches, Envoyer, Montrer un code QR.</p>
+    <h2>Tu as reçu un fichier?</h2><form id="partage-recu"><label>Fichier reçu<input name="f" type="file" required data-choix></label>
+    <label>Code<input name="code" required maxlength="20" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${partage.codeFoyer()}" placeholder="ABCD-EFGH-JKMN"></label><button class="principal">Ouvrir le fichier</button></form>
     <p class="note">Rien ne change avant que tu acceptes.</p>`;
 }
 /** Zones de l'autre téléphone qu'on n'a pas encore. */
@@ -802,7 +846,7 @@ const appels = () => html`<div class="appels"><a class="bouton rouge" href="tel:
 const cetteSaison = () => saison(new Date(), meteo.de('ici'));
 function feuilleUrgence() {
   const s = cetteSaison(), h = horsSaison(s);
-  feuille(html`<h2>Qu’est-ce qui se passe?</h2>${appels()}<div class="bulles-urgence">${bullesUrgence(s).map((b) => html`<a href="#/guide/${b.id}"><i>${ico(b.icone)}</i>${b.nom}</a>`)}</div><a class="ligne seule hors-saison" href="#/guide/${h.id}"><span>${h.nom}<small>${h.pourquoi}</small></span>${ico('suite')}</a><a class="bouton large" href="#/urgence">Autre urgence</a>`);
+  feuille(html`<h2>Qu’est-ce qui se passe?</h2>${appels()}<div class="bulles-urgence">${bullesUrgence(s).map((b) => html`<a href="#/guide/${b.id}"><i>${ico(b.icone)}</i>${b.nom}</a>`)}</div><a class="ligne seule hors-saison" href="#/guide/${h.id}"><span>${h.nom}<small>${h.pourquoi}</small></span>${ico('suite')}</a><div class="deux"><a class="bouton" href="#/urgence">Autre blessure ou malaise</a><a class="bouton" href="#/sinistres">Feu, inondation, tornade</a></div>`);
 }
 function vueUrgence(): Brut {
   return html`${entete('Urgence', true)}${appels()}
@@ -1044,8 +1088,9 @@ function dessiner(garderDefil = false) {
   if (r === 'carte') { void montrerCarte(a, b, route()[3], route()[4]); return; }
   $('#carte').hidden = true;
   if (!garderDefil) fermer();
-  const vues: Record<string, () => Brut> = { '': vueAccueil, listes: vueListes, lieux: vueLieux, trajet: vueTrajet, plan: () => vuePlan(a), proches: () => vueMesProches(a), guides: () => vueGuides(a), guide: () => vueGuide(a), urgence: vueUrgence, fiche: vueFiche, livres: vueLivres, radio: vueRadio, inventaire: () => vueInventaire(a), sacs: vueSacs, coffre: () => vueCoffre(a), famille: () => vueFamille(a), messages: () => vueMessages(a ?? 'loin', b) };
+  const vues: Record<string, () => Brut> = { '': vueAccueil, listes: vueListes, lieux: vueLieux, trajet: vueTrajet, plan: () => vuePlan(a), proches: () => vueMesProches(a), guides: () => vueGuides(a), guide: () => vueGuide(a), urgence: vueUrgence, sinistres: vueSinistres, fiche: vueFiche, livres: vueLivres, radio: vueRadio, inventaire: () => vueInventaire(a), sacs: vueSacs, coffre: () => vueCoffre(a), famille: () => vueFamille(a), messages: () => vueMessages(a ?? 'loin', b) };
   v.innerHTML = (vues[r] ?? vueAccueil)().s;
+  if (viseur) { $('#viseur')?.append(viseur.video); void viseur.video.play().catch(() => {}); }
   v.scrollTop = garderDefil ? y : 0;
   coffre.secret(r === 'coffre' || (r === 'famille' && !!a));
   libererPiece();
@@ -1112,6 +1157,9 @@ const ACTIONS: Record<string, Action> = {
   'plan-partager': async () => { const t = plan.texte(plan.lire()); await envoyerTexte(t, 'Plan copié. Colle-le dans un texto ou un courriel.'); },
   'position-stop': () => position.arreter(),
   'position-maintenant': () => position.envoyer(),
+  'je-pars': () => { mode = 'bugout'; setPref('mode', mode); aller('#/listes'); },
+  'qr-lire': () => lireCamera(),
+  'qr-fin': () => { finQr(); dessiner(); },
   'partage-renvoyer': () => { if (fichierPret) void partagerFichier(NOM_FICHIER, fichierPret); },
   'partage-refuser': () => { recu = null; aller('#/proches'); },
   'partage-accepter': async () => { const { p, f } = recu!; recu = null; await partage.appliquer(p, f, listeZones); void rappel.suivre(); const z = zonesOffertes().length; aller('#/proches'); avis(`Ajouté.${z ? ` ${z > 1 ? `${z} zones` : 'Une zone'} de carte à télécharger : Carte, Cartes hors ligne.` : ''}`); },
@@ -1284,7 +1332,9 @@ document.addEventListener('submit', async (ev) => {
     });
   }
   else if (f.id === 'partage-envoi') await essayer(f, async () => {
-    const r = await partage.preparer({ nom: d.nom.trim(), foyer: !!d.foyer, sante: !!d.sante, zones: listeZones });
+    const choix = { nom: d.nom.trim(), foyer: !!d.foyer, sante: !!d.sante, zones: listeZones };
+    if (((ev as SubmitEvent).submitter as HTMLButtonElement | null)?.value !== 'fichier') { defile = { l: decouper(await partage.preparerQr(choix)).map(carres), i: 0, foyer: choix.foyer }; garderAllume(true); dessiner(); return; }
+    const r = await partage.preparer(choix);
     fichierPret = r.texte; codeMontre = { code: r.code, foyer: !!d.foyer }; dessiner(); await partagerFichier(NOM_FICHIER, r.texte);
   });
   else if (f.id === 'partage-recu') await essayer(f, async () => {
@@ -1319,12 +1369,13 @@ document.addEventListener('submit', async (ev) => {
     else await proches.envoyer(t, fil === 'tous' ? undefined : fil).catch((e) => { avis(`Pas envoyé. ${(e as Error).message}`); $<HTMLTextAreaElement>('#composer textarea').value = t; });
   }
 });
-window.addEventListener('hashchange', () => { if (route()[1] !== 'recevoir') recu = null; if (route()[1] !== 'envoyer') { codeMontre = null; fichierPret = ''; } if (metronome && route()[0] !== 'guide') rythme(); dessiner(); });
+window.addEventListener('hashchange', () => { finQr(); if (route()[1] !== 'recevoir') recu = null; if (route()[1] !== 'envoyer') { codeMontre = null; fichierPret = ''; } if (metronome && route()[0] !== 'guide') rythme(); dessiner(); });
 for (const n of ['pointerdown', 'keydown', 'scroll']) document.addEventListener(n, () => coffre.activite(), { capture: true, passive: true });
 document.addEventListener('click', (e) => { if ((e.target as Element).closest('[data-choix]')) coffre.vaChoisir(); }, true);
+document.addEventListener('visibilitychange', () => { if (document.hidden && viseur) { finQr(); dessiner(); } });
 document.addEventListener('visibilitychange', () => coffre.cache(document.hidden));
 // Jamais pendant une panne en cours ni quand une radio est branchée.
-document.addEventListener('visibilitychange', () => { if (document.hidden && !debutPanne && radio.statut !== 'connecte' && !proches.etat.actif && !dl && !trace.actif && !position.reglage) maj.quitter(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !debutPanne && radio.statut !== 'connecte' && !proches.etat.actif && !dl && !trace.actif && !position.reglage && !defile && !viseur) maj.quitter(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (!route()[0]) void releverGps(); void trace.relire(); void maj.verifier(); void majMeteo(false); void livres.rafraichir(); void radio.connecter(); void position.verifier(); if (radio.statut === 'connecte') void radio.recevoir(); if (!route()[0]) dessiner(true); } });
 void App.addListener('backButton', () => { if (!$('#feuille').hidden) fermer(); else if (route()[0]) history.back(); else void App.minimizeApp(); });
 
