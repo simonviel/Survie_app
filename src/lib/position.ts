@@ -5,7 +5,7 @@ import { ARRET, texteEtat, type Etat, type MonEtat } from './etat';
 import { gps } from './gps';
 import { pref, setPref } from './prefs';
 import { estDanger } from './danger';
-import { estIntention } from './intention';
+import { estIntention, lireIntention } from './intention';
 import type { Contact, Message, Radio } from './radio';
 
 /** Envoi de mon état et de ma position à des contacts MeshCore choisis, à intervalle fixe. Sur Android, PositionService.kt réveille le téléphone. */
@@ -32,7 +32,8 @@ const hm = (t: number) => { const d = new Date(t); return `${d.getHours()} h ${S
 
 export function positionsRecues(messages: Message[], c: Contact): { pos: Pos; temps: number } | null {
   const fil = 'c:' + c.cle.slice(0, 12); let r = c.pos ? { pos: c.pos, temps: c.vu } : null;
-  for (const m of messages) if (m.fil === fil && m.etat === 'entrant' && !estIntention(m.texte) && !estDanger(m.texte) && m.temps >= (r?.temps ?? 0)) { const p = extrairePosition(m.texte); if (p) r = { pos: p, temps: m.temps }; }
+  // En mission, le message porte l'heure du relevé, pas celle de son arrivée.
+  for (const m of messages) if (m.fil === fil && m.etat === 'entrant' && estIntention(m.texte)) { const i = lireIntention(m.texte, m.temps); if (i?.type === 'pas' && i.quand >= (r?.temps ?? 0)) r = { pos: i.pos, temps: i.quand }; } else if (m.fil === fil && m.etat === 'entrant' && !estIntention(m.texte) && !estDanger(m.texte) && m.temps >= (r?.temps ?? 0)) { const p = extrairePosition(m.texte); if (p) r = { pos: p, temps: m.temps }; }
   return r;
 }
 

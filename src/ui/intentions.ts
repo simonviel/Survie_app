@@ -143,6 +143,11 @@ function surRoute(fil: string, de: string, x: Lu & { type: 'route' }) {
 /** Un message d'intention vient d'arriver. Ils sont rares : chacun donne un avis, et l'heure de retour en prépare un autre. */
 export function surIntention(fil: string, de: string, x: Lu) {
   if (x.type === 'route') return surRoute(fil, de, x);
+  if (x.type === 'pas') {
+    // Une position de plus ne dérange pas; quelqu'un qui n'avance plus, oui.
+    if (x.arret) { l.avis(`${de} n’avance plus depuis ${x.arret} min.`); void signaux.aviser(Date.now() - 1000, `${de} n’avance plus`, `Même endroit depuis ${x.arret} min, relevé à ${heure(x.quand)}.`, numeroAvis(`arret|${fil}`)); }
+    return;
+  }
   const reponse = x.type === 'suite' && estReponse(x.suite), cle = reponse ? `moi|${x.id}` : `${fil}|${x.id}`, v = lesIntentions().find((y) => y.cle === cle); if (!v) return;
   const titre = x.type === 'plan' ? `${de} : ${quoi(v)}` : x.suite === 'Vu' ? `${de} a vu : ${quoi(v)}` : x.suite === 'Je viens' ? `${de} vient ${leJour(x.quand!, v.debut)} : ${quoi(v)}` : x.suite === 'Je ne viens pas' ? `${de} ne vient pas : ${quoi(v)}` : x.suite === 'Je t’attends' ? `${de} t’attend : ${quoi(v)}` : x.suite === 'J’annule, je rentre' ? `${de} annule et rentre : ${quoi(v)}` : `${de} : ${x.suite === 'De retour' ? 'de retour' : 'annulé'}, ${quoi(v)}`;
   l.avis(titre);

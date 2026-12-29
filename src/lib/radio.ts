@@ -216,7 +216,7 @@ export class Radio {
     if (this.messages.some((x) => x.id === id)) return;
     // L'horloge de l'expéditeur peut être fausse : on classe à l'heure de réception.
     const e = fil.startsWith('c:') ? lireEtat(texte, Date.now()) : null, change = !!e && aSignaler(dernierEtat(this.messages, fil), e.e), i = fil.startsWith('c:') ? lireIntention(texte, Date.now()) : null;
-    await this.garder({ id, fil, de, texte, temps: Date.now(), etat: 'entrant', lu: e ? !change : fil.startsWith('c:') && estAppel(texte) ? true : i?.type === 'suite' && (i.suite === 'Vu' || i.suite === 'Je t’attends') || i?.type === 'route' ? true : estPositionAuto(texte) || texte === ARRET, snr: m.snr });
+    await this.garder({ id, fil, de, texte, temps: Date.now(), etat: 'entrant', lu: e ? !change : fil.startsWith('c:') && estAppel(texte) ? true : i?.type === 'suite' && (i.suite === 'Vu' || i.suite === 'Je t’attends') || i?.type === 'route' || i?.type === 'pas' ? true : estPositionAuto(texte) || texte === ARRET, snr: m.snr });
     if (e && change) this.surEtat(de, e.e);
     if (i) this.surIntention(fil, de, i);
     if (fil.startsWith('c:') && estDanger(texte)) this.surDanger(fil, de);

@@ -386,3 +386,4 @@ input[type='time'] { width: 100%; min-height: 3rem; }
 .etas.etats button:nth-child(n) { grid-column: auto; }
 .appele { display: flex; align-items: center; gap: .85rem; padding: .55rem 0; } .appele i { flex: none; display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 10px; background: var(--pf); color: var(--sur, #fff); } .appele .picto { width: 2.2rem; height: 2.2rem; } .appele b, .appele small { display: block; }
 .bouton .picto { width: 2rem; height: 2rem; --pf: var(--accent); }
+.partage { align-items: flex-start; } .partage b, .partage small { display: block; }

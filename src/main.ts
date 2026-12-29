@@ -1098,7 +1098,7 @@ async function montrerCarte(sous?: string, arg?: string, nom?: string, genre?: s
 }
 function poserZones() { ui?.poserZones(listeZones, trous(listeZones), (i) => comblerTrou(i)); }
 const cheminVisible = () => (trace.retour ? trace.aSuivre() : trace.points);
-function marquer() { poserZones(); if (route()[1] !== 'trajet') ui?.poserChemin(cheminVisible()); ui?.poserMarques(points, radio.contacts.map(avecPos), marquesIntentions(), (t, id) => { if (t === 'intention') feuilleIntention(id); else if (t === 'danger') feuilleDanger(id); else if (t === 'point') { const p = points.find((x) => x.id === id)!; feuillePoint(p, p.id); } else { const c = radio.contacts.find((x) => x.cle === id)!; feuilleContact(c.cle); } }, recus()); }
+function marquer() { poserZones(); if (route()[1] !== 'trajet') ui?.poserChemin(cheminVisible()); ui?.poserMarques(points, radio.contacts.map((c) => { const r = positionsRecues(radio.messages, c); return r ? { ...c, pos: r.pos, nom: c.type === 1 ? `${c.nom}, ${heure(r.temps)}` : c.nom } : c; }), marquesIntentions(), (t, id) => { if (t === 'intention') feuilleIntention(id); else if (t === 'danger') feuilleDanger(id); else if (t === 'point') { const p = points.find((x) => x.id === id)!; feuillePoint(p, p.id); } else { const c = radio.contacts.find((x) => x.cle === id)!; feuilleContact(c.cle); } }, recus()); }
 function majBarre() {
   const b = $('#barre'); if (!b) return;
   const f = gps.fix, d = dest();

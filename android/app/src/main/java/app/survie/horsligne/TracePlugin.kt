@@ -12,6 +12,14 @@ import com.getcapacitor.annotation.CapacitorPlugin
 
 @CapacitorPlugin(name = "Trace")
 class TracePlugin : Plugin() {
+    override fun load() {
+        TraceService.surPoint = { l -> notifyListeners("point", JSObject().put("lat", l.latitude).put("lon", l.longitude).put("precision", if (l.hasAccuracy()) l.accuracy.toDouble() else 40.0).put("temps", l.time)) }
+    }
+    override fun handleOnDestroy() { TraceService.surPoint = null }
+
+    @PluginMethod
+    fun suivre(call: PluginCall) { TraceService.suivre = call.getBoolean("oui") ?: false; call.resolve() }
+
     @PluginMethod
     fun demarrer(call: PluginCall) {
         val lm = context.getSystemService(LocationManager::class.java)

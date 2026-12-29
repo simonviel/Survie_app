@@ -13,6 +13,7 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import java.io.File
@@ -30,6 +31,10 @@ class TraceService : Service(), LocationListener {
 
         @Volatile var actif = false
             private set
+
+        /** En mission, la page est prévenue une fois par minute, même écran éteint (src/ui/mission.ts). */
+        @Volatile var suivre = false
+        @Volatile var surPoint: ((Location) -> Unit)? = null
 
         fun fichier(c: Context) = File(c.filesDir, "trajet.csv")
         fun demarrer(c: Context) { c.startForegroundService(Intent(c, TraceService::class.java)) }
@@ -49,7 +54,7 @@ class TraceService : Service(), LocationListener {
         try {
             ServiceCompat.startForeground(this, ID, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
             if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) { stopSelf(); return }
-            getSystemService(LocationManager::class.java).requestLocationUpdates(LocationManager.GPS_PROVIDER, PERIODE, PAS, this, mainLooper)
+            getSystemService(LocationManager::class.java).requestLocationUpdates(LocationManager.GPS_PROVIDER, PERIODE, 0f, this, mainLooper)
             actif = true
         } catch (_: RuntimeException) {
             // Android refuse de repartir depuis l'arrière-plan : le trajet déjà noté reste, l'app offre de reprendre.
@@ -57,9 +62,23 @@ class TraceService : Service(), LocationListener {
         }
     }
 
+    private var note: Location? = null
+    private var dit = 0L
+
     override fun onLocationChanged(l: Location) {
         if (l.hasAccuracy() && l.accuracy > PRECISION_MAX) return
+        prevenir(l)
+        note?.let { if (it.distanceTo(l) < PAS) return }
+        note = l
         try { fichier(this).appendText(String.format(Locale.ROOT, "%d,%.6f,%.6f\n", l.time, l.latitude, l.longitude)) } catch (_: java.io.IOException) { /* mémoire pleine */ }
+    }
+    /** Quelques secondes éveillé : le temps que la page lise la position et parle à la radio. */
+    private fun prevenir(l: Location) {
+        val f = surPoint
+        if (!suivre || f == null || l.elapsedRealtimeNanos - dit < 60_000_000_000L) return
+        dit = l.elapsedRealtimeNanos
+        getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "survie:mission").acquire(15_000L)
+        f(l)
     }
     override fun onProviderDisabled(provider: String) {}
     override fun onProviderEnabled(provider: String) {}

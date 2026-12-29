@@ -1,7 +1,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { ecrire, effacer, tout } from './db';
 import { distance, type Pos } from './geo';
-import { arreterGps, demarrerGps, gps, surGps } from './gps';
+import { arreterGps, demarrerGps, gps, noterFix, surGps } from './gps';
 import { pref, setPref } from './prefs';
 
 /** Trajet enregistré, pour revenir sur ses pas. Sur Android, TraceService.kt continue écran éteint. */
@@ -12,6 +12,9 @@ interface PluginTrace {
   arreter(): Promise<void>;
   lire(o: { depuis: number }): Promise<{ actif: boolean; points: PointTrace[] }>;
   effacer(): Promise<void>;
+  /** Réveiller la page à chaque minute de trajet, même écran éteint. */
+  suivre(o: { oui: boolean }): Promise<void>;
+  addListener(e: 'point', f: (p: Pos & { precision: number; temps: number }) => void): Promise<unknown>;
 }
 const natif = registerPlugin<PluginTrace>('Trace');
 const surCell = Capacitor.isNativePlatform();
@@ -43,8 +46,11 @@ export const trace = {
   async charger() {
     this.gardes = (await tout<Trajet>('trajets')).sort((a, b) => (b.points[0]?.[0] ?? 0) - (a.points[0]?.[0] ?? 0));
     if (!surCell) { this.points = pref<PointTrace[]>('traceCours', []); return; }
+    await natif.addListener('point', (p) => void this.relire().then(() => noterFix(p)));
     await this.relire();
   },
+  /** En mission, la page doit suivre le chemin même quand le cell est dans la poche. */
+  async reveiller(oui: boolean) { if (surCell) await natif.suivre({ oui }).catch(() => {}); },
   async relire() {
     if (!surCell) return;
     const r = await natif.lire({ depuis: this.points.length });

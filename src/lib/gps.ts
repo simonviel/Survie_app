@@ -12,6 +12,12 @@ const abonnes = new Set<() => void>();
 export const surGps = (f: () => void) => { abonnes.add(f); return () => abonnes.delete(f); };
 const avertir = () => abonnes.forEach((f) => f());
 
+/** Une position notée par le service de trajet, écran éteint. */
+export function noterFix(p: Pos & { precision: number; temps: number }) {
+  if (gps.fix && gps.fix.temps >= p.temps) return;
+  gps.fix = { ...p, cap: null, vitesse: null }; setPref('dernierePosition', gps.fix); avertir();
+}
+
 let montre: string | null = null;
 let declinaison = 0;
 
