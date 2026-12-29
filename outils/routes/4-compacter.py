@@ -1,6 +1,7 @@
 """Réseau routier du sud du Québec pour les trajets hors ligne , vers public/routes-qc.bin.
 Source : Overture Maps (données OpenStreetMap, ODbL). Entrée : g.pkl, voir LISEZMOI.md.
 Usage : python 4-compacter.py g.pkl ../../public/routes-qc.bin
+Pour les sentiers : p.pkl, vers public/sentiers-qc.bin (voir 6-pied-velo.py).
 """
 import pickle, sys, gzip, struct, json
 import numpy as np, shapely
@@ -8,14 +9,14 @@ from shapely.ops import substring
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 V, G, E, N, X = pickle.load(open(sys.argv[1], 'rb'))
-S0 = [100, 90, 75, 72, 65, 55, 35]
+S0 = [100, 90, 75, 72, 65, 55, 35, 0]
 a = np.array([e[0] for e in E]); b = np.array([e[1] for e in E])
 _, comp = connected_components(coo_matrix((np.ones(len(a)), (a, b)), (N, N)), directed=False)
 garde = comp == np.bincount(comp).argmax()
 A = []  # arêtes de travail : [u, v, long., attributs, pont, liste de morceaux (segment, de, à, inversé)]
 for u, v, L, k, fw, bw, B, U, sp, ln, i, x, y, ref, nm in E:
     if not garde[u] or u == v: continue
-    s = min(sp, S0[k] + 15) if sp > 0 else S0[k]
+    s = min(sp, S0[k & 7] + 15) if sp > 0 else S0[k & 7]
     A.append([u, v, L, (k, fw, bw, U, int(s), nm or ref or ''), B if B >= 40 else 0, [(i, x, y, False)]])
 inc = [[] for _ in range(N)]
 for j, e in enumerate(A): inc[e[0]].append(j); inc[e[1]].append(j)

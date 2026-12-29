@@ -77,7 +77,7 @@ function placerMoi() {
   const fl = d.firstElementChild as HTMLElement;
   fl.hidden = c === null;
   orienter();
-  if (conduite) { if (suivre) carte.easeTo({ center: [f.lon, f.lat], zoom: 15.5, bearing: (f.vitesse ?? 0) > 2 && f.cap !== null && !Number.isNaN(f.cap) ? f.cap : carte.getBearing(), offset: [0, 90], duration: 900, easing: (t) => t }); return; }
+  if (conduite) { if (suivre) carte.easeTo({ center: [f.lon, f.lat], zoom: zoomConduite, bearing: (f.vitesse ?? 0) > (zoomConduite > 16 ? 0.8 : 2) && f.cap !== null && !Number.isNaN(f.cap) ? f.cap : carte.getBearing(), offset: [0, 90], duration: 900, easing: (t) => t }); return; }
   // Un nouveau déplacement annulerait le zoom en cours.
   if (suivre && !carte.isMoving()) carte.easeTo({ center: [f.lon, f.lat], ...(aZoomer ? { zoom: Math.max(14, carte.getZoom()) } : {}) });
   if (suivre) aZoomer = false;
@@ -90,7 +90,8 @@ export function centrerSurMoi() {
   aZoomer = !f;
   if (carte && f) carte.easeTo({ center: [f.lon, f.lat], zoom: Math.max(14, carte.getZoom()) });
 }
-export function conduire(oui: boolean) { if (conduite === oui) return; conduite = oui; suivre = oui; if (oui) placerMoi(); else carte?.easeTo({ bearing: 0, zoom: 13 }); }
+let zoomConduite = 15.5;
+export function conduire(oui: boolean, zoom = 15.5) { zoomConduite = zoom; if (conduite === oui) return; conduite = oui; suivre = oui; if (oui) placerMoi(); else carte?.easeTo({ bearing: 0, zoom: 13 }); }
 /** Trajets proposés, le choisi par-dessus, et les endroits à toucher : ponts, routes bloquées. */
 export function poserRoutes(l: RouteTracee[], marques: { pos: Pos; nom: string; svg?: string; classe: string; f: () => void }[]) {
   routes = l; (window as unknown as { __routes: unknown }).__routes = l; // Lu par test/routes-ecrans.mjs.

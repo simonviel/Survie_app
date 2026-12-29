@@ -23,7 +23,7 @@ export function dit(m: number): string {
 /** Mètres laissés pour trouver où faire demi-tour avant de chercher autre chose. */
 const RETOURNER = 300;
 /** Deux virages si proches qu'il faut les annoncer ensemble. */
-const COLLES = 120;
+const COLLES = 120, COLLES_PIED = 30;
 
 export class Guide {
   private cumul: Float64Array;
@@ -46,6 +46,8 @@ export class Guide {
     this.retourner = !!trajet.demiTour;
   }
   private k: number;
+  /** Temps réel sur temps prévu, à pied et à vélo : pauses, neige, sac lourd. */ rythme = 1;
+  private repere: { t: number; d: number } | null = null;
   private retourner: boolean;
 
   /** Point du trajet à d mètres du départ. */
@@ -97,15 +99,22 @@ export class Guide {
     }
     this.dehors = null;
     this.fait = p.d;
+    this.mesurer(f.temps);
     return (this.dernier = this.decrire(p.d, v));
   }
 
+  private mesurer(t: number) {
+    if (!this.trajet.mode || this.trajet.mode === 'auto') return;
+    this.repere ??= { t, d: this.fait };
+    const m = this.fait - this.repere.d, prevu = (this.trajet.minutes * m) / (this.total || 1);
+    if (m > 500) this.rythme = Math.max(0.5, Math.min(3, (t - this.repere.t) / 6e4 / prevu));
+  }
   private decrire(d: number, v: number): Suivi {
     const reste = Math.max(0, this.total - d), l = this.trajet.virages;
     let i = l.findIndex((x) => x.d * this.k > d + 8); if (i < 0) i = l.length;
     const prochain = l[i] ?? null, ensuite = l[i + 1] ?? null, dans = prochain ? prochain.d * this.k - d : reste;
     let rue = ''; for (const r of this.rues) { if (r.d * this.k > d + 5) break; rue = r.nom; }
-    const s: Suivi = { etat: reste < 35 ? 'arrive' : 'route', fait: d, reste, minutes: (this.trajet.minutes * reste) / (this.total || 1), prochain, dans, ensuite, rue, dire: null };
+    const s: Suivi = { etat: reste < 35 ? 'arrive' : 'route', fait: d, reste, minutes: (this.rythme * this.trajet.minutes * reste) / (this.total || 1), prochain, dans, ensuite, rue, dire: null };
     s.dire = this.parler(s, i, v);
     return s;
   }
@@ -115,8 +124,8 @@ export class Guide {
     const une = (cle: string, t: string) => this.une(cle, t);
     if (s.etat === 'arrive') return une('fin', 'Destination atteinte.');
     if (!s.prochain) return s.dans < Math.max(150, v * 12) ? une('presque', `Tu arrives dans ${dit(s.dans)}.`) : une('droit', `Continue ${dit(s.dans)} jusqu’à destination.`);
-    const proche = Math.max(50, v * 7), loin = Math.max(300, v * 35);
-    const puis = s.ensuite && (s.ensuite.d - s.prochain.d) * this.k < COLLES ? `, puis ${MOTS[s.ensuite.sens]}` : '';
+    const pied = this.trajet.mode === 'pied', proche = Math.max(pied ? 20 : this.trajet.mode === 'velo' ? 35 : 50, v * 7), loin = pied ? 80 : this.trajet.mode === 'velo' ? 200 : Math.max(300, v * 35);
+    const puis = s.ensuite && (s.ensuite.d - s.prochain.d) * this.k < (pied ? COLLES_PIED : COLLES) ? `, puis ${MOTS[s.ensuite.sens]}` : '';
     if (s.dans <= proche) { this.dits.add(`l${i}`); this.dits.add(`t${i}`); return une(`p${i}`, `${majuscule(phrase(s.prochain))}${puis}.`); }
     if (s.dans <= loin) { this.dits.add(`t${i}`); return s.dans > proche * 1.6 ? une(`l${i}`, `Dans ${dit(s.dans)}, ${phrase(s.prochain)}${puis}.`) : null; }
     // Après un virage, rassurer : la route continue longtemps.

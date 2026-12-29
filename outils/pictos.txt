@@ -153,3 +153,5 @@ vehicules = m:car-side+m:gas-station
 a-pied = m:walk
 a-velo = m:bike
 en-auto = m:car-side
+tranquille = m:pine-tree+m:walk
+court = m:map-marker-distance
