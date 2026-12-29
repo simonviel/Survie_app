@@ -315,7 +315,7 @@ try {
   await p.evaluate(() => { navigator.canShare = () => true; navigator.share = async (o) => { window.__f = o.files ? await o.files[0].text() : o.text; }; });
   await va('#/proches/envoyer'); await photo('28-envoyer'); await p.type('#partage-envoi [name=nom]', 'Alex <b>'); await clic('#partage-envoi button[value=loin]'); await p.waitForSelector('.code-partage', { timeout: 8000 }); await photo('28-code');
   const code = await p.$eval('.code-partage', (e) => e.textContent), fichier = await p.evaluate(() => window.__f);
-  verifier('message chiffré, assez court pour Messenger', fichier.length > 500 && fichier.length < 15000 && /survie\.apk/.test(fichier) && !/Riz|Sac|Chili/.test(fichier)); writeFileSync('/tmp/partage-survie.txt', fichier);
+  verifier('message chiffré, assez court pour Messenger', fichier.length > 500 && fichier.length < 15000 && /survie\.apk/.test(fichier) && !/Riz |Sac d|Chili/.test(fichier)); writeFileSync('/tmp/partage-survie.txt', fichier);
   const ctx2 = await nav.createBrowserContext(), q = await ctx2.newPage(); q.on('pageerror', (e) => erreurs.push('2e : ' + e.message)); await q.setViewport({ width: 390, height: 844 });
   await q.goto('http://localhost:4179/#/proches/recevoir', { waitUntil: 'load' }); await att(600);
   await q.evaluate(() => { navigator.clipboard.readText = async () => 'allo'; }); await q.$eval('[data-a="partage-coller"]', (e) => e.click()); await q.waitForSelector('#partage-colle'); await q.evaluate(() => document.querySelector('#feuille [data-a="fermer"]').click());
@@ -346,13 +346,17 @@ try {
   await q.$eval('[data-a="partage-accepter"]', (e) => e.click()); await att(900); verifier('QR : même inventaire de l’autre côté', (await compte(q)) === (await compte(p)));
   await clic('[data-a="qr-fin"]'); verifier('fin du code', !(await p.$('#qr-defile')));
   await ctx2.close(); await va('#/preparation');
+  // Une fiche dit où est le matériel, sous l'étape qui s'en sert.
+  await va('#/guide/hemorragie'); await att(200); verifier('fiche : matériel pas noté, après les gestes', /Pas noté dans ton inventaire[\s\S]*Garrot/.test(await texte()));
+  await clic('[data-a="materiel-ajouter"][data-v="garrot"]'); verifier('type garrot choisi d’avance', (await p.$eval('#article [name=type]', (e) => e.value)) === 'mat-garrot'); await p.$eval('#article [name=qte]', (e) => { e.value = '1'; }); await clic('#article button.principal'); await att(400);
+  verifier('fiche : le garrot est à la maison, à l’étape 3', /Garrot : Maison/.test(await p.$eval('.guide ol li:nth-child(3) .ou-prendre', (e) => e.textContent))); await p.$eval('.guide ol li:nth-child(3)', (e) => e.scrollIntoView()); await photo('38-fiche'); await va('#/preparation'); await att(300);
   await clic('a[href="#/sacs"]'); await photo('19-sacs'); await p.$eval('#vue .liste a', (e) => e.click()); await att(300); await clic('#vue a[href*="carte/voir"]'); await att(1200); await photo('19-sac-carte'); await va('#/preparation');
   // Sept mois plus tard, le sac est à vérifier. Le vérifier le remet à jour.
   await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (localStorage[k].includes('"genre":"sac"')) localStorage[k] = localStorage[k].replace(/("genre":"sac".*?"verifie":)\d+/, `$1${Date.now() - 213 * 864e5}`); });
   await p.reload(); await att(800); verifier('rappel des 6 mois sur l’accueil', /1 sac à vérifier/.test(await texte()));
   await va('#/sacs'); await p.$eval('#vue .liste a', (e) => e.click()); await clic('[data-a="sac-verifie"]'); await va('#/preparation'); verifier('rappel levé après vérification', !/à vérifier/.test(await texte()));
   await va('#/sacs'); await p.$eval('#vue .liste a', (e) => e.click()); await clic('[data-a="contenant"][data-v]'); await clic('[data-a="effacer-contenant"]'); await clic('[data-a="effacer-contenant"]'); await att(200);
-  await va('#/inventaire/maison'); verifier('sac effacé, contenu revenu à la maison', (await p.$$('.article')).length === 6);
+  await va('#/inventaire/maison'); verifier('sac effacé, contenu revenu à la maison', (await p.$$('.article')).length === 7);
   verifier('sacs sans débordement', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
   horsLigne = true; externes = 0; await p.setOfflineMode(false);

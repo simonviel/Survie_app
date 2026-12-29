@@ -1,0 +1,27 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} }); vi.stubGlobal('window', new EventTarget());
+const { GUIDES, guide } = await import('../src/content/guides');
+const { MATERIEL, MATERIEL_GUIDES } = await import('../src/content/materiel');
+const { materielDe, typeDe } = await import('../src/lib/materiel');
+const { inventaire } = await import('../src/lib/inventaire');
+const a = (nom: string, dans?: string, type = '', plus = {}) => ({ id: nom + dans, type, nom, qte: 1, dans, ...plus });
+beforeEach(() => { inventaire.contenants = [{ id: 'maison', genre: 'lieu', nom: 'Maison', verifie: 0 }, { id: 's', genre: 'sac', nom: 'Sac de Simon', ou: 'Entrée', verifie: 0 }, { id: 'c', genre: 'lieu', nom: 'Chalet', loin: true, verifie: 0 }]; });
+
+it('chaque matériel choisi pour un guide a une étape qui s’en sert', () => {
+  const trous: string[] = [];
+  for (const id of Object.keys(MATERIEL_GUIDES)) { const g = guide(id); if (!g) { trous.push(id); continue; } for (const t of materielDe(g, [])) if (t.etape < 0) trous.push(`${id} : ${t.m.id}`); }
+  expect(trous).toEqual([]); expect(GUIDES.length).toBeGreaterThan(60);
+});
+it('le garrot : dans la maison et dans le sac, le sac d’abord, le chalet en dernier', () => {
+  const t = materielDe(guide('hemorragie')!, [a('Vieux garrot', 'c'), a('Garrot CAT', undefined, 'mat-garrot'), a('Tourniquet', 's'), a('Garrot', 's', '', { qte: 0 })]).find((x) => x.m.id === 'garrot')!;
+  expect(t.etape).toBe(2); expect(t.places.map((p) => [p.lieu, p.ou, p.loin])).toEqual([['Sac de Simon', 'Entrée', false], ['Maison', '', false], ['Chalet', '', true]]);
+});
+it('rien de noté : la trousse est à vérifier, mais jamais pour un garrot', () => {
+  const l = materielDe(guide('hemorragie')!, [a('Trousse rouge', 's', 'soins')]), de = (id: string) => l.find((x) => x.m.id === id)!;
+  expect(de('garrot').places.length + de('garrot').trousses.length).toBe(0); expect(de('pansement').places).toHaveLength(0); expect(de('pansement').trousses[0].lieu).toBe('Sac de Simon');
+});
+it('un type offert dans l’inventaire est toujours reconnu, et un nom voisin ne trompe pas', () => {
+  for (const m of MATERIEL) expect(inventaire.essentiel(typeDe(m))?.nom, m.id).toBeTruthy();
+  const vus = (g: string, nom: string) => materielDe(guide(g)!, [a(nom)]).filter((x) => x.places.length).map((x) => x.m.id);
+  expect(vus('plaie', 'Gants d’hiver')).toEqual([]); expect(vus('plaie', 'Gants de nitrile')).toEqual(['gants']); expect(vus('allergie', 'EpiPen de Léa')).toEqual(['epinephrine']); expect(vus('eau-traiter', 'Filtre à huile')).toEqual([]); expect(vus('abri', 'Cordes de bois')).toEqual([]);
+});
