@@ -1,8 +1,8 @@
-export type Mode = 'panne' | 'bugout';
+export type Crise = 'panne' | 'bugout';
 export interface Tache { id: string; t: string; guide?: string; lien?: string }
 export interface Phase { nom: string; taches: Tache[] }
 
-export const PHASES: Record<Mode, Phase[]> = {
+export const PHASES: Record<Crise, Phase[]> = {
   panne: [
     { nom: 'Tout de suite', taches: [
       { id: 'p1', t: 'Garder le frigo et le congélateur fermés', guide: 'frigo' },

@@ -39,6 +39,8 @@ Codes QR : jsQR (Apache-2.0) et qrcode-generator (MIT).
 
 Relief : Terrain Tiles sur AWS (Mapzen, USGS, Ressources naturelles Canada). Courbes : maplibre-contour (BSD-3).
 
+Pictogrammes : [game-icons.net](https://game-icons.net) (Lorc, Delapouite et autres, CC BY 3.0, modifiés), Health Icons (MIT), Material Design Icons (Apache-2.0). Composés par `outils/pictos.py` à partir de `outils/pictos.txt`.
+
 Images des guides : voir src/content/images-guides.ts pour les auteurs et les licences.
 
 GPL-3.0, à cause de [libkiwix](https://github.com/kiwix/java-libkiwix). `android/bitchat-mesh` et `android/bitchat-domain` viennent de [bitchat-android](https://github.com/permissionlesstech/bitchat-android) sous licence MIT (voir `android/BITCHAT.md`). Cartes : OpenFreeMap, © OpenMapTiles, © OpenStreetMap.

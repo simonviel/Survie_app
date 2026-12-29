@@ -49,8 +49,8 @@ try {
   verifier('Safari : étapes pour l’écran d’accueil', /Mets l’app sur ton écran d’accueil/.test(await texte(p))); await photo(p, 'safari'); await p.close();
 
   p = await ouvrir(true); await p.goto(U);
-  await p.waitForFunction(() => document.querySelector('#cadran') && !/se garde sur ce téléphone/.test(document.body.innerText), { timeout: 15000 }); await photo(p, 'accueil');
-  await va(p, '#/listes'); await p.waitForFunction(() => /App gardée sur ce téléphone/.test(document.body.innerText), { timeout: 15000 });
+  await p.waitForFunction(() => document.querySelector('.situation') && !/se garde sur ce téléphone/.test(document.body.innerText), { timeout: 15000 }); await photo(p, 'accueil');
+  await va(p, '#/listes/preparation'); await p.waitForFunction(() => /App gardée sur ce téléphone/.test(document.body.innerText), { timeout: 15000 });
   verifier('app gardée, sans rappel d’installation ni jumelage', !/Mets l’app sur|Jumeler/.test(await texte(p)));
   await va(p, '#/messages'); verifier('messages : bitchat et MeshCore proposés', /bitchat[\s\S]*MeshCore/.test(await texte(p)) && !/Jumeler/.test(await texte(p))); await photo(p, 'messages');
   await va(p, '#/guides'); verifier('livres Kiwix cachés', !/Livres pour/.test(await texte(p)));
@@ -63,7 +63,7 @@ try {
   // Le serveur est vraiment arrêté : tout doit venir de l'appareil.
   await arreter(s);
   p = await ouvrir(true); await p.goto(U); await att(800);
-  verifier('hors ligne : l’app démarre', /Plus de courant/.test(await texte(p)));
+  verifier('hors ligne : l’app démarre', /Où en es-tu/.test(await texte(p)));
   await va(p, '#/guide/etouffement'); verifier('hors ligne : guide illustré', (await p.$$('.dessin')).length > 2);
   await va(p, '#/carte'); await clic(p, '[data-a="centrer"]'); await att(2500);
   verifier('serveur arrêté : carte et position', !!(await p.$('#carte canvas')) && /45[.,]50/.test(await texte(p))); await photo(p, 'carte');
@@ -76,12 +76,12 @@ try {
   verifier('aucun débordement', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
   // Nouvelle version : empreinte changée, puis retour du réseau.
-  await va(p, '#/');
+  await va(p, '#/preparation');
   writeFileSync(join(site, 'sw.js'), readFileSync(join(site, 'sw.js'), 'utf8').replace(/VERSION = '\w+'/, "VERSION = 'nouvelle'"));
   s = await servir();
   await clic(p, '[data-a="chercher-maj"]');
   await p.waitForSelector('[data-a="maj"]', { timeout: 15000 }); verifier('nouvelle version offerte', true); await photo(p, 'maj');
-  await Promise.all([p.waitForNavigation({ timeout: 10000 }), p.$eval('[data-a="maj"]', (e) => e.click())]); await att(800);
+  await Promise.all([p.waitForNavigation({ timeout: 10000 }), p.$eval('[data-a="maj"]', (e) => e.click())]); await att(800); await va(p, '#/bugout');
   verifier('nouvelle version en place, ancienne remplacée, données gardées', JSON.stringify(await p.evaluate(() => caches.keys())) === '["survie-nouvelle"]' && /Chalet/.test(await texte(p)));
 } catch (e) { console.log('ÉCHEC', e.message); process.exitCode = 1; }
 console.log('erreurs JS :', erreurs.length ? erreurs : 'aucune');

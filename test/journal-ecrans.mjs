@@ -11,7 +11,7 @@ const photo = (n) => p.screenshot({ path: `${out}/${n}.png` }), clic = async (q)
 const saisir = (q, v) => p.$eval(q, (e, x) => { e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); }, v), pref = (k) => p.evaluate((x) => JSON.parse(localStorage[`survie.${x}`]), k);
 try {
   await p.emulateTimezone('America/Toronto'); await p.setViewport({ width: 390, height: 800 });
-  await p.goto('http://localhost:4187/'); await att(300);
+  await p.goto('http://localhost:4187/#/panne'); await att(300);
   await p.evaluate(() => {
     const m = (k, v) => { localStorage[`survie.${k}`] = JSON.stringify(v); };
     m('debutPanne', Date.now() - 26 * 36e5); m('inventaireReglages', { personnes: 2, jours: 7, ignores: [] });

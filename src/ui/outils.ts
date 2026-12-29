@@ -1,3 +1,5 @@
+import { OUTILS } from '../content/menu';
+import { grille, picto } from './menu';
 import { ageDe, famille } from '../lib/famille';
 import { cap, direction, distance, fmtDistance, fmtPos, type Pos } from '../lib/geo';
 import { demarrerGps, gps } from '../lib/gps';
@@ -9,7 +11,7 @@ import { pref, setPref } from '../lib/prefs';
 import { rappel } from '../lib/rappel';
 import { signaux } from '../lib/signaux';
 import { trace } from '../lib/trace';
-import { Brut, enJours, entete, html, ico, nb } from './html';
+import { Brut, enJours, entete, html, nb } from './html';
 
 /** Outils qui se servent du cell lui-même : lampe, son, boussole, inclinaison, heure du soleil. */
 interface Lien { redessiner: () => void; avis: (t: string) => void; dest: () => (Pos & { nom: string }) | null; aller: (h: string) => void }
@@ -18,12 +20,11 @@ export const brancherOutils = (x: Lien) => { l = x; };
 
 const hm = (t: number) => { const d = new Date(t); return `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`; };
 const min = (m: number) => (m < 60 ? `${Math.round(m)} min` : `${Math.floor(Math.round(m) / 60)} h ${String(Math.round(m) % 60).padStart(2, '0')}`);
-const ligne = (h: string, t: string, s: string) => html`<li><a class="ligne" href="${h}"><span><b>${t}</b><small>${s}</small></span>${ico('suite')}</a></li>`;
 
 export const boutonsSignaux = () => html`<div class="signaux">
-    <button data-a="lampe" data-v="sos" aria-pressed="${signaux.lampe === 'sos'}">${ico('eclair')}Lampe SOS</button>
-    <button data-a="sifflet" aria-pressed="${signaux.siffle}">${ico('son')}Sifflet</button>
-    <button data-a="lampe" data-v="fixe" aria-pressed="${signaux.lampe === 'fixe'}">${ico('soleil')}Lampe</button></div>`;
+    <button data-a="lampe" data-v="sos" aria-pressed="${signaux.lampe === 'sos'}">${picto('lampe-sos')}Lampe SOS</button>
+    <button data-a="sifflet" aria-pressed="${signaux.siffle}">${picto('sifflet')}Sifflet</button>
+    <button data-a="lampe" data-v="fixe" aria-pressed="${signaux.lampe === 'fixe'}">${picto('lumiere')}Lampe</button></div>`;
 export function vueOutils(sous?: string): Brut {
   if (sous === 'demi-tour') return vueDemiTour();
   if (sous === 'marche') return vueMarche();
@@ -33,12 +34,7 @@ export function vueOutils(sous?: string): Brut {
   const s = gps.fix && soleil(Date.now(), gps.fix);
   return html`${entete('Outils', true)}${boutonsSignaux()}
     <p class="note">Le sifflet donne trois coups, puis recommence. Monte le volume au maximum. Un vrai sifflet porte plus loin et ne vide pas la pile.</p>
-    <ul class="liste">${ligne('#/outils/demi-tour', 'Demi-tour avant la noirceur', s ? `Aujourd’hui, noir à ${hm(s.noir)}` : 'L’heure limite pour revenir de jour')}
-      ${ligne('#/outils/marche', 'Combien de temps à pied', 'Avec les enfants, les sacs et les montées')}
-      ${ligne('#/outils/visee', 'Situer ce que je vois', 'Fumée, tour, lumière au loin, ou ma propre position sans GPS')}
-      ${ligne('#/outils/pente', 'Mesurer une pente', 'Risque d’avalanche, terrain pour un abri')}
-      ${ligne('#/outils/pluie', 'Eau de pluie', 'Combien de litres mon toit peut donner')}
-      ${ligne('#/trajet', 'Revenir sur mes pas', 'Noter mon chemin en marchant')}</ul>`;
+    ${grille(OUTILS.map((c) => (c.p === 'demi-tour' && s ? { ...c, info: `Noir à ${hm(s.noir)}` } : c)), 'reserve')}`;
 }
 
 // ------------------------------------------------------------------ Demi-tour
