@@ -418,3 +418,4 @@ input[type='time'] { width: 100%; min-height: 3rem; }
 .voyage li small { flex-basis: 100%; } .annees { margin: .8rem 0; } #auto-trouve { margin: .8rem 0; }
 #vehicule label > span[data-unite], #vehicule label > span[data-reservoir] { display: inline; } #vehicule .deux label { display: block; }
 .niveaux button { grid-column: auto !important; } #vehicule label > span { font-weight: 600; }
+.expire { align-items: end; } .renouveler { display: block; margin: 0 0 .7rem; padding: .45rem .9rem; min-height: 2.75rem; }

@@ -21,8 +21,9 @@ import { ageDe, BESOINS, famille, groupe, resumer, type Personne } from './lib/f
 import { dernieres24, oublier, prendre, prochaine, type Dose } from './lib/doses';
 import { ALIMENTS } from './content/aliments';
 import { CONSO, GAZ_PETITE, HEURES_JOUR, traiteParUnite, type Genre as GenreTraitement } from './lib/systeme';
-import { apport, enLitres, enVolume, JOURS_CONGELE, poids as poidsArticle, TROP_LOURD_KG, type UniteVolume, type UsageEau, EAU_A_BOIRE, eauParJour, endroit, estNourriture, inventaire, kcalEmballage, kcalParJour, JOURS_SAC, joursAvant, lireQuantite, MAISON, perime, prochaineVerif, type Article, type Bilan, type Contenant, type Ligne } from './lib/inventaire';
+import { apport, bientotPerime, enLitres, enVolume, JOURS_CONGELE, poids as poidsArticle, TROP_LOURD_KG, type UniteVolume, type UsageEau, EAU_A_BOIRE, eauParJour, endroit, estNourriture, inventaire, kcalEmballage, kcalParJour, JOURS_SAC, joursAvant, lireQuantite, MAISON, perime, prochaineVerif, type Article, type Bilan, type Contenant, type Ligne } from './lib/inventaire';
 import { rappel } from './lib/rappel';
+import { dansJours, renouveler } from './lib/expiration';
 import { materielDe, typeDe, type Place, type Trouve } from './lib/materiel';
 import { materiel } from './content/materiel';
 import { capActuel, demarrerGps, arreterGps, estRecent, gps, releverGps, surGps } from './lib/gps';
@@ -387,10 +388,10 @@ const detailArticle = (a: Article) => [
   a.gel ? 'au congélateur' : '',
   a.emporte === undefined || a.emporte >= a.qte || inventaire.contenant(endroit(a))?.genre === 'sac' ? '' : a.emporte ? `${nb(a.emporte)} sur ${nb(a.qte)} à emporter` : 'reste à la maison',
 ].filter(Boolean).join(', ').replace(/^./, (c) => c.toLocaleUpperCase('fr'));
-const rangArticle = (a: Article, montrerOu = false) => html`<li class="article"><button class="ligne" data-a="article" data-v="${a.id}"><span><b>${a.nom}</b>${montrerOu ? html`<small>${inventaire.contenant(endroit(a))?.nom ?? 'Maison'}</small>` : ''}${estNourriture(a.type) ? html`<small>${nb(Math.round(apport(a)))} kcal${a.kcal === undefined ? ', estimées. Touche pour préciser' : a.cuire ? ', à cuire' : ''}</small>` : ''}${detailArticle(a) ? html`<small>${detailArticle(a)}</small>` : ''}${a.expire ? html`<small class="${joursAvant(a.expire) <= 60 ? 'alerte' : ''}">${quand(a.expire)}</small>` : ''}</span></button>
+const rangArticle = (a: Article, montrerOu = false) => html`<li class="article"><button class="ligne" data-a="article" data-v="${a.id}"><span><b>${a.nom}</b>${montrerOu ? html`<small>${inventaire.contenant(endroit(a))?.nom ?? 'Maison'}</small>` : ''}${estNourriture(a.type) ? html`<small>${nb(Math.round(apport(a)))} kcal${a.kcal === undefined ? ', estimées. Touche pour préciser' : a.cuire ? ', à cuire' : ''}</small>` : ''}${detailArticle(a) ? html`<small>${detailArticle(a)}</small>` : ''}${a.expire ? html`<small class="${bientotPerime(a) ? 'alerte' : ''}">${quand(a.expire)}</small>` : ''}</span></button>
     <button class="rond" data-a="moins" data-v="${a.id}" aria-label="Enlever 1 : ${a.nom}">−</button><b class="qte">${nb(a.qte)}<small>${estNourriture(a.type) || a.format ? '' : inventaire.essentiel(a.type)?.unite ?? ''}</small></b><button class="rond" data-a="plus" data-v="${a.id}" aria-label="Ajouter 1 : ${a.nom}">+</button></li>`;
 const listeManque = (b: Bilan, dans?: string) => html`<ul class="liste manque">${b.manquants.map((l) => html`<li><button class="ligne" data-a="combler" data-v="${l.e.id}" data-c="${dans ?? ''}"><span><b>${l.e.nom}</b><small>${besoinTexte(l)}</small></span><span class="etat ${l.etat}">${l.etat === 'manque' ? 'Manque' : 'Pas assez'}</span></button></li>`)}</ul>`;
-const listeRemplacer = (l: Article[]) => (l.length ? html`<h2>À remplacer</h2><ul class="liste">${l.map((a) => html`<li><button class="ligne" data-a="article" data-v="${a.id}"><span><b>${a.nom}</b><small class="alerte">${quand(a.expire!)}${perime(a) ? '. Ne compte plus dans ta réserve' : ''}</small><small>${inventaire.contenant(endroit(a))?.nom ?? 'Maison'}</small></span>${ico('suite')}</button></li>`)}</ul>` : '');
+const listeRemplacer = (l: Article[]) => (l.length ? html`<h2>À remplacer</h2><ul class="liste">${l.map((a) => html`<li><button class="ligne" data-a="article" data-v="${a.id}"><span><b>${a.nom}</b><small class="alerte">${quand(a.expire!)}${perime(a) ? '. Ne compte plus dans ta réserve' : ''}</small><small>${inventaire.contenant(endroit(a))?.nom ?? 'Maison'}</small></span>${ico('suite')}</button><button class="renouveler" data-a="renouveler" data-v="${a.id}">Renouvelé</button></li>`)}</ul>` : '');
 const ouEst = (c: Contenant) => c.ou || points.find((p) => c.pos && distance(p, c.pos) < 5)?.nom || (c.pos ? 'Sur la carte' : '');
 const aQui = (c: Contenant) => inventaire.proprietaire(c)?.nom ?? 'Toute la famille';
 /** Un sac se lit d'un coup d'œil : à qui, où, prêt ou non. */
@@ -756,14 +757,14 @@ function feuilleAliment(a: Partial<Article> = {}, dans = MAISON) {
     <fieldset><legend>Calories, selon l’étiquette</legend><div class="trois"><label>Calories<input name="kcal" inputmode="decimal" autocomplete="off" required value="${val(e?.kcal ?? a.kcal)}" placeholder="220"></label><label>pour (g ou ml)<input name="pour" inputmode="decimal" autocomplete="off" value="${val(e?.pour)}" placeholder="55"></label></div></fieldset>
     <div class="trois"><label>Contenu d’un emballage (g ou ml)<input name="poids" inputmode="decimal" autocomplete="off" value="${val(e?.poids)}" placeholder="900"></label><label>Nombre d’emballages<input name="qte" inputmode="decimal" autocomplete="off" required value="${a.qte === undefined ? '1' : nb(a.qte)}"></label></div>
     <p id="total" class="total" aria-live="polite"></p>
-    <label>Expire le<input name="expire" type="date" value="${a.expire ?? ''}"></label>
+    ${champsExpire(a, true)}
     <label class="case"><input type="checkbox" name="cuire" ${a.cuire ? 'checked' : ''}><span>Il faut de l’eau et une cuisson</span></label>
     <label class="case"><input type="checkbox" name="gel" ${a.gel ? 'checked' : ''}><span>Au congélateur : perdu après ${JOURS_CONGELE} jours de panne</span></label>
     ${champEmporte(a, dans)}
     ${regimes.length ? html`<label>Convient à<select name="type"><option value="nourriture">Tout le monde, sans régime spécial</option>${regimes.map((r) => html`<option value="${r.id}" ${r.id === a.type ? 'selected' : ''}>${r.nom}</option>`)}</select></label>` : ''}
     ${a.id || inventaire.contenants.length < 2 ? '' : html`<label>Où<select name="dans">${choixContenant(dans)}</select></label>`}
     <button class="principal">Enregistrer</button></form>
-    ${a.id ? html`${inventaire.contenants.length > 1 ? html`<button class="large" data-a="deplacer" data-v="${a.id}">Déplacer (rangé : ${inventaire.contenant(endroit(a as Article))?.nom ?? 'Maison'})</button>` : ''}<button class="discret" data-a="effacer-article" data-v="${a.id}">Effacer</button>` : ''}`);
+    ${boutonRenouveler(a)}${a.id ? html`${inventaire.contenants.length > 1 ? html`<button class="large" data-a="deplacer" data-v="${a.id}">Déplacer (rangé : ${inventaire.contenant(endroit(a as Article))?.nom ?? 'Maison'})</button>` : ''}<button class="discret" data-a="effacer-article" data-v="${a.id}">Effacer</button>` : ''}`);
   totalAliment();
 }
 const champ = (n: string) => $<HTMLInputElement>(`#aliment [name=${n}]`);
@@ -875,17 +876,39 @@ function choisirEau(i: number) {
   totalLitres(); c(m.n ? 'qte' : 'volume').focus(); if (m.n) c('qte').select();
 }
 
+/** Une date, ou une durée à partir d'aujourd'hui : l'une remplit l'autre. */
+const champsExpire = (a: Partial<Article>, manger = estNourriture(a.type ?? '')) => html`<div class="deux expire"><label>Expire le<input name="expire" type="date" value="${a.expire ?? ''}"></label><label>ou bon pendant (jours)<input name="duree" inputmode="numeric" maxlength="5" autocomplete="off" value="${a.duree ? nb(a.duree) : ''}" placeholder="60"></label></div>${rappel.disponible ? html`<p class="note">Rappels ${manger ? '30 jours, ' : ''}7 jours, 3 jours et 1 jour avant.</p>` : ''}`;
+const lireDuree = (t?: string) => { const n = Math.round(lireQuantite(t ?? '') ?? 0); return n >= 1 && n <= 36500 ? n : undefined; };
+function lierExpire(e: HTMLInputElement): boolean {
+  const c = (n: string) => e.form!.elements.namedItem(n) as HTMLInputElement;
+  if (e.name === 'duree') { const n = lireDuree(e.value); c('expire').value = n ? dansJours(n) : ''; return true; }
+  if (e.name === 'expire') { c('duree').value = ''; return true; }
+  return false;
+}
+/** Demande la permission des avis la première fois qu'une date est notée. */
+async function permettreRappels(a: { expire?: string }) {
+  if (a.expire && joursAvant(a.expire) > 0 && rappel.disponible && !(await rappel.permettre())) avis('Enregistré, mais les avis sont bloqués : aucun rappel. Permets-les dans les réglages Android de Survie.');
+}
+const boutonRenouveler = (a: Partial<Article>) => (a.id && a.expire ? html`<button class="large" data-a="renouveler" data-v="${a.id}">Renouvelé${a.duree ? `, bon ${enJours(a.duree)} de plus` : ''}</button>` : '');
+function renouvele(id: string, jours?: number) {
+  const a = inventaire.articles.find((x) => x.id === id); if (!a) return;
+  const n = jours ?? a.duree;
+  if (!n) { feuille(html`<h2>${a.nom} : renouvelé</h2><form id="renouveler" data-id="${a.id}">${champsExpire({ type: a.type })}<button class="principal">Enregistrer</button></form>`); return; }
+  const { id: _, ...neuf } = renouveler(a, n); inventaire.enregistrer(neuf, id); fermer(); dessiner(true); avis(`${a.nom} : bon jusqu’au ${jourLong(neuf.expire!)}.`); void permettreRappels(neuf);
+}
+const jourLong = (d: string) => new Date(d + 'T12:00').toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' });
+
 function feuilleArticle(a: Partial<Article>, dans = MAISON) {
   if (estNourriture(a.type ?? '')) return feuilleAliment(a, dans);
   feuille(html`<h2>${a.id ? 'Modifier' : 'Ajouter'}</h2>${a.id || estSac(dans) || (a.type ?? 'eau') !== 'eau' ? '' : html`<div class="choix" id="modeles"><span>Vite fait</span>${EAUX.map((m, i) => html`<button type="button" data-a="modele-eau" data-v="${i}">${m.nom}</button>`)}</div>`}<form id="article" data-id="${a.id ?? ''}" data-dans="${dans}">
     <label>Quoi<select name="type">${inventaire.types().filter((e) => !estNourriture(e.id)).map((e) => html`<option value="${e.id}" ${e.id === (a.type ?? 'eau') ? 'selected' : ''}>${e.nom}${e.unite ? ` (${e.unite})` : ''}</option>`)}<optgroup label="Matériel des fiches">${inventaire.desGuides.map((e) => html`<option value="${e.id}" ${e.id === a.type ? 'selected' : ''}>${e.nom}</option>`)}</optgroup><option value="" ${a.type === '' ? 'selected' : ''}>Autre chose</option></select></label>
     <label>Nom, si tu veux préciser<input name="nom" maxlength="60" value="${a.nom ?? ''}" placeholder="Bidon bleu"></label>
     <div id="mesure">${champsMesure(a, a.type ?? 'eau')}</div>
-    <label>Expire le<input name="expire" type="date" value="${a.expire ?? ''}"></label>
+    ${champsExpire(a)}
     ${champEmporte(a, dans)}
     ${a.id || inventaire.contenants.length < 2 ? '' : html`<label>Où<select name="dans">${choixContenant(dans)}</select></label>`}
     <button class="principal">Enregistrer</button></form>
-    ${a.id ? html`${inventaire.contenants.length > 1 ? html`<button class="large" data-a="deplacer" data-v="${a.id}">Déplacer (rangé : ${inventaire.contenant(endroit(a as Article))?.nom ?? 'Maison'})</button>` : ''}<button class="discret" data-a="effacer-article" data-v="${a.id}">Effacer</button>` : a.type ? html`<button class="discret" data-a="ecarter" data-v="${a.type}" data-c="${dans}">${inventaire.contenant(dans)?.genre === 'sac' ? 'Pas besoin de ça dans ce sac' : 'Je n’ai pas besoin de ça'}</button>` : ''}`);
+    ${boutonRenouveler(a)}${a.id ? html`${inventaire.contenants.length > 1 ? html`<button class="large" data-a="deplacer" data-v="${a.id}">Déplacer (rangé : ${inventaire.contenant(endroit(a as Article))?.nom ?? 'Maison'})</button>` : ''}<button class="discret" data-a="effacer-article" data-v="${a.id}">Effacer</button>` : a.type ? html`<button class="discret" data-a="ecarter" data-v="${a.type}" data-c="${dans}">${inventaire.contenant(dans)?.genre === 'sac' ? 'Pas besoin de ça dans ce sac' : 'Je n’ai pas besoin de ça'}</button>` : ''}`);
   totalLitres();
 }
 
@@ -1328,6 +1351,7 @@ const ACTIONS: Record<string, Action> = {
   metronome: () => { rythme(); dessiner(true); },
   'materiel-ajouter': (v) => feuilleArticle({ type: typeDe(materiel(v)) }),
   article: (v, e) => feuilleArticle(inventaire.articles.find((a) => a.id === v) ?? {}, e.dataset.c || undefined),
+  renouveler: (v) => renouvele(v),
   aliment: (_, e) => feuilleAliment({}, e.dataset.c || undefined),
   'photo-etiquette': () => photoEtiquette(),
   'choisir-aliment': (v) => choisirAliment(+v),
@@ -1413,6 +1437,7 @@ document.addEventListener('change', (ev) => { const e = ev.target as HTMLElement
 document.addEventListener('input', (ev) => {
   const e = ev.target as HTMLInputElement;
   saisieOutils(e);
+  if (e.form && ['article', 'aliment', 'renouveler'].includes(e.form.id) && lierExpire(e)) return;
   if (e.name === 'emporte') { e.dataset.touche = '1'; proposerFixe(0); return; }
   if (e.id === 'cherche') { cherche = e.value; $('#trouvailles').innerHTML = trouvailles().s; }
   else if (e.id === 'q') { recherche = e.value; $('#resultats').innerHTML = resultats().s; chercherDansLivres(); }
@@ -1434,8 +1459,14 @@ document.addEventListener('submit', async (ev) => {
     const particulier = lireParticulier(d); if (!particulier) { avis('Il manque un chiffre plus grand que zéro.'); return; }
     if (emporte === null) { avis('Écris combien tu peux en emporter.'); return; }
     const avant = inventaire.articles.find((a) => a.id === f.dataset.id);
-    inventaire.enregistrer({ ...particulier, ...(v ? { volume: v, format: enLitres(v) } : {}), eau: d.type === 'eau' && d.eau !== 'boire' ? (d.eau as UsageEau) : undefined, emporte, type: d.type, nom: d.nom.trim() || inventaire.essentiel(d.type)?.nom || 'Sans nom', qte, expire: d.expire || undefined, dans: avant ? avant.dans : d.dans ?? f.dataset.dans }, f.dataset.id);
-    fermer(); dessiner(true);
+    inventaire.enregistrer({ ...particulier, ...(v ? { volume: v, format: enLitres(v) } : {}), eau: d.type === 'eau' && d.eau !== 'boire' ? (d.eau as UsageEau) : undefined, emporte, type: d.type, nom: d.nom.trim() || inventaire.essentiel(d.type)?.nom || 'Sans nom', qte, expire: d.expire || undefined, duree: d.expire ? lireDuree(d.duree) : undefined, dans: avant ? avant.dans : d.dans ?? f.dataset.dans }, f.dataset.id);
+    fermer(); dessiner(true); void permettreRappels(d);
+  }
+  else if (f.id === 'renouveler') {
+    const a = inventaire.articles.find((x) => x.id === f.dataset.id), n = lireDuree(d.duree);
+    if (!d.expire) { avis('Écris la nouvelle date, ou le nombre de jours.'); return; }
+    if (n) renouvele(f.dataset.id!, n);
+    else if (a) { const { id, ...x } = { ...a, expire: d.expire, duree: undefined }; inventaire.enregistrer(x, id); fermer(); dessiner(true); avis(`${a.nom} : bon jusqu’au ${jourLong(d.expire)}.`); void permettreRappels(d); }
   }
   else if (f.id === 'vehicule') saisieVehicule(f);
   else if (f.id === 'aliment') {
@@ -1444,8 +1475,8 @@ document.addEventListener('submit', async (ev) => {
     if ((e.pour && !e.poids && !f.dataset.sur)) { f.dataset.sur = '1'; champ('poids').focus(); avis('Écris le contenu de l’emballage, sinon je compte une seule portion. Enregistre encore pour laisser comme ça.'); return; }
     const emporte = lireEmporte(d, qte); if (emporte === null) { avis('Écris combien d’emballages tu peux emporter.'); return; }
     const avant = inventaire.articles.find((a) => a.id === f.dataset.id);
-    inventaire.enregistrer({ type: d.type ?? (avant?.type || 'nourriture'), nom: d.nom.trim(), qte, kcal: kcalEmballage(e), etiquette: e, cuire: !!d.cuire || undefined, gel: !!d.gel || undefined, emporte, expire: d.expire || undefined, dans: avant ? avant.dans : d.dans ?? f.dataset.dans }, f.dataset.id);
-    fermer(); dessiner(true);
+    inventaire.enregistrer({ type: d.type ?? (avant?.type || 'nourriture'), nom: d.nom.trim(), qte, kcal: kcalEmballage(e), etiquette: e, cuire: !!d.cuire || undefined, gel: !!d.gel || undefined, emporte, expire: d.expire || undefined, duree: d.expire ? lireDuree(d.duree) : undefined, dans: avant ? avant.dans : d.dans ?? f.dataset.dans }, f.dataset.id);
+    fermer(); dessiner(true); void permettreRappels(d);
   }
   else if (f.id === 'deplacer') {
     const qte = lireQuantite(d.qte);
@@ -1588,7 +1619,7 @@ void (async () => {
   void radio.connecter();
   void position.init();
   void horsLigne.preparer();
-  void rappel.suivre();
+  rappel.demarrer((page) => aller(page));
   if (!route()[0] || surAccueil()) void releverGps();
   void maj.verifier();
   void majMeteo(false);

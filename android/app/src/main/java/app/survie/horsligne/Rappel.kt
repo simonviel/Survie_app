@@ -18,6 +18,9 @@ import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
+import org.json.JSONArray
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 /** Avis « vérifie tes sacs ». Android oublie les alarmes au redémarrage : la date est gardée, puis reprogrammée. */
 class Rappel : BroadcastReceiver() {
@@ -38,6 +41,7 @@ class Rappel : BroadcastReceiver() {
     }
 
     override fun onReceive(c: Context, i: Intent) {
+        if (i.action != AVIS) Expirations.armer(c)
         val quand = memoire(c).getLong("quand", 0)
         if (quand <= 0) return
         if (i.action != AVIS) return programmer(c, quand)
@@ -51,8 +55,71 @@ class Rappel : BroadcastReceiver() {
     }
 }
 
+/** Avis avant qu'une chose expire. La liste vient de l'app (src/lib/expiration.ts); une seule alarme attend, pour le prochain. */
+class Expirations : BroadcastReceiver() {
+    companion object {
+        private const val CANAL = "expirations"
+        private const val ID = 8
+        private fun memoire(c: Context) = c.getSharedPreferences("expirations", Context.MODE_PRIVATE)
+        private fun lire(c: Context) = try { JSONArray(memoire(c).getString("avis", "[]")) } catch (_: Exception) { JSONArray() }
+
+        fun programmer(c: Context, avis: JSONArray) {
+            livrer(c) // Un avis dû qu'Android retarde encore ne doit pas se perdre.
+            memoire(c).edit().putString("avis", avis.toString()).apply()
+            armer(c)
+        }
+        /** Un moment déjà passé, téléphone éteint par exemple, sonne tout de suite. */
+        fun armer(c: Context) {
+            val l = lire(c)
+            val am = c.getSystemService(AlarmManager::class.java)
+            val p = PendingIntent.getBroadcast(c, 1, Intent(c, Expirations::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            if (l.length() > 0) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, l.getJSONObject(0).getLong("quand"), p) else am.cancel(p)
+        }
+        fun livrer(c: Context) {
+            val l = lire(c)
+            val reste = JSONArray()
+            val dus = LinkedHashMap<String, String>() // nom et date, puis ce qui est écrit
+            for (k in 0 until l.length()) {
+                val a = l.getJSONObject(k)
+                if (a.getLong("quand") > System.currentTimeMillis()) { reste.put(a); continue }
+                val x = a.getJSONArray("l")
+                for (m in 0 until x.length()) { val o = x.getJSONObject(m); dus[o.getString("n") + o.getString("j")] = o.getString("n") + " : " + dans(o.getString("j")) }
+            }
+            if (dus.isEmpty()) return
+            memoire(c).edit().putString("avis", reste.toString()).apply()
+            montrer(c, dus.values.toList())
+        }
+        /** Compté au moment de l'avis : il peut arriver en retard. */
+        private fun dans(jour: String): String {
+            val j = ChronoUnit.DAYS.between(LocalDate.now(), LocalDate.parse(jour))
+            return when { j < 0 -> "expiré"; j == 0L -> "expire aujourd’hui"; j == 1L -> "expire demain"; else -> "expire dans $j jours" }
+        }
+        private fun montrer(c: Context, l: List<String>) {
+            val n = c.getSystemService(NotificationManager::class.java)
+            n.createNotificationChannel(NotificationChannel(CANAL, "Choses qui expirent", NotificationManager.IMPORTANCE_DEFAULT))
+            val ouvrir = PendingIntent.getActivity(c, 8, Intent(c, MainActivity::class.java).putExtra("page", "#/inventaire"), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            fun base(titre: String) = NotificationCompat.Builder(c, CANAL).setSmallIcon(R.drawable.ic_notification).setContentTitle(titre).setAutoCancel(true).setContentIntent(ouvrir)
+            val titre = if (l.size == 1) l[0] else "${l.size} choses à renouveler"
+            val texte = if (l.size == 1) "Touche pour ouvrir l’inventaire, puis « Renouvelé »." else l.joinToString("\n")
+            // Écran verrouillé en mode discret : les noms restent cachés, ils peuvent parler de santé.
+            n.notify(ID, base(titre).setContentText(texte.replace("\n", ", ")).setStyle(NotificationCompat.BigTextStyle().bigText(texte))
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(base("Des choses à renouveler").build()).build())
+        }
+    }
+
+    override fun onReceive(c: Context, i: Intent) { livrer(c); armer(c) }
+}
+
 @CapacitorPlugin(name = "Rappel", permissions = [Permission(alias = "notifications", strings = [Manifest.permission.POST_NOTIFICATIONS])])
 class RappelPlugin : Plugin() {
+    override fun load() = ouvrir(activity.intent)
+    override fun handleOnNewIntent(intent: Intent) = ouvrir(intent)
+    /** Avis touché : l'app s'ouvre sur la bonne page. */
+    private fun ouvrir(i: Intent?) { val p = i?.getStringExtra("page") ?: return; i.removeExtra("page"); notifyListeners("ouvrir", JSObject().put("page", p), true) }
+
+    @PluginMethod
+    fun expirations(call: PluginCall) { Expirations.programmer(context, call.getArray("avis")); call.resolve() }
+
     @PluginMethod
     fun programmer(call: PluginCall) { Rappel.programmer(context, call.getLong("quand") ?: 0); call.resolve() }
 

@@ -10,7 +10,7 @@ import { conseils, systeme } from './systeme';
 export interface Foyer { personnes: number; ages: number[]; jours: number; animaux: boolean; eauEnPlus: number; special: Special[] }
 /** Ce qu'une maison devrait avoir. */
 export interface Essentiel { id: string; nom: string; unite: string; besoin: (f: Foyer) => number; note?: string; si?: (f: Foyer) => boolean; /** Compte aussi dans la nourriture. */ repas?: boolean }
-export interface Article { id: string; type: string; nom: string; qte: number; /** AAAA-MM-JJ */ expire?: string; /** Contenant où c'est rangé. Absent : à la maison. */ dans?: string;
+export interface Article { id: string; type: string; nom: string; qte: number; /** AAAA-MM-JJ */ expire?: string; /** Bon pendant tant de jours. « Renouvelé » repart de là. */ duree?: number; /** Contenant où c'est rangé. Absent : à la maison. */ dans?: string;
   /** Nourriture : calories d'un emballage. Absent : noté en repas avant la 0.9. */ kcal?: number;
   /** Ce qui a été saisi, pour le corriger : calories, pour combien de grammes, grammes par emballage. */ etiquette?: { kcal: number; pour?: number; poids?: number };
   /** Demande de l'eau et une cuisson. */ cuire?: boolean;
@@ -123,6 +123,9 @@ export function joursAvant(date: string, maintenant = new Date()): number {
 }
 export const perime = (a: Article, maintenant?: Date) => !!a.expire && joursAvant(a.expire, maintenant) < 0;
 
+/** À remplacer : 60 jours avant, mais dans le dernier quart pour ce qui dure peu. Un bidon d'essence neuf n'est pas déjà à remplacer. */
+export const bientotPerime = (a: Article, maintenant?: Date) => !!a.expire && joursAvant(a.expire, maintenant) <= (a.duree ? Math.min(60, Math.max(7, Math.round(a.duree / 4))) : 60);
+
 export interface Ligne { e: Essentiel; a: number; besoin: number; etat: 'ok' | 'partiel' | 'manque' }
 export interface Bilan { lignes: Ligne[]; manquants: Ligne[]; eau: number; nourriture: number; bientot: Article[];
   /** Litres à traiter avant de boire, et litres pour laver ou la toilette : pas dans les jours d'eau. */ aTraiter: number; laver: number }
@@ -146,7 +149,7 @@ export function bilan(articles: Article[], f: Foyer, ignores: string[] = [], mai
     eau: Math.floor(total('eau') / eauParJour(f)),
     nourriture: kcalParJour(f) ? Math.floor(total('nourriture') / kcalParJour(f) + 1e-6) : 0,
     aTraiter: eau('traiter'), laver: eau('laver'),
-    bientot: articles.filter((a) => a.qte > 0 && a.expire && joursAvant(a.expire, maintenant) <= 60).sort((a, b) => a.expire!.localeCompare(b.expire!)),
+    bientot: articles.filter((a) => a.qte > 0 && bientotPerime(a, maintenant)).sort((a, b) => a.expire!.localeCompare(b.expire!)),
   };
 }
 

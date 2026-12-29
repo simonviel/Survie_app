@@ -152,7 +152,7 @@ function article(o: Objet): Article | undefined {
   const id = ident(o.id), type = txt(o.type), nom = txt(o.nom), qte = nbr(o.qte, 1e6);
   if (!id || !type || nom === undefined || qte === undefined || qte < 0) return;
   const e = obj(o.etiquette), v = obj(o.volume), r = obj(o.traitement), unite = parmi(v.unite, ['L', 'gal', 'galUS'] as const), genre = parmi(r.genre, ['pastilles', 'filtre', 'javel'] as const);
-  return sans<Article>({ id, type, nom, qte, expire: typeof o.expire === 'string' && /^\d{4}-\d\d-\d\d$/.test(o.expire) ? o.expire : undefined, dans: ident(o.dans), kcal: nbr(o.kcal), cuire: vrai(o.cuire), format: nbr(o.format), emporte: nbr(o.emporte), traite: nbr(o.traite), gaz: nbr(o.gaz), conso: nbr(o.conso), gel: vrai(o.gel),
+  return sans<Article>({ id, type, nom, qte, expire: typeof o.expire === 'string' && /^\d{4}-\d\d-\d\d$/.test(o.expire) ? o.expire : undefined, duree: nbr(o.duree, 36500), dans: ident(o.dans), kcal: nbr(o.kcal), cuire: vrai(o.cuire), format: nbr(o.format), emporte: nbr(o.emporte), traite: nbr(o.traite), gaz: nbr(o.gaz), conso: nbr(o.conso), gel: vrai(o.gel),
     eau: parmi(o.eau, ['boire', 'traiter', 'laver'] as const), etiquette: nbr(e.kcal) === undefined ? undefined : sans({ kcal: nbr(e.kcal)!, pour: nbr(e.pour), poids: nbr(e.poids) }), volume: unite && nbr(v.n) !== undefined ? { n: nbr(v.n)!, unite } : undefined,
     traitement: genre && nbr(r.contenu) !== undefined ? sans({ genre, contenu: nbr(r.contenu)!, litres: nbr(r.litres) }) : undefined });
 }

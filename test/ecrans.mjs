@@ -310,6 +310,18 @@ try {
   verifier('inventaire compté', /Tu as 8,5 L sur 12/.test(inv) && /Nourriture\s*2 jours/.test(inv) && /Tu as 6\s597 kcal sur 6\s600/.test(inv) && /Chili <b>\s*Expire dans 10 jours/.test(inv));
   verifier('inventaire sans débordement', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await photo('11-inventaire');
+  // Expiration : une durée remplit la date, « Renouvelé » repart de là.
+  const dans = (n) => p.evaluate((k) => { const d = new Date(); d.setDate(d.getDate() + k); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }, n);
+  const ouvrirArticle = (nom) => p.evaluate((n) => [...document.querySelectorAll('[data-a=article][data-v]')].find((b) => b.textContent.includes(n)).click(), nom), essence = () => p.evaluate(() => JSON.parse(localStorage.getItem('survie.inventaire')).find((a) => a.type === 'essence'));
+  await clic('[data-a="article"]'); await p.select('#article [name=type]', 'essence'); await p.type('#article [name=volume]', '25'); await p.$eval('#article [name=qte]', (e) => { e.value = '1'; }); await p.type('#article [name=duree]', '60');
+  verifier('60 jours : la date se remplit', (await p.$eval('#article [name=expire]', (e) => e.value)) === (await dans(60))); await p.$eval('#article [name=duree]', (e) => e.scrollIntoView({ block: 'center' })); await photo('40-duree'); await clic('#article button.principal'); await att(100);
+  verifier('bidon neuf : gardé, pas encore à remplacer', (await essence()).duree === 60 && !/À remplacer[\s\S]*Essence ou diesel/.test((await texte()).split('Chili')[0]));
+  await p.evaluate((j) => { const l = JSON.parse(localStorage.getItem('survie.inventaire')); l.find((a) => a.type === 'essence').expire = j; localStorage.setItem('survie.inventaire', JSON.stringify(l)); }, await dans(3)); await p.reload(); await att(500); await va('#/inventaire');
+  verifier('à 3 jours : à remplacer', /À remplacer\s*Essence ou diesel\s*Expire dans 3 jours/.test(await texte())); await p.$eval('.renouveler', (e) => e.scrollIntoView({ block: 'center' })); await photo('41-renouveler');
+  await clic('.renouveler'); await att(100); verifier('renouvelé en un toucher : 60 jours de plus', (await essence()).expire === (await dans(60)) && (await essence()).qte === 1);
+  await clic('.renouveler'); verifier('sans durée : demande la nouvelle date', /Chili <b> : renouvelé/.test(await p.$eval('#feuille', (e) => e.innerText))); await p.$eval('#renouveler [name=expire]', (e, j) => { e.value = j; e.dispatchEvent(new Event('input', { bubbles: true })); }, await dans(10)); await photo('42-nouvelle-date'); await clic('#renouveler button.principal'); await att(100);
+  verifier('nouvelle date gardée', /Chili <b>\s*Expire dans 10 jours/.test(await texte()));
+  await va('#/inventaire/maison'); await ouvrirArticle('Essence ou diesel'); await clic('[data-a="effacer-article"]'); await clic('[data-a="effacer-article"]'); await att(100); await va('#/inventaire');
   // Sacs et lieux : créer, remplir, déplacer, situer, retrouver.
   await va('#/famille'); await clic('[data-a="personne"]'); await p.type('#personne [name=nom]', 'Alex'); await p.type('#personne [name=age]', '40'); await clic('#personne button.principal');
   await va('#/inventaire'); await clic('[data-a="contenant"][data-c="lieu"]'); await p.type('#contenant [name=nom]', 'Cave'); await clic('#contenant button.principal'); await att(200);

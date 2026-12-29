@@ -1,12 +1,23 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import { avisExpiration, type AvisExpire } from './expiration';
 import { inventaire, prochaineVerif } from './inventaire';
+import { surEcriture } from './prefs';
 
-/** Avis Android pour vérifier les sacs, programmé dans le téléphone : aucun réseau requis (voir Rappel.kt). */
-const natif = registerPlugin<{ programmer(o: { quand: number }): Promise<void>; permettre(): Promise<{ notifications: string }> }>('Rappel');
+/** Avis Android pour vérifier les sacs et avant qu'une chose expire, programmés dans le téléphone : aucun réseau requis (voir Rappel.kt). */
+const natif = registerPlugin<{ programmer(o: { quand: number }): Promise<void>; expirations(o: { avis: AvisExpire[] }): Promise<void>; addListener(n: 'ouvrir', f: (o: { page: string }) => void): Promise<unknown>; permettre(): Promise<{ notifications: string }> }>('Rappel');
 const surCell = Capacitor.isNativePlatform();
+
+let attente: ReturnType<typeof setTimeout> | undefined;
 
 export const rappel = {
   disponible: surCell,
+  /** Au départ, puis à chaque changement de l'inventaire, d'où qu'il vienne. */
+  demarrer(ouvrir: (page: string) => void) {
+    void this.suivre(); this.expirations();
+    surEcriture.add((c) => { if (c === 'inventaire') { clearTimeout(attente); attente = setTimeout(() => this.expirations(), 300); } });
+    if (surCell) void natif.addListener('ouvrir', (o) => ouvrir(o.page));
+  },
+  expirations() { if (surCell) void natif.expirations({ avis: avisExpiration(inventaire.articles) }).catch(() => {}); },
   /** À refaire à chaque changement de sac. Sans sac, retire l'avis. */
   async suivre() {
     if (!surCell) return;
