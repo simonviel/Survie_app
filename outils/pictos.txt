@@ -143,3 +143,9 @@ etat-aide = m:lifebuoy
 appel = m:account-group+m:help-circle
 signal = m:message-text+m:key-variant
 annoncer = m:bullseye-arrow
+# Trajets en auto
+petites-routes = m:routes
+sans-autoroute = m:highway/
+autoroute = m:highway
+route-bloquee = m:boom-gate
+garder-trajet = m:map+m:content-save

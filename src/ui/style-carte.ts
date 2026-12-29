@@ -23,8 +23,11 @@ export const traitsTrous = (l: Trou[]): any => ({ type: 'FeatureCollection', fea
 
 export const ligneTrace = (l: PointTrace[]): any => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: l.length > 1 ? l.map(([, lat, lon]) => [lon, lat]) : [] } });
 
+export interface RouteTracee { ligne: [number, number][]; choisie: boolean }
+export const ligneRoutes = (l: RouteTracee[]): any => ({ type: 'FeatureCollection', features: [...l].sort((a, b) => +a.choisie - +b.choisie).map((r) => ({ type: 'Feature', properties: { choisie: r.choisie }, geometry: { type: 'LineString', coordinates: r.ligne.length > 1 ? r.ligne : [] } })) });
+
 /** Carte de terrain : l'eau, le bois et les chemins ressortent plus que les commerces. */
-export function styleCarte(sombre: boolean, relief: { ombre: string; courbes: string }, zones: Zone[], lesTrous: Trou[], chemin: PointTrace[] = []): StyleSpecification {
+export function styleCarte(sombre: boolean, relief: { ombre: string; courbes: string }, zones: Zone[], lesTrous: Trou[], chemin: PointTrace[] = [], routes: RouteTracee[] = []): StyleSpecification {
   const c = sombre
     ? { mer: '#1f4d6b', terre: '#18282c', bois: '#1d4034', bati: '#263c42', route: '#5a7178', route2: '#b99a4b', sentier: '#e0a45a', texte: '#dce8e4', halo: '#10201f', eau: '#7fb8d6', limite: '#54707a', secours: '#ff8a75', courbe: '#a98b66', ombre: '#04090a', clair: '#48656b' }
     : { mer: '#a9d0e3', terre: '#f1f4ee', bois: '#cfe3c6', bati: '#d9d6cf', route: '#ffffff', route2: '#f3c04c', sentier: '#a1480c', texte: '#13231f', halo: '#ffffff', eau: '#1d5f8a', limite: '#7d8b8a', secours: '#b3261e', courbe: '#a9805a', ombre: '#5c6b5f', clair: '#ffffff' };
@@ -40,6 +43,7 @@ export function styleCarte(sombre: boolean, relief: { ombre: string; courbes: st
       zones: { type: 'geojson', data: contours(zones) },
       trous: { type: 'geojson', data: traitsTrous(lesTrous) },
       chemin: { type: 'geojson', data: ligneTrace(chemin) },
+      routes: { type: 'geojson', data: ligneRoutes(routes), attribution: 'Routes : Overture Maps' },
       tuiles: { type: 'vector', tiles: ['hors://{z}/{x}/{y}'], minzoom: 0, maxzoom: 14, sparse: true, attribution: '© OpenMapTiles © OpenStreetMap, OpenFreeMap' },
       ombre: { type: 'raster-dem', tiles: [relief.ombre], encoding: 'terrarium', tileSize: 256, minzoom: 7, maxzoom: 12, attribution: 'Relief : Mapzen, USGS, Ressources naturelles Canada' },
       courbes: { type: 'vector', tiles: [relief.courbes], minzoom: 10, maxzoom: 14, sparse: true },
@@ -63,6 +67,7 @@ export function styleCarte(sombre: boolean, relief: { ombre: string; courbes: st
       ligne('frontiere-prov', ['<=', ['get', 'admin_level'], 4], c.limite, 1.2, { 'line-dasharray': [5, 3] }, 'boundary'),
       { id: 'zone', type: 'line', source: 'zones', filter: ['get', 'complet'], paint: { 'line-color': c.sentier, 'line-width': 3 } },
       { id: 'zone-partielle', type: 'line', source: 'zones', filter: ['!', ['get', 'complet']], paint: { 'line-color': c.sentier, 'line-width': 2, 'line-dasharray': [3, 3] } },
+      ...([[false, sombre ? '#8fa6ad' : '#6d7f86', 4], [true, '#2f7bff', 7]] as const).map(([v, col, w]) => ({ id: v ? 'route-choisie' : 'route-autre', type: 'line', source: 'routes', filter: ['==', ['get', 'choisie'], v], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': col, 'line-width': w, 'line-opacity': 0.9 } }) as LayerSpecification),
       { id: 'chemin', type: 'line', source: 'chemin', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#2f7bff', 'line-width': 5, 'line-opacity': 0.85 } },
       texte('nom-rue', 'transportation_name', null, 12, c.texte, { 'symbol-placement': 'line' }, 13),
       texte('altitude', 'contours', ['>', ['get', 'level'], 0], 11, c.courbe, { 'symbol-placement': 'line', 'text-field': ['concat', ['to-string', ['get', 'ele']], ' m'] }, 11, 'courbes'),

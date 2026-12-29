@@ -70,7 +70,7 @@ try {
   await clic(p, '[data-a="envoyer-position"]'); verifier('position partagée', partages.some((x) => /45\.50/.test(x)));
   await clic(p, '[data-a="point-ici"]'); await p.type('#point input[name=nom]', 'Chalet'); await clic(p, '#point button.principal');
   await va(p, '#/'); await clic(p, '[data-v="bugout"]'); await att(300);
-  verifier('itinéraire dans Plans', !!(await p.$('a[href^="https://maps.apple.com/?daddr=45.50"]'))); await photo(p, 'bugout');
+  verifier('itinéraire calculé dans l’app', !!(await p.$('a[href^="#/carte/route/45.50"]'))); await photo(p, 'bugout');
   await va(p, '#/coffre'); await p.type('[name=phrase]', PHRASE); await clic(p, '#coffre-ouvrir button'); await att(1500);
   verifier('hors ligne : coffre rouvert', /Essai/.test(await texte(p)));
   verifier('aucun débordement', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

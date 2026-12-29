@@ -19,6 +19,7 @@ export function noterFix(p: Pos & { precision: number; temps: number }) {
 }
 
 let montre: string | null = null;
+let rapide = false;
 let declinaison = 0;
 
 export async function demarrerGps(): Promise<void> {
@@ -31,7 +32,23 @@ export async function demarrerGps(): Promise<void> {
       const p = await Geolocation.requestPermissions({ permissions: ['location'] });
       if (p.location !== 'granted') throw new Error('Permission de position refusée. Active-la dans les réglages Android de l’app.');
     }
-    montre = await Geolocation.watchPosition({ enableHighAccuracy: true, timeout: 60000, maximumAge: 5000 }, (p, e) => {
+    await veillerPosition();
+  } catch (e) {
+    gps.actif = false;
+    gps.erreur = (e as Error).message || 'Le GPS ne répond pas. Vérifie que la position est activée.';
+  }
+  avertir();
+}
+/** En auto, un relevé par seconde. Sans « interval », Android peut n'en donner qu'un par minute. */
+export async function precipiterGps(oui: boolean) {
+  if (rapide === oui) return;
+  rapide = oui;
+  if (!montre) return;
+  await Geolocation.clearWatch({ id: montre }); montre = null;
+  try { await veillerPosition(); } catch (e) { gps.actif = false; gps.erreur = (e as Error).message; avertir(); }
+}
+async function veillerPosition() {
+    montre = await Geolocation.watchPosition({ enableHighAccuracy: true, timeout: 60000, maximumAge: rapide ? 0 : 5000, ...(rapide ? { interval: 1000, minimumUpdateInterval: 500 } : {}) }, (p, e) => {
       if (p) {
         const c = p.coords;
         gps.fix = { lat: c.latitude, lon: c.longitude, precision: c.accuracy, temps: p.timestamp, cap: c.heading ?? null, vitesse: c.speed ?? null };
@@ -42,11 +59,6 @@ export async function demarrerGps(): Promise<void> {
       } else if (e) gps.erreur = (e as { code?: unknown }).code === 1 ? 'Position refusée. Autorise-la dans les réglages du téléphone (sur iPhone : Confidentialité, Service de localisation), puis rouvre l’app.' : 'Pas encore de signal GPS. Va dehors, loin des murs, et attends quelques minutes.';
       avertir();
     });
-  } catch (e) {
-    gps.actif = false;
-    gps.erreur = (e as Error).message || 'Le GPS ne répond pas. Vérifie que la position est activée.';
-  }
-  avertir();
 }
 
 export async function arreterGps() {

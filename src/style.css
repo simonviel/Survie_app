@@ -372,6 +372,27 @@ input[type='time'] { width: 100%; min-height: 3rem; }
 .autre-heure summary { padding: .7rem 0; font-weight: 600; } .autre-heure form { margin-top: .4rem; }
 .ou-prendre { display: flex; align-items: flex-start; gap: .55rem; margin-top: .55rem; padding: .5rem .7rem; border-radius: 10px; background: var(--surface); font-size: 1.05rem; line-height: 1.35; } .ou-prendre .ico { flex: none; width: 1.4rem; height: 1.4rem; margin-top: .05rem; color: var(--accent); } .ou-prendre b { font-weight: 600; }
 
+/* ---- Trajets en auto ---- */
+#route-haut { align-self: stretch; }
+.guide-haut { display: flex; align-items: center; gap: 1rem; padding: .8rem 1rem; background: #0b3d2a; color: #fff; } .guide-haut.cherche { background: #7a3b00; }
+.guide-haut span { min-width: 0; } .guide-haut b { display: block; font: 600 1.75rem/1.05 var(--condense); } .guide-haut b.grand { font-size: 3rem; } .guide-haut strong { display: block; font: 600 1.6rem/1.1 var(--condense); overflow-wrap: anywhere; } .guide-haut small { color: #fff; font-size: 1.1rem; }
+.virage { flex: none; width: 5rem; height: 5rem; }
+.route-panneau { display: grid; gap: .6rem; padding: .8rem 1rem 1rem; background: var(--surface); max-height: 62vh; overflow-y: auto; border-radius: 18px 18px 0 0; --pf: var(--surface); }
+.route-panneau h2 { font-size: 1.6rem; } .route-panneau .note a { font-weight: 600; }
+.route-styles, .route-choix, .route-gestes { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .4rem; }
+.route-styles button, .route-gestes button { flex-direction: column; gap: .15rem; min-height: 4rem; padding: .35rem .1rem; font: 600 1rem/1.05 var(--condense); text-align: center; } .route-panneau .picto { width: 2rem; height: 2rem; } .route-gestes .ico { width: 2rem; height: 2rem; padding: .2rem; }
+.route-choix button { flex-direction: column; gap: 0; min-height: 3.4rem; padding: .3rem .1rem; } .route-choix b { font: 600 1.2rem/1.1 var(--condense); white-space: nowrap; } .route-choix small { font-size: .85rem; }
+.route-styles [aria-pressed='true'], .route-choix [aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--sur-accent); --pf: var(--accent); } .route-choix [aria-pressed='true'] small { color: inherit; }
+.route-gestes .rouge { --pf: var(--urgent); } .partir { min-height: 3.6rem; font-size: 1.35rem; }
+.guide-reste { display: grid; grid-template-columns: 1fr 1fr; } .guide-reste b { display: block; font: 600 1.9rem/1.05 var(--condense); }
+.guide-bas .route-gestes button { min-height: 4.75rem; }
+.menace { display: flex; align-items: center; justify-content: space-between; gap: .6rem; } .menace button { color: var(--texte); min-height: 2.75rem; }
+.marque.pont, .marque.bloque { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; min-height: 0; padding: .3rem; border-radius: 50%; background: #0b2a66; } .marque.bloque { background: #a51d14; --pf: #a51d14; } .marque.pont svg, .marque.bloque svg { width: 100%; height: 100%; }
+.marque.arrivee { background: #0b3d2a; }
+.route-plaque { background: #a51d14; color: #fff; --pf: #a51d14; }
+.route-liste { list-style: none; } .route-liste li { display: grid; grid-template-columns: 2.4rem 1fr auto; align-items: center; gap: .8rem; padding: .5rem 0; border-top: 1px solid var(--trait); } .route-liste .virage { width: 2.2rem; height: 2.2rem; } .route-liste b, .route-liste span small { display: block; }
+#ou-aller { width: 100%; }
+
 /* En mission */
 .limite { display: grid; justify-items: center; gap: .15rem; padding: .7rem 1rem .8rem; border-radius: 14px; background: var(--surface); text-align: center; } .limite b { font: 600 3.4rem/1 var(--condense); color: var(--accent); } .limite small { font-size: 1rem; }
 .limite.bientot { background: var(--accent); } .limite.bientot * { color: var(--sur-accent); } .limite.tard { background: var(--urgent); } .limite.tard * { color: var(--sur-urgent); }

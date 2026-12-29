@@ -9,12 +9,16 @@ import android.content.Context
 import android.content.Intent
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.media.AudioAttributes
+import android.speech.tts.TextToSpeech
+import android.view.WindowManager
 import androidx.core.app.NotificationCompat
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
+import java.util.Locale
 
 /** Avis à heure dite, un par sujet : 6 demi-tour, 7 rendez-vous radio, 100 et plus un proche. */
 class AvisOutils : BroadcastReceiver() {
@@ -74,7 +78,49 @@ class OutilsPlugin : Plugin() {
         call.resolve()
     }
 
+    private var voix: TextToSpeech? = null
+    private var voixPrete: Boolean? = null
+    private val enAttente = mutableListOf<PluginCall>()
+
+    /** Lit une phrase avec la voix française du téléphone. « oui » est faux s'il n'en a pas : l'appelant fait sonner. */
+    @PluginMethod
+    fun dire(call: PluginCall) {
+        activity.runOnUiThread {
+            if (voixPrete != null) { parler(call); return@runOnUiThread }
+            enAttente.add(call)
+            if (voix == null) voix = TextToSpeech(context) { etat -> activity.runOnUiThread {
+                voixPrete = etat == TextToSpeech.SUCCESS && choisirVoix()
+                enAttente.forEach { parler(it) }
+                enAttente.clear()
+            } }
+        }
+    }
+    /** Une voix française déjà sur le téléphone, jamais une voix qui passe par Internet. */
+    private fun choisirVoix(): Boolean {
+        val v = voix ?: return false
+        val sur = try { v.voices.orEmpty().filter { it.locale.language == "fr" && !it.isNetworkConnectionRequired && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features } } catch (_: Exception) { emptyList() }
+        val ok = sur.maxByOrNull { (if (it.locale.country == "CA") 1000 else 0) + it.quality }?.let { v.setVoice(it) == TextToSpeech.SUCCESS }
+            ?: (v.setLanguage(Locale.CANADA_FRENCH) >= TextToSpeech.LANG_AVAILABLE)
+        v.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+        return ok
+    }
+    private fun parler(call: PluginCall) {
+        val oui = voixPrete == true && voix?.speak(call.getString("texte").orEmpty(), TextToSpeech.QUEUE_FLUSH, null, "guidage") == TextToSpeech.SUCCESS
+        call.resolve(JSObject().put("oui", oui))
+    }
+
+    /** Garde l'écran allumé pendant le guidage. */
+    @PluginMethod
+    fun veiller(call: PluginCall) {
+        val oui = call.getBoolean("oui") ?: false
+        activity.runOnUiThread {
+            if (oui) activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            call.resolve()
+        }
+    }
+
     override fun handleOnDestroy() {
+        voix?.shutdown(); voix = null; voixPrete = null
         tour++
         allumee?.let { try { appareil.setTorchMode(it, false) } catch (_: Exception) { } }
     }
