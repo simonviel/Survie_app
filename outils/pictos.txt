@@ -149,3 +149,7 @@ sans-autoroute = m:highway/
 autoroute = m:highway
 route-bloquee = m:boom-gate
 garder-trajet = m:map+m:content-save
+vehicules = m:car-side+m:gas-station
+a-pied = m:walk
+a-velo = m:bike
+en-auto = m:car-side

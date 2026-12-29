@@ -41,6 +41,7 @@ const TRAJET: Choix = { p: 'trajet', n: 'Mes pas', h: '#/trajet', mots: 'trajet 
 const PLAN: Choix = { p: 'plan', n: 'Point de rencontre', h: '#/plan', mots: 'plan familial ralliement rendez-vous' };
 const PROCHES: Choix = { p: 'proches', n: 'Mes proches', h: '#/proches', mots: 'partage setup position conjointe' };
 const ROUTE: Choix = { p: 'petites-routes', n: 'Petites routes', h: '#/route', mots: 'trajet auto itinéraire navigation guidage éviter autoroute pont bloqué détour' };
+const VEHICULES: Choix = { p: 'vehicules', n: 'Mes véhicules', h: '#/vehicules', mots: 'auto camion essence consommation réservoir plein autonomie bidon litres' };
 const VISEE: Choix = { p: 'visee', n: 'Situer un point', h: '#/outils/visee', mots: 'trianguler fumée tour' };
 const JE_SUIS: Choix = { p: 'envoyer-position', n: 'Envoyer où je suis', a: 'envoyer-position', mots: 'position gps coordonnées' };
 
@@ -82,7 +83,7 @@ const TOUS: Record<Exclude<Mode, 'mission'>, Theme[]> = {
     { id: 'soigner', nom: 'Soigner', p: 'soins', ton: 'soins', choix: g('plaie', 'bandages', 'fracture', 'engelure', 'brulure', 'tique') },
     { id: 'signaler', nom: 'À l’aide', p: 'sirene', ton: 'soins', choix: [
       { p: 'lampe-sos', n: 'Lampe SOS', a: 'lampe', v: 'sos' }, { p: 'sifflet', n: 'Sifflet', a: 'sifflet' }, { p: 'lumiere', n: 'Lampe', a: 'lampe', v: 'fixe' }, JE_SUIS, ...g('signaux')] },
-    { id: 'auto', nom: 'Auto', p: 'auto-theme', ton: 'outil', choix: [ROUTE, ...g('auto', 'crevaison', 'auto-panne'), { ...LIEUX, n: 'Essence, garage' }] },
+    { id: 'auto', nom: 'Auto', p: 'auto-theme', ton: 'outil', choix: [ROUTE, VEHICULES, ...g('auto', 'crevaison', 'auto-panne'), { ...LIEUX, n: 'Essence, garage' }] },
   ],
 };
 /** En mission, l'écran porte déjà la direction, les autres et les dangers : six carreaux suffisent. */

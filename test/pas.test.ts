@@ -34,3 +34,6 @@ it('reçues : rangées par personne, la bonne arrivée, et visibles comme derni�
   expect(arriveeEstimee(v.route['c:ab'].positions, but)! / MIN).toBeCloseTo(le(17, 30) / MIN, 0); expect(arriveeEstimee(v.route['c:ab'].positions.slice(1), but)).toBeNull();
   expect(positionsRecues(l, { cle: 'ab', nom: 'Alex', type: 1 } as never)).toMatchObject({ pos: { lon: -73.5 }, temps: le(17, 15) });
 });
+it('à vélo et en auto, des endroits plus espacés', () => {
+  expect(jalons(3000, 'velo')).toEqual([1500]); expect(jalons(3000, 'auto')).toEqual([]); expect(jalons(100_000, 'auto')).toEqual([75_000, 50_000, 25_000, 12_500, 6300]);
+});

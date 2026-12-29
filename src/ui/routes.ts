@@ -13,6 +13,7 @@ import type { Bbox } from '../lib/tuiles';
 import type * as CarteUI from './carte';
 import { Brut, entete, html, ico } from './html';
 import { picto } from './menu';
+import { essencePour } from './vehicules';
 
 /** Trajets en auto calculés sur le cell, et guidage virage par virage. Tout sans réseau. */
 interface Lien { avis: (t: string) => void; aller: (h: string) => void; feuille: (c: Brut) => void; fermer: () => void; confirmer: (e: HTMLElement) => boolean; /** Dangers connus : les miens et ceux des autres. */ dangers: () => { nom: string; pos: Pos }[]; /** Vrai si la carte détaillée de cet endroit est sur le cell. */ couvert: (p: Pos) => boolean }
@@ -256,6 +257,7 @@ function basPlan(): Brut {
     ${e.calcul ? html`<p class="note" role="status">${estRecent(gps.fix) ? 'Je cherche les chemins…' : 'Je cherche ta position…'}</p>` : e.erreur ? html`<p class="alerte">${e.erreur}</p><button class="large" data-a="route-encore">Réessayer</button>` : ''}
     ${t && !e.calcul ? html`<div class="route-choix" role="group" aria-label="Trajets">${e.trajets.map((x, i) => html`<button data-a="route-choisir" data-v="${i}" aria-pressed="${i === e.choisi}"><b>${heures(x.minutes)}</b><small>${fmtDistance(x.metres)}</small></button>`)}</div>
       <p class="note">${[t.autoroute > 500 ? `${fmtDistance(t.autoroute)} d’autoroute` : 'Aucune autoroute', t.nonPave > 500 ? `${fmtDistance(t.nonPave)} non pavés` : ''].filter(Boolean).join(', ')}.${hors < 90 ? html` <a href="#/carte/zones">Carte détaillée : ${hors} % du chemin.</a>` : ''}</p>
+      ${essencePour(t.metres)}
       ${menaces.map((m) => html`<p class="alerte menace">${m.nom} sur ce chemin <button data-a="route-danger" data-v="${m.i}">Éviter</button></p>`)}
       <div class="route-gestes"><button data-a="route-viser">${picto('route-bloquee')}<span>Bloquer</span></button><button data-a="${gardee ? 'route-oublier' : 'route-garder'}" aria-pressed="${gardee}">${picto('garder-trajet')}<span>${gardee ? 'Gardé' : 'Garder'}</span></button><button data-a="route-etapes">${picto('liste')}<span>Étapes</span></button><button data-a="route-gpx">${ico('envoyer')}<span>Envoyer</span></button></div>
       <button class="principal large partir" data-a="route-partir">${ico('fleche', true)}Partir</button>` : ''}</div>`;

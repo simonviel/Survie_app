@@ -61,6 +61,7 @@ import { ecrireHeures, lireHeures, prochainRdv } from './lib/rdv-radio';
 import { signaux } from './lib/signaux';
 import { ACTIONS_OUTILS, boutonsSignaux, brancherOutils, majOutils, quitterOutils, saisieOutils, vueOutils } from './ui/outils';
 import { ACTIONS_ROUTES, brancherRoutes, guidageActif, lienRoute, ouvrirRoute, quitterRoute, vueRoute } from './ui/routes';
+import { ACTIONS_VEHICULES, brancherVehicules, resumeVehicules, saisieVehicule, vueVehicules } from './ui/vehicules';
 import type * as CarteUI from './ui/carte';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
@@ -471,6 +472,7 @@ function vueInventaire(id?: string): Brut {
     ${inventaire.articles.length ? html`<input id="cherche" type="search" placeholder="Où est… lampe, piles, eau" aria-label="Chercher dans l’inventaire" value="${cherche}" autocomplete="off"><div id="trouvailles">${trouvailles()}</div>` : ''}
     <h2>Mes sacs</h2>${sacs.length ? html`<ul class="liste">${sacs.map(ligneSac)}</ul>` : html`<p class="note">Un sac par personne : à qui il est, où il est rangé, ce qu’il contient.</p>`}<button class="large" data-a="contenant" data-c="sac">Ajouter un sac</button>
     <h2>Mes lieux</h2><ul class="liste">${lieux.map(ligneLieu)}</ul><button class="large" data-a="contenant" data-c="lieu">Ajouter un lieu</button>
+    ${resumeVehicules()}
     ${listeRemplacer(inventaire.aRemplacer())}
     ${b.manquants.length ? html`<section class="phase"><h2>Ce qui manque à la maison<small>${b.lignes.length - b.manquants.length} sur ${b.lignes.length} en place</small></h2>${listeManque(b)}</section>` : html`<p class="note">Rien ne manque à la maison pour ${enJours(r.jours)}.</p>`}
     ${ecartes.length ? html`<h2>Pas pour toi</h2><ul class="liste">${ecartes.map((e) => html`<li><button class="ligne" data-a="reprendre" data-v="${e.id}"><span>${e.nom}</span><small>Remettre</small></button></li>`)}</ul>` : ''}
@@ -1189,7 +1191,7 @@ function dessiner(garderDefil = false) {
   if (r === 'carte') { void montrerCarte(a, b, route()[3], route()[4]); return; }
   $('#carte').hidden = true; quitterRoute();
   if (!garderDefil) fermer();
-  const vues: Record<string, () => Brut> = { '': vueOuverture, preparation: vueAccueil, panne: vueAccueil, bugout: vueAccueil, mission: vueMission, listes: () => vueListes(a), lieux: vueLieux, route: vueRoute, trajet: vueTrajet, plan: () => vuePlan(a), proches: () => vueMesProches(a), guides: () => vueGuides(a), guide: () => vueGuide(a), urgence: vueUrgence, sinistres: vueSinistres, intention: () => vueIntention(a, b), outils: () => vueOutils(a), journal: vueJournal, fiche: vueFiche, livres: vueLivres, radio: vueRadio, inventaire: () => vueInventaire(a), sacs: vueSacs, coffre: () => vueCoffre(a), famille: () => vueFamille(a), messages: () => vueMessages(a ?? 'loin', b) };
+  const vues: Record<string, () => Brut> = { '': vueOuverture, preparation: vueAccueil, panne: vueAccueil, bugout: vueAccueil, mission: vueMission, listes: () => vueListes(a), lieux: vueLieux, route: vueRoute, vehicules: vueVehicules, trajet: vueTrajet, plan: () => vuePlan(a), proches: () => vueMesProches(a), guides: () => vueGuides(a), guide: () => vueGuide(a), urgence: vueUrgence, sinistres: vueSinistres, intention: () => vueIntention(a, b), outils: () => vueOutils(a), journal: vueJournal, fiche: vueFiche, livres: vueLivres, radio: vueRadio, inventaire: () => vueInventaire(a), sacs: vueSacs, coffre: () => vueCoffre(a), famille: () => vueFamille(a), messages: () => vueMessages(a ?? 'loin', b) };
   v.innerHTML = (vues[r] ?? vueOuverture)().s;
   if (viseur) { $('#viseur')?.append(viseur.video); void viseur.video.play().catch(() => {}); }
   v.scrollTop = garderDefil ? y : 0;
@@ -1278,7 +1280,7 @@ const ACTIONS: Record<string, Action> = {
   'position-maintenant': () => position.envoyer(),
   'je-pars': () => { mode = 'bugout'; setPref('mode', mode); aller('#/listes/bugout'); },
   ...ACTIONS_OUTILS, ...ACTIONS_JOURNAL, ...ACTIONS_INTENTIONS, ...ACTIONS_MISSION, ...ACTIONS_APPEL,
-  ...ACTIONS_ROUTES,
+  ...ACTIONS_ROUTES, ...ACTIONS_VEHICULES,
   'qr-lire': () => lireCamera(),
   'qr-fin': () => { finQr(); dessiner(); },
   'partage-renvoyer': async () => { if (!(await partager(enMessage(fichierPret)))) await envoyerTexte(enMessage(fichierPret), 'Message copié. Colle-le dans Messenger.'); },
@@ -1435,6 +1437,7 @@ document.addEventListener('submit', async (ev) => {
     inventaire.enregistrer({ ...particulier, ...(v ? { volume: v, format: enLitres(v) } : {}), eau: d.type === 'eau' && d.eau !== 'boire' ? (d.eau as UsageEau) : undefined, emporte, type: d.type, nom: d.nom.trim() || inventaire.essentiel(d.type)?.nom || 'Sans nom', qte, expire: d.expire || undefined, dans: avant ? avant.dans : d.dans ?? f.dataset.dans }, f.dataset.id);
     fermer(); dessiner(true);
   }
+  else if (f.id === 'vehicule') saisieVehicule(f);
   else if (f.id === 'aliment') {
     const e = lireEtiquette(), qte = lireQuantite(d.qte);
     if (!e || qte === null) { avis('Écris les calories et le nombre en chiffres, par exemple 220 ou 1,5.'); return; }
@@ -1561,6 +1564,7 @@ brancherAppel({ radio, avis, aller, fermer, confirmer, dessiner: () => dessiner(
 radio.surAppel = surAppel; radio.surTexte = (m) => void surTexte(m);
 radio.surIntention = surIntention;
 brancherRoutes({ avis, aller, feuille, fermer, confirmer, dangers: () => [...points.filter((p) => p.genre === 'danger').map((p) => ({ nom: p.nom, pos: p })), ...recus().map((d) => ({ nom: d.quoi, pos: d.pos }))], couvert: (p) => couvre(listeZones, p) });
+brancherVehicules({ avis, feuille, fermer, confirmer, redessiner: () => dessiner(true), froid: () => cetteSaison() === 'froid', ilYA });
 brancherOutils({ redessiner: () => dessiner(true), avis, dest, aller });
 surGps(() => { if (Date.now() - tGps < 500) return; tGps = Date.now(); if (route()[0] === 'outils') { if (gps.fix && document.querySelector('[data-a="outils-gps"]')) dessiner(true); else majOutils(); return; } if (route()[0] === 'carte') majBarre(); else if (surAccueil()) majIci(); });
 setInterval(() => { if (route()[0] === 'panne' && debutPanne && !document.hidden) { const s = $('.chrono'); if (s) s.outerHTML = tetePanne().s; } }, 30000);

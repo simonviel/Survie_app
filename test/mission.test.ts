@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} }); vi.stubGlobal('window', new EventTarget());
 import { active, aRepondre, enRetardRetour, intentions, lireIntention, texteEta, texteIntention, texteQuestion, texteSuite, type Intention } from '../src/lib/intention';
 import { dangers, estDanger, lireDanger, texteDanger, texteFini } from '../src/lib/danger';
-import { choixEta, dureeRetour, finBatterie, limiteTour, minutesAPied } from '../src/lib/mission';
+import { choixEta, dureeRetour, finBatterie, limiteTour, minutesVers, vitesseReelle } from '../src/lib/mission';
 import type { PointTrace } from '../src/lib/trace';
 import type { Message } from '../src/lib/radio';
 const { positionsRecues } = await import('../src/lib/position');
@@ -56,5 +56,10 @@ it('batterie et durée du retour', () => {
   // Un kilomètre en 15 minutes, puis une heure d'arrêt : le retour prend 15 minutes, pas 1 h 15.
   const l: PointTrace[] = Array.from({ length: 11 }, (_, n) => [le(14) + n * 90_000, 45 + (n * 100) / 111195, -73]); l.push([l[10][0] + H, l[10][1] + 10 / 111195, -73]);
   expect(dureeRetour(l, 1010)! / MIN).toBeCloseTo(15.4, 0); expect(dureeRetour(l.slice(0, 1), 0)).toBeNull();
-  expect(minutesAPied(500)).toBe(10); expect(choixEta(12, [5, 10, 15, 30])).toBe(15); expect(choixEta(90, [5, 10, 15, 30])).toBe(30);
+  expect(minutesVers(500, 4)).toBe(10); expect(minutesVers(3000, 15)).toBe(16); expect(minutesVers(3000, 50)).toBe(5); expect(choixEta(12, [5, 10, 15, 30])).toBe(15); expect(choixEta(90, [5, 10, 15, 30])).toBe(30);
+});
+it('la vraie vitesse remplace la vitesse prévue, sans les arrêts', () => {
+  const t = (m: number, metres: number) => [m * 6e4, 45.5 + metres / 111195, -73.5] as [number, number, number], marche = Array.from({ length: 21 }, (_, i) => t(i, i * 90));
+  expect(vitesseReelle(marche, 'pied')).toBeCloseTo(5.4, 1); expect(vitesseReelle([...marche, t(80, 1800), t(90, 2700)], 'pied')).toBeGreaterThan(4.5); expect(vitesseReelle(marche.slice(0, 3), 'pied')).toBeNull();
+  expect(vitesseReelle(Array.from({ length: 31 }, (_, i) => t(i, i * 1000)), 'auto')).toBeCloseTo(60, 0);
 });

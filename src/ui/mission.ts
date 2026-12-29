@@ -4,7 +4,7 @@ import { cap, direction, distance, fmtDistance, fmtPos, type Pos } from '../lib/
 import { demarrerGps, gps, surGps } from '../lib/gps';
 import { aRepondre, idIntention, lireIntention, numeroAvis, texteEta, textePas, texteQuestion, texteSuite, viennent, type Vue } from '../lib/intention';
 import { soleil } from '../lib/marche';
-import { choixEta, dureeRetour, finBatterie, limiteTour, minutesAPied, type Batterie, type Limite } from '../lib/mission';
+import { choixEta, dureeRetour, finBatterie, limiteTour, minutesVers, MOYENS, vitesseReelle, type Batterie, type Limite, type Moyen } from '../lib/mission';
 import { arriveeEstimee, avancer, ecart, jalons, suivre, type Suivi } from '../lib/pas';
 import { effacerPoint, garderPoint, points, type Point } from '../lib/points';
 import { MAX_GENS } from '../lib/position';
@@ -17,12 +17,13 @@ import { surWeb } from '../lib/web';
 import { actives, heure, lesIntentions, LIVRE, moment, nomFil, partir, quoi, symbole } from './intentions';
 import { attente, clesAttente } from './appel';
 import { Brut, html, ico } from './html';
+import { picto } from './menu';
 
 /** En mission : où je vais, quand revenir, où en sont les autres, et ce qu'il y a de dangereux autour. */
 interface Lien { radio: Radio; avis: (t: string) => void; aller: (h: string) => void; feuille: (c: Brut) => void; fermer: () => void; confirmer: (e: HTMLElement) => boolean; redessiner: () => void; tete: () => Brut; tuiles: () => Brut }
 let l: Lien;
 /** cle : l'intention suivie, vide si je suis parti sans l'annoncer. */
-interface Sortie { cle: string; depart: number; pile: Batterie | null; metres: number; /** Le point de contrôle a déjà été proposé. */ passe: boolean; rentre: boolean; /** Heure de l'avis déjà demandé à Android. */ alarme: number; /** Dire où je suis en chemin. */ partage?: boolean; suivi?: { but: string; s: Suivi } | null; /** Le dernier envoi : rendu à combien, sur combien. */ dit?: { t: number; ok: number; sur: number } }
+interface Sortie { moyen?: Moyen; cle: string; depart: number; /** Depuis quand on se déplace ainsi. */ debut?: number; pile: Batterie | null; metres: number; /** Le point de contrôle a déjà été proposé. */ passe: boolean; rentre: boolean; /** Heure de l'avis déjà demandé à Android. */ alarme: number; /** Dire où je suis en chemin. */ partage?: boolean; suivi?: { but: string; s: Suivi } | null; /** Le dernier envoi : rendu à combien, sur combien. */ dit?: { t: number; ok: number; sur: number } }
 export let sortie = pref<Sortie | null>('sortie', null);
 const garder = (s: Sortie | null) => { sortie = s; setPref('sortie', s); };
 const changer = (x: Partial<Sortie>) => { if (sortie) garder({ ...sortie, ...x }); };
@@ -31,6 +32,12 @@ const dans = (t: number) => { const m = Math.round((t - Date.now()) / MIN); retu
 const duree = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`);
 const ou = (p: Pos) => (gps.fix ? `${fmtDistance(distance(gps.fix, p))} au ${direction(cap(gps.fix, p))}` : fmtPos(p));
 
+const MODES: [Moyen, 'a-pied' | 'a-velo' | 'en-auto', string][] = [['pied', 'a-pied', 'À pied'], ['velo', 'a-velo', 'À vélo'], ['auto', 'en-auto', 'En auto']];
+const moyen = (): Moyen => sortie?.moyen ?? pref<Moyen>('moyen', 'pied');
+/** La vitesse prévue, puis la vraie dès que le chemin parcouru la dit. */
+const kmh = () => (sortie && sortie.moyen === moyen() ? vitesseReelle(trace.points.filter((p) => p[0] >= (sortie!.debut ?? sortie!.depart)), moyen()) : null) ?? MOYENS[moyen()].kmh;
+const minutes = (m: number) => minutesVers(m, kmh());
+function blocMoyen(): Brut { return html`<div class="route-styles moyens" role="group" aria-label="Comment tu te déplaces">${MODES.map(([m, p, n]) => html`<button data-a="mission-moyen" data-v="${m}" aria-pressed="${m === moyen()}">${picto(p)}<span>${n}</span></button>`)}</div>`; }
 /** L'intention suivie; null si je suis parti sans l'annoncer ou si elle est finie. */
 export const laMission = (): Vue | null => (sortie?.cle ? lesIntentions().find((v) => v.cle === sortie!.cle) ?? null : null);
 /** Ce que la boussole vise en mission. En rentrant, c'est le chemin du retour ou le repli. */
@@ -55,14 +62,14 @@ void (navigator as { getBattery?: () => Promise<{ level: number; charging: boole
 function limite(): Limite | null {
   if (!sortie || sortie.rentre) return null;
   const v = laMission(), f = gps.fix, rendu = !!v && !!f && distance(f, v.pos) < SUR_PLACE, lt = trace.points, r = rendu && lt.length > 1 ? retourVers(lt, f!) : null;
-  return limiteTour({ depart: sortie.depart, noir: f ? soleil(sortie.depart, f)?.noir ?? null : null, retour: v?.retour ?? null, batterie: charge ? null : finBatterie(sortie.pile, pile), duree: rendu ? (r && dureeRetour(lt, r.reste)) ?? minutesAPied(0) * MIN + (Date.now() - sortie.depart) : null });
+  return limiteTour({ depart: sortie.depart, noir: f && moyen() !== 'auto' ? soleil(sortie.depart, f)?.noir ?? null : null, retour: v?.retour ?? null, batterie: charge ? null : finBatterie(sortie.pile, pile), duree: rendu ? (r && dureeRetour(lt, r.reste, moyen())) ?? MIN + (Date.now() - sortie.depart) : null });
 }
 const POURQUOI = (x: Limite) => (x.cause === 'noirceur' ? `Il fera noir à ${heure(x.fin)}` : x.cause === 'retour' ? `Tu as dit de retour à ${heure(x.fin)}` : `Ta batterie sera presque vide vers ${heure(x.fin)}`);
 function texteLimite(): Brut {
   if (!sortie) return html``;
   const x = limite(), v = laMission(), rendu = v && gps.fix && distance(gps.fix, v.pos) < SUR_PLACE, basse = pile && !charge && pile.niveau <= 0.15 ? html`<p class="alerte">Batterie à ${Math.round(pile.niveau * 100)} % : éteins l’écran entre deux regards.</p>` : '';
   if (sortie.rentre) return html`<div class="limite"><small>Tu rentres${v?.retour ? '. Attendu à' : ''}</small>${v?.retour ? html`<b>${heure(v.retour)}</b><small>${dans(v.retour)}</small>` : ''}</div>${basse}`;
-  if (!x) return html`<p class="note">Aucune heure limite : il fait déjà noir et tu n’as pas dit d’heure de retour.</p>${basse}`;
+  if (!x) return html`<p class="note">${moyen() === 'auto' ? 'Aucune heure limite : en auto, la noirceur ne compte pas, et tu n’as pas dit d’heure de retour.' : 'Aucune heure limite : il fait déjà noir et tu n’as pas dit d’heure de retour.'}</p>${basse}`;
   const tard = x.h < Date.now();
   return html`<div class="limite ${tard ? 'tard' : x.h - Date.now() < 15 * MIN ? 'bientot' : ''}"><small>${tard ? 'Reviens maintenant. C’était' : rendu ? 'Repars au plus tard à' : 'Demi-tour au plus tard à'}</small><b>${heure(x.h)}</b><small>${tard ? '' : `${dans(x.h)}. `}${POURQUOI(x)}</small></div>${basse}`;
 }
@@ -80,7 +87,7 @@ function reglerAlarme() {
 const avec = (v: Vue) => (v.moi ? viennent(v).map((e) => e.fil) : v.reponse?.quand && !v.reponse.perime ? [v.fil] : []);
 const loin = (v: Vue) => (gps.fix ? distance(gps.fix, v.pos) : null);
 export const enAttente = () => actives().flatMap((v) => aRepondre(v).map((x) => ({ v, ...x })));
-const boutonsEta = (v: Vue, fil: string) => { const d = loin(v), m = d === null ? null : minutesAPied(d), long = m !== null && m > ETAS.at(-1)! ? Math.ceil(m / 5) * 5 : 0, bon = m === null || d! < SUR_PLACE || long ? null : choixEta(m, ETAS); return html`<div class="etas">${ETAS.map((x) => html`<button class="${x === bon ? 'principal' : ''}" data-a="eta-dire" data-v="${x}>${v.cle}>${fil}"><b>${x}</b>min</button>`)}${long ? html`<button class="principal" data-a="eta-dire" data-v="${long}>${v.cle}>${fil}">${duree(long)}, à pied</button>` : html`<button class="${d !== null && d < SUR_PLACE ? 'principal' : ''}" data-a="eta-dire" data-v="0>${v.cle}>${fil}">Sur place</button>`}${v.moi ? '' : html`<button data-a="eta-plus" data-v="${v.cle}">Je ne viens plus</button>`}</div>${bon !== null ? html`<p class="note">À pied, il te reste environ ${duree(m!)}.</p>` : ''}`; };
+const boutonsEta = (v: Vue, fil: string) => { const d = loin(v), m = d === null ? null : minutes(d), long = m !== null && m > ETAS.at(-1)! ? Math.ceil(m / 5) * 5 : 0, bon = m === null || d! < SUR_PLACE || long ? null : choixEta(m, ETAS); return html`<div class="etas">${ETAS.map((x) => html`<button class="${x === bon ? 'principal' : ''}" data-a="eta-dire" data-v="${x}>${v.cle}>${fil}"><b>${x}</b>min</button>`)}${long ? html`<button class="principal" data-a="eta-dire" data-v="${long}>${v.cle}>${fil}">${duree(long)}, ${MOYENS[moyen()].mot}</button>` : html`<button class="${d !== null && d < SUR_PLACE ? 'principal' : ''}" data-a="eta-dire" data-v="0>${v.cle}>${fil}">Sur place</button>`}${v.moi ? '' : html`<button data-a="eta-plus" data-v="${v.cle}">Je ne viens plus</button>`}</div>${bon !== null ? html`<p class="note">${MOYENS[moyen()].mot[0].toUpperCase()}${MOYENS[moyen()].mot.slice(1)}, il te reste environ ${duree(m!)}.</p>` : ''}`; };
 const question = (x: { v: Vue; fil: string; pas: { metres: number | null; quand: number } }) => html`<section class="demande"><h2>${nomFil(x.fil)} demande ton ETA</h2><p>${quoi(x.v)}${x.pas.metres === null ? '' : `. À ${fmtDistance(x.pas.metres)} du but à ${heure(x.pas.quand)}`}</p>${boutonsEta(x.v, x.fil)}</section>`;
 export const questions = () => html`${attente()}${enAttente().map(question)}`;
 const rate = (e: EtatMsg) => e === 'echec' || e === 'sans-reponse';
@@ -97,7 +104,7 @@ const aProposer = (v: Vue) => { const g = avec(v); return g.length > 0 && proche
 const boutonDemander = (v: Vue) => html`<button class="large ${aProposer(v) ? 'principal' : ''}" data-a="eta-demander" data-v="${v.cle}">${ico('envoyer')}Demander l’ETA${proche(v) ? `, à ${fmtDistance(loin(v)!)} du but` : ''}</button>`;
 /** Ce que l'app propose, d'après la distance : des endroits, pas des minutes. */
 function blocPartage(v: Vue, n: number): Brut {
-  const s = sortie!, d = loin(v), total = s.partage && s.suivi ? s.suivi.s.total : d ?? 0, l0 = jalons(total).filter((x) => d === null || x < d), km = l0.map(fmtDistance);
+  const s = sortie!, d = loin(v), total = s.partage && s.suivi ? s.suivi.s.total : d ?? 0, l0 = jalons(total, moyen()).filter((x) => d === null || x < d), km = l0.map(fmtDistance);
   const quand = `${km.length ? `À ${km.length > 1 ? `${km.slice(0, -1).join(', ')} et ${km.at(-1)}` : km[0]} du but, puis à l’arrivée` : 'À l’arrivée'}. Jamais plus d’une fois aux ${ecart(n) / MIN} min.`;
   return html`<label class="case partage"><input type="checkbox" id="partage-pas" ${s.partage ? 'checked' : ''}><span><b>Dire où je suis en chemin</b><small>${quand}</small>${s.partage && s.dit ? html`<small class="${s.dit.ok < s.dit.sur ? 'alerte' : ''}">Dernier envoi à ${heure(s.dit.t)}, rendu à ${s.dit.ok} sur ${s.dit.sur}</small>` : ''}</span></label>`;
 }
@@ -106,7 +113,7 @@ async function direPas() {
   const v = laMission(), f = gps.fix, s = sortie; if (!s?.partage || s.rentre || !v || v.suite || (!v.moi && v.rentre) || !f || f.precision > 100 || Date.now() - f.temps > 3 * MIN) return;
   const gens = avec(v), but = `${v.pos.lat},${v.pos.lon}`; if (!gens.length) return;
   let texte = '';
-  if (s.suivi?.but !== but) { const n = suivre(f, v.pos, Date.now()); changer({ suivi: { but, s: n } }); texte = n.rendu ? texteEta(v, 0) : textePas(v, f, 0, f.temps); }
+  if (s.suivi?.but !== but) { const n = suivre(f, v.pos, Date.now(), moyen()); changer({ suivi: { but, s: n } }); texte = n.rendu ? texteEta(v, 0) : textePas(v, f, 0, f.temps); }
   else {
     const r = avancer(s.suivi.s, f, v.pos, Date.now(), gens.length);
     if (r.raison || r.s.ancre !== s.suivi.s.ancre) changer({ suivi: { but, s: r.s } });
@@ -123,7 +130,7 @@ function equipe(v: Vue): Brut {
     ${aProposer(v) ? '' : boutonDemander(v)}
     ${blocPartage(v, gens.length)}
     <details><summary>Dire où j’en suis</summary>${gens.length > 1 ? html`<div class="etas">${ETAS.map((x) => html`<button data-a="eta-dire" data-v="${x}>${v.cle}>"><b>${x}</b>min</button>`)}<button data-a="eta-dire" data-v="0>${v.cle}>">Sur place</button></div>` : boutonsEta(v, gens[0])}
-    <label>Proposer le point de contrôle à<select id="controle">${[200, 500, 1000, 2000].map((m) => html`<option value="${m}" ${m === sortie!.metres ? 'selected' : ''}>${fmtDistance(m)} du but</option>`)}</select></label></details>`;
+    <label>Proposer le point de contrôle à<select id="controle">${[...new Set([200, 500, 1000, 2000, ...(moyen() === 'pied' ? [] : [5000]), ...(moyen() === 'auto' ? [10_000] : []), sortie!.metres])].sort((a, b) => a - b).map((m) => html`<option value="${m}" ${m === sortie!.metres ? 'selected' : ''}>${fmtDistance(m)} du but</option>`)}</select></label></details>`;
 }
 
 // ------------------------------------------------------------------ Dangers
@@ -176,12 +183,13 @@ function choisir(): Brut {
     <a class="bouton large ${a.length ? '' : 'principal'}" href="#/intention">Annoncer où je vais</a><button class="large" data-a="mission-debut" data-v="">Partir sans l’annoncer</button>`;
 }
 export function vueMission(): Brut {
-  if (!sortie) return html`${questions()}${choisir()}<h2>Sur le terrain</h2>${l.tuiles()}`;
+  if (!sortie) return html`${questions()}${blocMoyen()}${choisir()}<h2>Sur le terrain</h2>${l.tuiles()}`;
   const v = laMission(), fini = v && !v.moi && (v.rentre || v.suite);
   return html`${questions()}
     ${sortie.cle && !v ? html`<p class="alerte">Cette mission n’est plus sur ce cell.</p>` : ''}${fini ? html`<p class="alerte">${v!.de} ${v!.suite === 'De retour' ? 'est de retour' : 'a annulé et rentre'}. N’y va pas pour rien.</p>` : ''}
     ${v ? html`<div class="mission-tete"><i class="plaque">${symbole(v.m)}</i><span><small>${v.moi ? moment(v) : `${v.de}, ${moment(v)}`}</small><h1>${quoi(v)}</h1></span></div>` : ''}
     ${v && !sortie.rentre && !fini && aProposer(v) ? boutonDemander(v) : ''}<div id="mission-limite">${texteLimite()}</div>${l.tete()}
+    ${blocMoyen()}
     ${v && !sortie.rentre && !fini ? equipe(v) : ''}
     <div class="deux"><button data-a="danger-signaler">${ico('danger')}Danger ici</button>${sortie.rentre ? '' : html`<button data-a="mission-rentrer">J’annule, je rentre</button>`}</div>
     <button class="large ${sortie.rentre || fini ? 'principal' : ''}" data-a="mission-fin">Je suis de retour</button>
@@ -200,11 +208,12 @@ export function majMission() {
   }
   for (const [s, c] of [['#mission-limite', texteLimite], ['#mission-dangers', autour]] as const) { const e = document.querySelector<HTMLElement>(s), t = c().s; if (e && e.dataset.vu !== t) { e.dataset.vu = t; e.innerHTML = t; } }
 }
+const controle = () => pref(`controle-${moyen()}`, moyen() === 'pied' ? pref('controle', 500) : MOYENS[moyen()].metres);
 /** Le trajet s'enregistre dès le départ : sans lui, pas de chemin du retour. */
 async function partirEnMission(cle: string) {
   if (!trace.actif && trace.points.length > 1) await trace.garder(`Trajet du ${new Date(trace.points[0][0]).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long' })}`);
   trace.revenir(null);
-  garder({ cle, depart: Date.now(), pile: pile && { ...pile, t: Date.now() }, metres: pref('controle', 500), passe: false, rentre: false, alarme: 0, partage: pref('partagePas', false), suivi: null });
+  garder({ cle, depart: Date.now(), pile: pile && { ...pile, t: Date.now() }, moyen: moyen(), debut: Date.now(), metres: controle(), passe: false, rentre: false, alarme: 0, partage: pref('partagePas', false), suivi: null });
   l.aller('#/mission'); l.redessiner();
   await rappel.permettre();
   try { if (!trace.actif) await trace.demarrer(); else await demarrerGps(); l.avis(surWeb ? 'C’est parti. Garde l’app ouverte à l’écran.' : 'C’est parti. Ton chemin s’enregistre, même écran éteint.'); } catch (e) { l.avis(`Ton chemin ne s’enregistre pas. ${(e as Error).message}`); }
@@ -214,6 +223,7 @@ async function partirEnMission(cle: string) {
 const trouver = (cle: string) => lesIntentions().find((v) => v.cle === cle);
 export const ACTIONS_MISSION: Record<string, (v: string, e: HTMLElement) => void | Promise<void>> = {
   'mission-debut': (cle) => partirEnMission(cle),
+  'mission-moyen': (m) => { setPref('moyen', m); if (sortie && sortie.moyen !== m) { changer({ moyen: m as Moyen, debut: Date.now(), suivi: null, passe: false }); changer({ metres: controle() }); reglerAlarme(); void direPas(); } l.redessiner(); },
   'eta-demander': async (cle) => { const v = trouver(cle); if (!v) return; const t = texteQuestion(v, loin(v)); l.avis('Je leur demande.'); changer({ passe: true }); await Promise.all(avec(v).map((f) => partir(f, t))); },
   'eta-dire': async (x) => { const [min, cle, fil] = x.split('>'), v = trouver(cle); if (!v) return; const t = texteEta(v, +min), a = fil ? [fil] : avec(v); l.fermer(); l.avis(+min ? `ETA ${min} min : je le dis.` : 'Sur place : je le dis.'); await Promise.all(a.map((f) => partir(f, t))); },
   'eta-plus': async (cle, e) => { const v = trouver(cle); if (!v || !l.confirmer(e)) return; delete e.dataset.sur; l.fermer(); if (sortie?.cle === cle) rentrer(); await partir(v.fil, texteSuite('Je ne viens pas', v)); },
@@ -251,7 +261,7 @@ document.addEventListener('change', (e) => {
   setPref('partagePas', c.checked); changer({ partage: c.checked, suivi: null, dit: undefined });
   l.avis(c.checked ? 'Les autres te verront avancer.' : 'Tu ne dis plus où tu es.'); void direPas(); l.redessiner();
 });
-document.addEventListener('change', (e) => { const s = e.target as HTMLSelectElement; if (s.id !== 'controle') return; setPref('controle', +s.value); changer({ metres: +s.value, passe: false }); majMission(); });
+document.addEventListener('change', (e) => { const s = e.target as HTMLSelectElement; if (s.id !== 'controle') return; setPref(`controle-${moyen()}`, +s.value); changer({ metres: +s.value, passe: false }); majMission(); });
 /** Quelqu'un demande mon ETA : la réponse est à un toucher, où que je sois dans l'app. */
 const cles = () => [...clesAttente(), ...enAttente().map((x) => `eta|${x.pas.msg}`)], montrees = new Set<string>();
 export function surQuestion() {
