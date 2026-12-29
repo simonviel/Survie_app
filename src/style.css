@@ -412,4 +412,4 @@ input[type='time'] { width: 100%; min-height: 3rem; }
 .vehicule .grand { font: 600 2.6rem/1 var(--condense); } .niveaux { display: grid !important; grid-template-columns: 1.7fr 1fr 1fr 1fr 1.4fr; gap: .4rem; } .niveaux button { min-width: 0; padding: .3rem .1rem; font-size: 1rem; line-height: 1.1; } .niveaux [aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--sur-accent); }
 .voyage li small { flex-basis: 100%; } .annees { margin: .8rem 0; } #auto-trouve { margin: .8rem 0; }
 #vehicule label > span[data-unite], #vehicule label > span[data-reservoir] { display: inline; } #vehicule .deux label { display: block; }
-.niveaux button:nth-child(n) { grid-column: auto; } #vehicule label > span { font-weight: 600; }
+.niveaux button { grid-column: auto !important; } #vehicule label > span { font-weight: 600; }
