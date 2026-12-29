@@ -367,3 +367,4 @@ input[type='time'] { width: 100%; min-height: 3rem; }
 .message-brut { padding: .7rem .9rem; border-left: 4px solid var(--accent); background: var(--surface); overflow-wrap: anywhere; }
 .marque.prevue { --pf: #cfe6fb; display: flex; align-items: center; gap: .4rem; padding: .2rem .5rem .2rem .2rem; border-color: #0b2a66; background: var(--pf); color: #0b1a33; text-align: left; max-width: 13rem; } .marque.prevue .picto { flex: none; width: 2.6rem; height: 2.6rem; } .marque.prevue small { display: block; color: #0b1a33; font: 600 .85rem/1.2 Barlow, sans-serif; }
 .marque.prevue.retard { --pf: #ffd3cc; border-color: #a51d14; }
+.autre-heure summary { padding: .7rem 0; font-weight: 600; } .autre-heure form { margin-top: .4rem; }

@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} }); vi.stubGlobal('window', new EventTarget());
-import { active, enRetardRetour, intentions, lireIntention, texteIntention, texteSuite, type Intention } from '../src/lib/intention';
+import { active, arrivee, viennent, enRetardRetour, intentions, lireIntention, texteIntention, texteSuite, type Intention } from '../src/lib/intention';
 import { MISSIONS } from '../src/content/missions';
 const { positionsRecues } = await import('../src/lib/position');
 import type { Message } from '../src/lib/radio';
@@ -38,6 +38,26 @@ it('la mienne : suivi par personne', () => {
 it('retirer une personne ne termine pas l’intention pour les autres', () => {
   const l = [msg(texteIntention(i), t0, 'recu-par', 'c:ab'), msg(texteIntention(i), t0, 'recu-par', 'c:cd'), msg(texteSuite('Annulé', i), t0 + 5, 'recu-par', 'c:cd'), msg(texteIntention({ ...i, m: 'occuper' }), t0 + 5, 'recu-par', 'c:ab')], [v] = intentions(l);
   expect(v).toMatchObject({ suite: null, m: 'occuper' }); expect(v.envois.map((e) => [e.fil, e.annule])).toEqual([['c:cd', true], ['c:ab', false]]);
+});
+it('se joindre : à une heure, ou non, et l’autre confirme', () => {
+  const v1 = texteSuite('Je viens', i, le(30, 17, 30)); expect(v1).toBe('🎯 Je viens le 30 à 17 h 30 : Fouiller École #a3k'); expect(lireIntention('🎯 Je viens : Fouiller École #a3k', t0)).toBeNull();
+  expect(new TextEncoder().encode(texteSuite('Je viens', { ...i, m: 'surveiller', nom: '🏚️'.repeat(15) }, le(30, 17, 30))).length).toBeLessThanOrEqual(133);
+  const l = [msg(texteIntention(i), t0, 'recu-par'), msg(v1, t0 + 1)]; let [v] = intentions(l); expect(viennent(v).map((e) => e.reponse!.quand)).toEqual([le(30, 17, 30)]);
+  l.push(msg(texteSuite('Je t’attends', i), t0 + 2, 'recu-par')); [v] = intentions(l); expect(v.envois[0]).toMatchObject({ attendu: true, etat: 'recu-par' });
+  // Renvoyée telle quelle : la réponse tient. À une autre heure : elle ne vaut plus.
+  l.push(msg(texteIntention(i), t0 + 3, 'recu-par')); [v] = intentions(l); expect(viennent(v)).toHaveLength(1); expect(v.envois[0].attendu).toBe(true);
+  l.push(msg(texteIntention({ ...i, debut: le(30, 18) }), t0 + 4, 'recu-par')); [v] = intentions(l); expect(viennent(v)).toHaveLength(0); expect(v.envois[0].reponse!.perime).toBe(true);
+  l.push(msg(texteSuite('Je ne viens pas', i), t0 + 5)); [v] = intentions(l); expect(v.envois[0].reponse).toMatchObject({ quand: null, perime: false });
+});
+it('un changement périme les réponses de tout le monde, pas seulement la première', () => {
+  const b = texteIntention({ ...i, debut: le(30, 18) }), l = ['c:ab', 'c:cd'].flatMap((f, n) => [msg(texteIntention(i), t0 + n, 'recu-par', f), msg(texteSuite('Je viens', i, le(30, 17)), t0 + 9, 'entrant', f)]);
+  expect(viennent(intentions(l)[0])).toHaveLength(2); expect(viennent(intentions([...l, msg(b, t0 + 20, 'recu-par', 'c:ab'), msg(b, t0 + 21, 'recu-par', 'c:cd')])[0])).toHaveLength(0);
+});
+it('ma réponse, vue de mon côté, et l’heure tombe le bon jour', () => {
+  const l = [msg(texteIntention(i), t0), msg(texteSuite('Je viens', i, le(30, 17)), t0 + 1, 'recu-par')]; let [v] = intentions(l); expect(v).toMatchObject({ moi: false, jaiVu: true, attendu: false, reponse: { quand: le(30, 17), etat: 'recu-par' } });
+  l.push(msg(texteSuite('Je t’attends', i), t0 + 2)); [v] = intentions(l); expect(v.attendu).toBe(true);
+  l.push(msg(texteIntention({ ...i, m: 'occuper' }), t0 + 3)); [v] = intentions(l); expect(v).toMatchObject({ attendu: false, reponse: { perime: true } });
+  expect(arrivee(le(30, 22), '01:15')).toBe(le(31, 1, 15)); expect(arrivee(le(30, 17), '08:00')).toBe(le(30, 8)); expect(arrivee(le(30, 1), '23:30')).toBe(le(29, 23, 30));
 });
 it('retard, durée de vie, et jamais pris pour la position de la personne', () => {
   const l = [msg(texteIntention(i), t0)], [v] = intentions(l);

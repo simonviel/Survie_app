@@ -100,7 +100,7 @@ export function poserZones(zones: Zone[], l: Trou[], combler: (i: number) => voi
 
 export function poserChemin(l: PointTrace[]) { chemin = l; carte?.getSource<GeoJSONSource>('chemin')?.setData(ligneTrace(l)); }
 
-export interface MarqueIntention { cle: string; pos: Pos; svg: string; nom: string; quand: string; retard: boolean }
+export interface MarqueIntention { cle: string; pos: Pos; svg: string; nom: string; quand: string; avec: string[]; retard: boolean }
 export function poserMarques(points: Point[], contacts: Contact[], prevues: MarqueIntention[], ouvrir: (t: 'point' | 'contact' | 'intention', id: string) => void) {
   if (!carte) return;
   marques.forEach((m) => m.remove());
@@ -113,7 +113,7 @@ export function poserMarques(points: Point[], contacts: Contact[], prevues: Marq
   const pose = (p: Pos, b: HTMLElement) => new Marker({ element: b, anchor: 'bottom' }).setLngLat([p.lon, p.lat]).addTo(carte!);
   const mi = (i: MarqueIntention) => {
     const b = document.createElement('button'), s = document.createElement('span'), q = document.createElement('small');
-    b.className = `marque prevue${i.retard ? ' retard' : ''}`; b.innerHTML = i.svg; s.textContent = i.nom; q.textContent = i.quand; s.append(q); b.append(s);
+    b.className = `marque prevue${i.retard ? ' retard' : ''}`; b.innerHTML = i.svg; s.textContent = i.nom; q.textContent = `${i.quand}${i.avec.length ? `, avec ${i.avec.join(', ')}` : ''}`; s.append(q); b.append(s);
     b.addEventListener('click', (e) => { e.stopPropagation(); ouvrir('intention', i.cle); });
     return pose(i.pos, b);
   };

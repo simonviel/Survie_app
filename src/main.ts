@@ -50,7 +50,7 @@ import { couvre, detail, planifier, supprimerZone, telecharger, zones, type Avan
 import { bluetooth, horsLigne, installee, iphone, surWeb } from './lib/web';
 import { entete, Brut, enJours, html, ico, jaugeJours, jusquau, nb } from './ui/html';
 import { choixGuide, grille, picto, roue } from './ui/menu';
-import { ACTIONS_INTENTIONS, apercu, brancherIntentions, feuilleIntention, lesIntentions, listeIntentions, majFeuille, marquesIntentions, saisieIntention, surIntention, vueIntention } from './ui/intentions';
+import { ACTIONS_INTENTIONS, apercu, brancherIntentions, feuilleIntention, lesIntentions, listeIntentions, majFeuille, marquesIntentions, saisieIntention, saisieRejoindre, surIntention, vueIntention } from './ui/intentions';
 import { lireIntention } from './lib/intention';
 import { ACTIONS_JOURNAL, brancherJournal, noterJournal, resumeJournal, vueJournal } from './ui/journal';
 import { ecrireHeures, lireHeures, prochainRdv } from './lib/rdv-radio';
@@ -1458,6 +1458,7 @@ document.addEventListener('submit', async (ev) => {
     await garderDoses(lesDoses().map((x) => (x.id === f.dataset.id ? prendre(x, t.getTime()) : x))); fermer(); dessiner(true); avis(`Noté à ${aHeure(t.getTime())}.`);
   });
   else if (f.id === 'intention') await saisieIntention(f);
+  else if (f.id === 'rejoindre') await saisieRejoindre(f);
   else if (f.id === 'position-auto') {
     const a = new FormData(f).getAll('a').map((cle) => { const c = radio.contacts.find((x) => x.cle === cle)!; return { cle: c.cle, nom: c.nom }; });
     if (!a.length || a.length > MAX_GENS) { avis(a.length ? `Choisis ${MAX_GENS} personnes au plus : le réseau radio est lent et partagé.` : 'Choisis au moins une personne.'); return; }
