@@ -21,6 +21,10 @@ export interface Article { id: string; type: string; nom: string; qte: number; /
   /** Traitement de l'eau : litres traités par boîte, filtre ou bouteille, et ce qui a été saisi. */ traite?: number; traitement?: { genre: 'pastilles' | 'filtre' | 'javel'; contenu: number; litres?: number };
   /** Propane, butane : grammes de gaz par bonbonne. */ gaz?: number;
   /** Génératrice : litres d'essence à l'heure. */ conso?: number;
+  /** Argent comptant : dollars en tout. */ montant?: number;
+  /** Format, pour les piles. */ sorte?: string;
+  /** Longueur, capacité ou volume de chacun : l'unité vient de la sorte de chose (mesures.ts). */ taille?: number;
+  /** Compté en jours : combien il en part par jour. */ parJour?: number;
   /** Au congélateur : perdu après 2 jours de panne. */ gel?: boolean }
 export type UsageEau = 'boire' | 'traiter' | 'laver';
 export type UniteVolume = 'L' | 'gal' | 'galUS';
@@ -71,7 +75,7 @@ const ESSENTIELS: Essentiel[] = [
   { id: 'soins', nom: 'Trousse de premiers soins', unite: '', besoin: un },
   { id: 'traitement', nom: 'Filtre, pastilles ou eau de Javel pour traiter l’eau', unite: '', besoin: un },
   { id: 'lampe', nom: 'Lampe frontale ou de poche', unite: '', besoin: un },
-  { id: 'piles', nom: 'Piles de rechange', unite: 'jeux', besoin: un },
+  { id: 'piles', nom: 'Piles de rechange', unite: 'piles', besoin: un },
   { id: 'radio', nom: 'Radio à piles ou à manivelle', unite: '', besoin: un },
   { id: 'batterie', nom: 'Pile externe et câbles pour le cell', unite: '', besoin: un },
   { id: 'feu', nom: 'Briquet ou allumettes', unite: '', besoin: un },
@@ -212,7 +216,13 @@ export function prochaineVerif(c: Contenant): number { const d = new Date(c.veri
 export function deplacer(l: Article[], id: string, vers: string, qte: number, neuf = () => crypto.randomUUID() as string): Article[] {
   const a = l.find((x) => x.id === id);
   if (!a || endroit(a) === vers || qte <= 0) return l;
-  const memes = (x: Article) => (['type', 'nom', 'expire', 'kcal', 'format', 'eau', 'gel'] as const).every((k) => x[k] === a[k]);
+  const memes = (x: Article) => (['type', 'nom', 'expire', 'kcal', 'format', 'eau', 'gel', 'sorte', 'taille', 'parJour'] as const).every((k) => x[k] === a[k]);
+  if (a.montant !== undefined) {
+    // De l'argent : c'est le montant qui se partage, pas l'enveloppe.
+    const m = Math.min(qte, a.montant), r = Math.round((a.montant - m) * 100) / 100, la = l.find((x) => endroit(x) === vers && memes(x) && x.montant !== undefined);
+    const reste = r > 0 ? l.map((x) => (x === a ? { ...a, montant: r } : x)) : l.filter((x) => x !== a);
+    return la ? reste.map((x) => (x === la ? { ...la, montant: Math.round((la.montant! + m) * 100) / 100 } : x)) : [...reste, { ...a, montant: m, id: r > 0 ? neuf() : a.id, dans: vers }];
+  }
   const n = Math.min(qte, a.qte), jumeau = l.find((x) => endroit(x) === vers && memes(x));
   const arrondir = (x: number) => Math.round(x * 100) / 100, reste = arrondir(a.qte - n);
   // Ce qui part est d'abord ce qui se transporte; le reste garde ce qui lui revient.

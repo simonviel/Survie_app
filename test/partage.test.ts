@@ -3,6 +3,7 @@ import { expect, it, vi } from 'vitest';
 const memoire = new Map<string, string>();
 vi.stubGlobal('localStorage', { getItem: (k: string) => memoire.get(k) ?? null, setItem: (k: string, v: string) => memoire.set(k, v) });
 const { deballer, emballer, fusionner, nettoyer, nouveauCode, partage, relever } = await import('../src/lib/partage');
+import { pourEnvoi } from '../src/lib/partage';
 const { inventaire } = await import('../src/lib/inventaire');
 const { famille } = await import('../src/lib/famille');
 const { garderPoint, points } = await import('../src/lib/points');
@@ -89,4 +90,11 @@ it('dans l’app : note les changements, partage, applique et revient en arrièr
   await partage.annuler();
   expect(inventaire.articles).toEqual([]); expect(famille.personnes).toEqual([]); expect(partage.dernier()).toBeNull();
   void points;
+});
+
+it('l’argent comptant ne part que si on le demande', () => {
+  const e = { articles: [{ id: 'a', type: 'argent', nom: 'Argent', qte: 1, montant: 200 }, { id: 'b', type: 'lampe', nom: 'Lampe', qte: 1 }], points: [] } as unknown as Etat;
+  expect(pourEnvoi(e, { foyer: true, sante: false }).articles!.map((a) => a.id)).toEqual(['b']);
+  expect(pourEnvoi(e, { foyer: true, sante: false, argent: true }).articles!.map((a) => a.id)).toEqual(['a', 'b']);
+  expect(pourEnvoi(e, { foyer: false, sante: false, argent: true }).articles).toBeUndefined();
 });

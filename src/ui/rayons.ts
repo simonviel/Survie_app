@@ -2,6 +2,7 @@ import { ALIMENTS } from '../content/aliments';
 import { MATERIEL } from '../content/materiel';
 import { RAYONS, rayonDe, type Rayon } from '../content/rayons';
 import { inventaire, type Bilan, type Ligne } from '../lib/inventaire';
+import { mesureDe, totalDe } from '../lib/mesures';
 import { normaliser } from '../lib/recherche';
 import { html, ico, type Brut } from './html';
 
@@ -18,8 +19,8 @@ function choses(r: Rayon, b?: Bilan): Chose[] {
 const manque = (l: Ligne) => (l.etat === 'manque' && l.besoin === 1 ? 'Manque' : `${nb(l.a)} sur ${nb(l.besoin)}${l.e.unite ? ' ' + l.e.unite : ''}`);
 function tuiles(l: Chose[], dans: string, b?: Bilan) {
   return grille(l.map((c) => {
-    const m = b?.manquants.find((x) => x.e.id === c.type), la = inventaire.dans(dans).some((a) => a.type === c.type && a.qte > 0);
-    return { p: c.p, n: c.nom, a: 'ajout-type', v: c.type, ton: c.r.ton, ...(m ? { info: manque(m), alerte: true } : la ? { info: 'Déjà noté' } : {}) };
+    const m = b?.manquants.find((x) => x.e.id === c.type), ici = inventaire.dans(dans).filter((a) => a.type === c.type && a.qte > 0), la = totalDe(c.type, ici);
+    return { p: c.p, n: c.nom, a: 'ajout-type', v: c.type, ton: c.r.ton, ...(m ? { info: manque(m), alerte: true } : la ? { info: la } : ici.length ? { info: 'Périmé', alerte: true } : {}) };
   }), 'outil');
 }
 /** Tous les groupes, et ce qui manque dans chacun. `seulement` : ceux où il manque quelque chose. */
@@ -45,6 +46,6 @@ export function vueAjout(rayon: string, dans: string, b?: Bilan, changer = false
 }
 /** L'image et le nom de ce qui est choisi, avec de quoi changer. */
 export function choisi(type: string): Brut {
-  const r = rayonDe(type), x = r.l.find((y) => y[0] === type), n = inventaire.essentiel(type);
-  return html`<input type="hidden" name="type" value="${type}"><button type="button" class="choisi" data-a="ajout-changer">${type ? html`<i class="ton-${r.ton}">${picto(x?.[2] ?? r.p)}</i>` : ''}<span><b>${n?.nom ?? 'Autre chose'}</b>${n?.unite ? html`<small>Compté en ${n.unite === 'L' ? 'litres' : n.unite}</small>` : ''}</span><small>Changer</small></button>`;
+  const r = rayonDe(type), x = r.l.find((y) => y[0] === type), n = inventaire.essentiel(type), enJours = !!mesureDe(type).parJour;
+  return html`<input type="hidden" name="type" value="${type}"><button type="button" class="choisi" data-a="ajout-changer">${type ? html`<i class="ton-${r.ton}">${picto(x?.[2] ?? r.p)}</i>` : ''}<span><b>${n?.nom ?? 'Autre chose'}</b>${n?.unite && !enJours ? html`<small>Compté en ${n.unite === 'L' ? 'litres' : n.unite}</small>` : ''}</span><small>Changer</small></button>`;
 }

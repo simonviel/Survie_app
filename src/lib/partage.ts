@@ -152,7 +152,7 @@ function article(o: Objet): Article | undefined {
   const id = ident(o.id), type = txt(o.type), nom = txt(o.nom), qte = nbr(o.qte, 1e6);
   if (!id || !type || nom === undefined || qte === undefined || qte < 0) return;
   const e = obj(o.etiquette), v = obj(o.volume), r = obj(o.traitement), unite = parmi(v.unite, ['L', 'gal', 'galUS'] as const), genre = parmi(r.genre, ['pastilles', 'filtre', 'javel'] as const);
-  return sans<Article>({ id, type, nom, qte, expire: typeof o.expire === 'string' && /^\d{4}-\d\d-\d\d$/.test(o.expire) ? o.expire : undefined, duree: nbr(o.duree, 36500), dans: ident(o.dans), kcal: nbr(o.kcal), cuire: vrai(o.cuire), format: nbr(o.format), emporte: nbr(o.emporte), traite: nbr(o.traite), gaz: nbr(o.gaz), conso: nbr(o.conso), gel: vrai(o.gel),
+  return sans<Article>({ id, type, nom, qte, expire: typeof o.expire === 'string' && /^\d{4}-\d\d-\d\d$/.test(o.expire) ? o.expire : undefined, duree: nbr(o.duree, 36500), dans: ident(o.dans), kcal: nbr(o.kcal), cuire: vrai(o.cuire), format: nbr(o.format), emporte: nbr(o.emporte), traite: nbr(o.traite), gaz: nbr(o.gaz), conso: nbr(o.conso), montant: nbr(o.montant), sorte: txt(o.sorte, 20), taille: nbr(o.taille), parJour: nbr(o.parJour), gel: vrai(o.gel),
     eau: parmi(o.eau, ['boire', 'traiter', 'laver'] as const), etiquette: nbr(e.kcal) === undefined ? undefined : sans({ kcal: nbr(e.kcal)!, pour: nbr(e.pour), poids: nbr(e.poids) }), volume: unite && nbr(v.n) !== undefined ? { n: nbr(v.n)!, unite } : undefined,
     traitement: genre && nbr(r.contenu) !== undefined ? sans({ genre, contenu: nbr(r.contenu)!, litres: nbr(r.litres) }) : undefined });
 }
@@ -200,7 +200,9 @@ const SUIVIES = new Set(['inventaire', 'contenants', 'inventaireReglages', 'fami
 let enPause = true;
 const noter = () => { if (!enPause) setPref('suivi', relever(etatActuel(), pref<Suivi | null>('suivi', null))); };
 
-export interface Choix { nom: string; foyer: boolean; sante: boolean; zones: Zone[] }
+/** Ce qui part. La santé et l'argent comptant seulement si on le demande. */
+export const pourEnvoi = (e: Etat, o: Omit<Choix, 'nom' | 'zones'>): Partial<Etat> => (o.foyer ? { ...e, articles: o.argent ? e.articles : e.articles.filter((a) => a.type !== 'argent'), special: o.sante ? e.special : undefined } : { points: e.points.filter((p) => p.genre !== 'cache') });
+export interface Choix { nom: string; foyer: boolean; sante: boolean; /** Argent comptant : montants et endroits. */ argent?: boolean; zones: Zone[] }
 export const partage = {
   /** Mon nom, tel que vu par la personne qui reçoit. */
   nom: () => pref('partageNom', ''),
@@ -214,7 +216,7 @@ export const partage = {
     const e = etatActuel(), s = pref<Suivi>('suivi', { h: {}, t: {}, x: {} });
     let code = o.foyer ? this.codeFoyer() : nouveauCode();
     if (!code) setPref('codeFoyer', (code = nouveauCode()));
-    const etat: Partial<Etat> = o.foyer ? { ...e, special: o.sante ? e.special : undefined } : { points: e.points.filter((p) => p.genre !== 'cache') };
+    const etat = pourEnvoi(e, o);
     const t = o.foyer ? s.t : Object.fromEntries(etat.points!.map((p) => ['i:' + p.id, s.t['i:' + p.id] ?? 1]));
     return { code, p: { v: 1, de: o.nom, temps: Date.now(), foyer: o.foyer, etat, t, x: o.foyer ? s.x : {}, zones: o.foyer ? o.zones.map(({ id, nom, bbox }) => ({ id, nom, bbox })) : [] } };
   },
