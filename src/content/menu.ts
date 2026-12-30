@@ -21,7 +21,7 @@ export const NOMS = {
   rcr: 'Ne respire plus', etouffement: 'S’étouffe', hemorragie: 'Saigne beaucoup', inconscient: 'Inconscient', 'crise-cardiaque': 'Crise cardiaque', avc: 'AVC', allergie: 'Allergie grave',
   plaie: 'Plaie', bandages: 'Bandages', brulure: 'Brûlure', hypothermie: 'Gelé, confus', engelure: 'Engelure', 'eau-froide': 'Eau glacée', 'coup-chaleur': 'Coup de chaleur', deshydratation: 'Déshydraté',
   fracture: 'Fracture', 'tete-dos': 'Tête, cou, dos', convulsions: 'Convulsions', diabete: 'Diabète', surdose: 'Surdose', monoxyde: 'Monoxyde', empoisonnement: 'Poison', tique: 'Tique, piqûre',
-  asthme: 'Asthme', choc: 'Pâle et moite', 'poitrine-ventre': 'Poitrine, ventre', 'membre-coupe': 'Doigt coupé', electrisation: 'Choc électrique', oeil: 'Œil', nez: 'Saigne du nez', dent: 'Dent arrachée', debris: 'Sous des débris', puits: 'Puits inondé', legumes: 'Légumes d’hiver', appareils: 'Appareil médical', digue: 'Digue de sacs', 'air-propre': 'Air propre', biberons: 'Biberon, couche', 'camp-sur': 'Camp sûr',
+  asthme: 'Asthme', choc: 'Pâle et moite', 'poitrine-ventre': 'Poitrine, ventre', 'membre-coupe': 'Doigt coupé', electrisation: 'Choc électrique', oeil: 'Œil', nez: 'Saigne du nez', dent: 'Dent arrachée', debris: 'Sous des débris', puits: 'Puits inondé', legumes: 'Légumes d’hiver', appareils: 'Appareil médical', digue: 'Digue de sacs', 'air-propre': 'Air propre', biberons: 'Biberon, couche', 'camp-sur': 'Camp sûr', coudre: 'Recoudre', secher: 'Sécher', 'carte-papier': 'Carte papier',
   fievre: 'Fièvre', gastro: 'Gastro', rhume: 'Rhume, grippe', medicaments: 'Médicaments',
   'eau-traiter': 'Rendre potable', 'eau-trouver': 'Trouver de l’eau', 'eau-pluie': 'Eau de pluie',
   frigo: 'Frigo, congélo', cuisiner: 'Cuisiner', reserves: 'Rationner', plantes: 'Plantes', conserves: 'Conserves',
@@ -76,7 +76,7 @@ const TOUS: Record<Exclude<Mode, 'mission'>, Theme[]> = {
   ],
   bugout: [
     { id: 'partir', nom: 'Partir', p: 'bugout', ton: 'route', choix: [{ p: 'liste', n: 'Quoi emporter', h: '#/listes/bugout', mots: 'liste départ checklist' }, SACS, ...g('couper-services'), PLAN, { p: 'papiers', n: 'Mes papiers', h: '#/coffre', mots: 'coffre' }, LIEUX] },
-    { id: 'reperer', nom: 'Me repérer', p: 'orientation', ton: 'savoir', choix: [...g('perdu', 'boussole'), TRAJET, VISEE, LIEUX] },
+    { id: 'reperer', nom: 'Me repérer', p: 'orientation', ton: 'savoir', choix: [...g('perdu', 'boussole', 'carte-papier'), TRAJET, VISEE, LIEUX] },
     { id: 'marcher', nom: 'Marcher', p: 'marcher', ton: 'reserve', choix: [
       { p: 'marche', n: 'Combien de temps', h: '#/outils/marche', mots: 'durée à pied' }, { p: 'demi-tour', n: 'Avant la noirceur', h: '#/outils/demi-tour', mots: 'demi-tour coucher soleil' }, { p: 'pente', n: 'Pente', h: '#/outils/pente', mots: 'avalanche inclinaison' }, A_PIED, TRAJET] },
     { id: 'eau', nom: 'Eau', p: 'eau', ton: 'eau', choix: [...g('eau-trouver', 'eau-traiter', 'eau-pluie', 'deshydratation'), { ...LIEUX, p: 'famille-carte', n: 'Eau proche' }] },
@@ -115,7 +115,7 @@ export const RANGS: Partial<Record<Categorie, [string, IdGuide[]][]>> = {
     ['Malade', ['fievre', 'gastro', 'rhume', 'medicaments', 'diabete', 'convulsions', 'empoisonnement']],
   ],
   reparation: [
-    ['Maison', ['couper-services', 'tuyaux', 'toit', 'charpente', 'digue', 'air-propre']], ['Auto et moteurs', ['auto', 'auto-panne', 'crevaison', 'petit-moteur', 'scie-chaine']], ['Équipement', ['entretien', 'affuter', 'equipement', 'noeuds', 'fabriquer']],
+    ['Maison', ['couper-services', 'tuyaux', 'toit', 'charpente', 'digue', 'air-propre']], ['Auto et moteurs', ['auto', 'auto-panne', 'crevaison', 'petit-moteur', 'scie-chaine']], ['Équipement', ['entretien', 'affuter', 'equipement', 'coudre', 'noeuds', 'fabriquer']],
   ],
 };
 /** Pages de l'app que la recherche doit trouver, sans doublon. */

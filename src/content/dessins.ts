@@ -2,7 +2,7 @@
  * Dessins des étapes, faits pour l'app dans l'esprit des cartes de sécurité d'avion.
  * Bleu : la personne qui aide. Clair : la victime. Orange : le geste à faire.
  */
-import { DIGUE, EPI, GARROT, NALOXONE } from './gestes';
+import { CARTE, COUDRE, DIGUE, EPI, GARROT, NALOXONE } from './gestes';
 
 type P = [x: number, y: number];
 interface Corps { tete: P; cou: P; hanche: P; bras?: P[][]; jambes?: P[][]; r?: number; e?: number }
@@ -101,6 +101,20 @@ export const DESSINS: Record<string, { bref: string; svg: string }[]> = {
     { bref: 'Respire mal? RCR et souffles', svg: `${compression}${fleche([[92, 92], [92, 152]])}` },
     { bref: '2 à 5 minutes, puis un neuf', svg: NALOXONE.deuxieme },
     { bref: 'Respire? Sur le côté', svg: surCote },
+  ],
+  coudre: [
+    { bref: 'Pièce plus grande, coins ronds', svg: COUDRE.arrondi },
+    { bref: 'Cire le fil', svg: COUDRE.cire },
+    { bref: 'Couds tout le tour', svg: COUDRE.points },
+    { bref: 'Ça force? Point arrière', svg: COUDRE.arriere },
+    { bref: 'Sangle : tour et trois lignes', svg: COUDRE.sangle },
+  ],
+  'carte-papier': [
+    { bref: 'Mesure la distance', svg: CARTE.echelle },
+    { bref: 'Lis la pente', svg: CARTE.courbes },
+    { bref: 'Mets la carte dans le bon sens', svg: CARTE.orienter },
+    { bref: 'Trouve où tu es', svg: CARTE.position },
+    { bref: 'Coche ce que tu croises', svg: CARTE.verifier },
   ],
   digue: [
     { bref: 'Ne les remplis pas au complet', svg: DIGUE.remplir },
