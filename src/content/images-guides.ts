@@ -2,10 +2,11 @@ const DP = 'domaine public, tirées des livres Kiwix et retouchées (textes en f
 const SOINS = `Images : armée américaine, manuel FM 4-25.11, ${DP}`;
 const NOEUDS = `Images : armée américaine, manuel FM 5-125, ${DP}`;
 const SURVIE = `Images : armée et Marines américains, manuels de survie, ${DP}`;
+const SERVIER = 'Image : Servier Medical Art (https://smart.servier.com), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)';
 
-/** Images libres qui remplacent un dessin. Clé : guide, puis numéro d'étape à partir de 0 (« plus » : après les étapes). */
+/** Images libres qui remplacent un dessin. Clé : guide, puis numéro d'étape à partir de 0 (« avant » : pour reconnaître, au-dessus des étapes; « plus » : après les étapes). */
 export interface ImageLibre { src: string; alt: string; legende?: string }
-export const IMAGES: Record<string, { etapes: Record<number, ImageLibre>; plus?: ImageLibre[]; credit: string }> = {
+export const IMAGES: Record<string, { avant?: ImageLibre; etapes: Record<number, ImageLibre>; plus?: ImageLibre[]; credit: string }> = {
   etouffement: {
     etapes: {
       1: { src: 'guides/tapes-dos.webp', alt: 'La personne est penchée loin vers l’avant, une main la soutient sous la poitrine, l’autre main frappe entre les omoplates.' },
@@ -27,6 +28,35 @@ export const IMAGES: Record<string, { etapes: Record<number, ImageLibre>; plus?:
       3: { src: 'guides/menton.webp', alt: 'À gauche, tête à plat : la langue bouche la gorge. À droite, une main pousse le front vers l’arrière, l’autre soulève le menton : l’air passe.' },
     },
     credit: SOINS,
+  },
+  inconscient: {
+    etapes: {
+      2: { src: 'guides/position-cote.webp', alt: 'Personne couchée sur le côté, genou du dessus plié devant elle, tête posée sur la main, bouche vers le sol.' },
+    },
+    credit: `${SERVIER}.`,
+  },
+  'crise-cardiaque': {
+    avant: { src: 'guides/infarctus.webp', alt: 'Où ça fait mal : au milieu de la poitrine surtout, et parfois jusqu’à la mâchoire, au cou et aux bras.', legende: 'Où ça peut faire mal. Parfois, c’est seulement un malaise.' },
+    etapes: {},
+    credit: `${SERVIER}, recadrée, mots ajoutés.`,
+  },
+  brulure: {
+    avant: { src: 'guides/brulures.webp', alt: 'Trois coupes de peau. 1er degré : rouge. 2e degré : cloques. 3e degré : la peau est détruite en profondeur.', legende: 'Profonde : blanche, brune ou noire. Elle peut faire peu mal, et c’est la plus grave : 911.' },
+    etapes: {},
+    credit: `${SERVIER}, trois images réunies, mots ajoutés.`,
+  },
+  plaie: {
+    etapes: {
+      0: { src: 'guides/laver-mains.webp', alt: 'Deux mains qui se frottent sous l’eau qui coule.' },
+    },
+    credit: `${SERVIER}.`,
+  },
+  tique: {
+    etapes: {
+      0: { src: 'guides/tique.webp', alt: 'Quatre temps. 1 : une pince fine s’approche de la tique sur le bras. 2 : la pince serre la tique au ras de la peau. 3 : on tire droit vers le haut. 4 : on lave la peau.' },
+      3: { src: 'guides/lyme.webp', alt: 'Bras avec une tache rouge au centre et un grand anneau rouge autour, comme une cible.' },
+    },
+    credit: 'Images : CDC (États-Unis), domaine public, offertes gratuitement sur cdc.gov; photo de James Gathany, recadrée. Le CDC n’appuie pas cette app.',
   },
   bandages: {
     etapes: {

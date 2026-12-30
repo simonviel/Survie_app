@@ -17,8 +17,10 @@ describe('contenu', () => {
     const la = Object.keys((import.meta as unknown as { glob(p: string): object }).glob('../public/guides/*.webp'));
     for (const [id, x] of Object.entries(IMAGES)) {
       for (const n of Object.keys(x.etapes)) expect(guide(id)?.etapes[+n], `${id} ${n}`).toBeTruthy();
-      for (const i of [...Object.values(x.etapes), ...(x.plus ?? [])]) { expect(la).toContain('../public/' + i.src); expect(i.alt.length).toBeGreaterThan(10); }
+      for (const i of [...(x.avant ? [x.avant] : []), ...Object.values(x.etapes), ...(x.plus ?? [])]) { expect(la).toContain('../public/' + i.src); expect(i.alt.length).toBeGreaterThan(10); }
     }
+    // CC BY 4.0 : nom, lien et licence là où l'image est montrée.
+    for (const id of ['inconscient', 'crise-cardiaque', 'brulure', 'plaie']) expect(IMAGES[id].credit).toMatch(/Servier Medical Art \(https:\/\/smart\.servier\.com\), CC BY 4\.0 \(https:/);
     for (const [id, d] of Object.entries(DESSINS)) expect(d.length, id).toBe(guide(id)!.etapes.length);
   });
   it('range les urgences selon la saison sans en cacher', () => {

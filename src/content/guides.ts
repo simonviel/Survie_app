@@ -184,7 +184,7 @@ export const GUIDES: Guide[] = [
       'Produit chimique : enlève les vêtements touchés et rince au moins 15 minutes.',
     ],
     eviter: ['Pas de glace, de beurre, d’huile ni de dentifrice.', 'Ne perce pas les cloques.', 'Grande brûlure : attention de ne pas refroidir tout le corps, surtout un enfant.'],
-    sources: [CR],
+    sources: [CR, 'Mayo Clinic, degrés de brûlure'],
   },
   {
     id: 'hypothermie', cat: 'soins', titre: 'Hypothermie',
@@ -350,7 +350,7 @@ export const GUIDES: Guide[] = [
     id: 'tique', cat: 'soins', titre: 'Tique, morsure et piqûre',
     mots: 'tique lyme morsure chien serpent araignée rage raton chauve-souris piqûre',
     appel: 'Morsure d’un animal sauvage ou inconnu : consulte rapidement à cause de la rage, même si la plaie est petite.',
-    etapes: ['Tique : prends-la avec une pince fine, au plus près de la peau. Tire droit vers le haut, sans tourner.', 'Garde-la dans un contenant fermé et note la date et l’endroit de la piqûre.', 'Lave la peau à l’eau et au savon.', 'Fièvre ou rougeur qui s’étend dans les semaines suivantes : consulte.', 'Morsure d’animal : lave longuement à l’eau et au savon, puis couvre.', 'Serpent venimeux soupçonné : immobilise la personne, enlève les bijoux, garde le membre à la hauteur du cœur, appelle le 911.'],
+    etapes: ['Tique : prends-la avec une pince fine, au plus près de la peau. Tire droit vers le haut, sans tourner.', 'Garde-la dans un contenant fermé et note la date et l’endroit de la piqûre.', 'Lave la peau à l’eau et au savon.', 'Fièvre ou rougeur qui s’étend dans les semaines suivantes : consulte. Elle ne fait pas toujours une cible.', 'Morsure d’animal : lave longuement à l’eau et au savon, puis couvre.', 'Serpent venimeux soupçonné : immobilise la personne, enlève les bijoux, garde le membre à la hauteur du cœur, appelle le 911.'],
     eviter: ['Pas d’allumette, de vaseline ni d’alcool sur une tique encore accrochée.', 'N’incise pas et n’aspire pas une morsure de serpent.'],
     sources: [CR],
   },
