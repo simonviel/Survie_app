@@ -424,3 +424,15 @@ input[type='time'] { width: 100%; min-height: 3rem; }
 .choisi { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .8rem; width: 100%; margin-bottom: .9rem; padding: .5rem .8rem .5rem .5rem; text-align: left; } .choisi i { display: grid; place-items: center; width: 3.4rem; height: 3.4rem; border-radius: 12px; background: var(--pf); color: var(--sur, #fff); } .choisi .picto { width: 2.5rem; height: 2.5rem; } .choisi span { grid-column: 2; min-width: 0; } .choisi span b, .choisi span small { display: block; } .choisi small { color: var(--doux); font-weight: 400; }
 .montant { grid-column: 2 / -1; padding-right: .3rem; text-align: right; white-space: nowrap; } #article .choix { margin-bottom: .9rem; }
 .usage { display: grid; gap: .45rem; margin: 0 0 1rem; } .usage p { margin: 0; line-height: 1.4; } .usage b { display: block; color: var(--accent); } .usage .pas b { color: var(--urgent); } .usage small { color: var(--doux); }
+
+/* ---- Menu qui se baisse sur la carte ---- */
+.poignee { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 1.9rem; margin: 0; padding: 0; border: 0; background: none; touch-action: none; }
+.poignee::before { content: ''; width: 3.2rem; height: .35rem; border-radius: 1rem; background: currentColor; opacity: .55; }
+#feuille:has(> .poignee) { padding-top: .1rem; transition: transform .18s; overscroll-behavior: contain; } #feuille > .poignee + .ferme { margin-top: -.3rem; } #feuille > .poignee ~ .ferme + h2, #feuille > .poignee ~ .ferme + div { margin-top: .3rem; }
+.route-panneau:has(> .poignee) { padding-top: .1rem; transition: transform .18s; overscroll-behavior: contain; } .route-panneau > .poignee { margin-bottom: -.4rem; }
+#feuille.basse { padding-bottom: calc(.8rem + env(safe-area-inset-bottom)); } #feuille.basse > * + * { margin-top: .4rem; }
+#feuille.basse > :not(.poignee, .ferme, h2, h2 + .note, .mission-tete, [data-intention], .y-aller, .reste-vu, progress), #feuille.basse > [data-intention] > :not(.mission-tete) { display: none; }
+#route.basse .route-panneau > :not(.poignee, .route-tete, .partir), #route.basse .route-modes { display: none; }
+.y-aller .bouton { margin: 0; gap: .5rem; padding-inline: .5rem; }
+#carte.loin .marque.pont { display: none; }
+@media (prefers-reduced-motion: reduce) { #feuille, .route-panneau { transition: none !important; } }

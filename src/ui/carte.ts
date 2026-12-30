@@ -55,7 +55,10 @@ export async function creerCarte(cont: HTMLElement, nuit: boolean, surAppui: (p:
   carte.touchZoomRotate.disableRotation();
   carte.on('error', () => { /* tuile absente hors ligne : la carte garde le niveau inférieur */ });
   carte.on('rotate', orienter);
-  carte.on('dragstart', () => { suivre = false; });
+  // De loin, les ponts se chevauchent et cachent le trajet.
+  const loin = () => cont.classList.toggle('loin', carte!.getZoom() < 9); carte.on('zoom', loin); loin();
+  carte.on('dragstart', () => { suivre = false; cadre = null; });
+  carte.on('zoomstart', (e) => { if (e.originalEvent) cadre = null; });
   carte.on('moveend', () => { const c = carte!.getCenter(); setPref('vueCarte', { c: [c.lng, c.lat], z: carte!.getZoom() }); surBouge(); });
   let t: ReturnType<typeof setTimeout> | undefined;
   const annuler = () => clearTimeout(t);
@@ -90,6 +93,7 @@ export function centrerSurMoi() {
   const f = gps.fix;
   aZoomer = !f;
   if (carte && f) carte.easeTo({ center: [f.lon, f.lat], zoom: Math.max(14, carte.getZoom()) });
+  cadre = null;
 }
 let zoomConduite = 15.5;
 export function conduire(oui: boolean, zoom = 15.5) { zoomConduite = zoom; if (conduite === oui) return; conduite = oui; suivre = oui; if (oui) placerMoi(); else carte?.easeTo({ bearing: 0, zoom: 13 }); }
@@ -109,7 +113,16 @@ export function poserRoutes(l: RouteTracee[], marques: { pos: Pos; nom: string; 
 }
 /** Mètres par pixel, pour savoir ce que touche un doigt. */
 export const parPixel = () => (carte ? (40075016 * Math.cos((carte.getCenter().lat * Math.PI) / 180)) / (512 * 2 ** carte.getZoom()) : 10);
-export const cadrerRoute = (b: Bbox, bas: number) => { suivre = false; carte?.fitBounds(new LngLatBounds([b[0], b[1]], [b[2], b[3]]), { padding: { top: 40, left: 30, right: 30, bottom: bas + 20 }, animate: false }); };
+let cadre: Bbox | null = null;
+/** Le menu a changé de hauteur : le trajet reprend la place, sauf si la personne a déjà bougé la carte. */
+export const recadrerRoute = (bas: number) => { if (cadre && !conduite) cadrerRoute(cadre, bas); };
+export const cadrerRoute = (b: Bbox, bas: number) => { suivre = false; cadre = b; carte?.fitBounds(new LngLatBounds([b[0], b[1]], [b[2], b[3]]), { padding: { top: 40, left: 30, right: 30, bottom: bas + 20 }, animate: false }); };
+/** Glisse la carte si l'endroit est sous un menu qui commence à `haut`, en pixels de l'écran. */
+export function degager(p: Pos, haut: number) {
+  if (!carte || conduite) return;
+  const r = carte.getContainer().getBoundingClientRect(), y = carte.project([p.lon, p.lat]).y, libre = haut - r.top;
+  if (libre > 90 && y > libre - 30) { suivre = false; carte.panBy([0, y - libre / 2 - 20], { duration: 300 }); }
+}
 export function allerA(p: Pos) { suivre = false; carte?.jumpTo({ center: [p.lon, p.lat], zoom: Math.max(13, carte.getZoom()) }); }
 /** Resserre la vue jusqu'à ce que la zone visible entre dans la limite avec tout le détail. */
 export function rapprocher() { while (carte && planifier(visible()).zoom < ZOOM_MAX) carte.jumpTo({ zoom: carte.getZoom() + 0.25 }); }

@@ -1,3 +1,4 @@
+import { poignee } from './glisser';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { Picto } from '../content/pictos';
 import { partagerFichier } from '../lib/apps';
@@ -170,6 +171,8 @@ function demander(b: Bloque, metres = 0) {
   l.feuille(html`<div class="mission-tete"><i class="plaque route-plaque">${picto('route-bloquee')}</i><span><small>${metres ? `Pont, ${metres} m` : 'Route'}</small><h2>${b.nom}</h2></span></div><button class="principal large" data-a="route-bloquer-oui">Bloquer ici et changer de chemin</button>`);
 }
 
+document.addEventListener('menu-bouge', (ev) => { const m = ev.target as HTMLElement; if (m.id === 'route' && surPage() && !e.guide) ui?.recadrerRoute(m.offsetHeight); });
+
 // ------------------------------------------------------------------ Guidage
 /** Direction de l'auto. Arrêtée devant un barrage, c'est celle où elle roulait en arrivant. */
 let roulait: (Pos & { cap: number }) | null = null;
@@ -264,7 +267,7 @@ function basPlan(): Brut {
   const styles = html`<div class="route-styles" role="group" aria-label="Genre de routes">${(e.mode === 'auto' ? STYLES : ACTIFS).map(([s, p, n]) => html`<button data-a="route-style" data-v="${s}" aria-pressed="${s === e.style}">${picto(p)}<span>${n}</span></button>`)}</div>`;
   if (t?.villes?.length && !grandes) void lireLieux().then((x) => { grandes = x.filter((y) => y[4] < 2); peindre(); }).catch(() => {});
   const hors = t ? Math.round(partCouverte(t) * 100) : 100, menaces = t ? surMonChemin(t) : [];
-  return html`<div class="route-panneau"><div class="route-tete"><h2>${e.a?.nom}</h2>${choixMode()}</div>${styles}
+  return html`<div class="route-panneau">${poignee}<div class="route-tete"><h2>${e.a?.nom}</h2>${choixMode()}</div>${styles}
     ${e.calcul ? html`<p class="note" role="status">${estRecent(gps.fix) ? 'Je cherche les chemins…' : 'Je cherche ta position…'}</p>` : e.erreur ? html`<p class="alerte">${e.erreur}</p><button class="large" data-a="route-encore">Réessayer</button>` : ''}
     ${t && !e.calcul ? html`<div class="route-choix" role="group" aria-label="Trajets">${e.trajets.map((x, i) => html`<button data-a="route-choisir" data-v="${i}" aria-pressed="${i === e.choisi}"><b>${heures(x.minutes)}</b><small>${fmtDistance(x.metres)}</small></button>`)}</div>
       <p class="note">${(t.mode ? resumeActif(t) : [t.autoroute > 500 ? `${fmtDistance(t.autoroute)} d’autoroute` : 'Aucune autoroute', t.nonPave > 500 ? `${fmtDistance(t.nonPave)} non pavés` : '']).filter(Boolean).join(', ')}.${hors < 90 ? html` <a href="#/carte/zones">Carte détaillée : ${hors} % du chemin.</a>` : ''}</p>
