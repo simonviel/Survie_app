@@ -137,7 +137,7 @@ function vueAccueil(): Brut {
   if (mode === 'bugout') return html`${teteIci()}${themes()}`;
   if (mode === 'panne') return html`${tetePanne()}${prochaineTache()}${themes()}`;
   return html`<div id="maj">${blocMaj()}</div>${blocInstaller()}${prochainePreparation()}${themes()}
-    <div class="deux pied"><button data-a="partager-app">Partager l’app</button><button data-a="chercher-maj">Mettre à jour<small>Version ${__VERSION__}</small></button></div>
+    <div class="deux pied"><button data-a="partager-app">Partager l’app</button><button data-a="chercher-maj">Mettre à jour<small>Version ${__VERSION__}</small></button></div>${rappel.disponible ? html`<button class="large" data-a="essai-avis">Tester un avis</button>` : ''}
     <p class="source">Pictogrammes : game-icons.net (CC BY 3.0, modifiés), Health Icons, Material Design Icons.</p>`;
 }
 /** Une seule ligne : la première chose pas faite. La liste entière est derrière. */
@@ -1412,6 +1412,7 @@ const ACTIONS: Record<string, Action> = {
   'partage-annuler': async () => { await partage.annuler(); void rappel.suivre(); dessiner(true); avis('Remis comme avant.'); },
   'zone-offerte': async (v) => { const z = zonesOffertes().find((x) => x.id === v); if (z && (await lancerZone(z))) { partage.oublierZone(z.id); feuilleZones(); } },
   'partager-app': () => feuillePartage(),
+  'essai-avis': async () => { avis(await rappel.essayer() ? 'Premier avis envoyé. Verrouille ton cell : le deuxième arrive dans 1 à 2 minutes.' : 'Les avis sont bloqués. Permets-les dans les réglages Android de Survie.'); },
   'partager-lien': () => envoyerTexte(INVITATION, 'Lien copié. Colle-le dans un texto ou un courriel.'),
   'plan-coller': () => feuille(html`<h2>Coller un plan reçu</h2><form id="plan-recu"><label>Le message au complet<textarea name="t" rows="6" required></textarea></label>${plan.existe() ? html`<p class="alerte">Il remplacera ton plan actuel.</p>` : ''}<button class="principal">Ajouter ce plan</button></form>`),
   'image-ajouter': (v) => choisirImages(v),

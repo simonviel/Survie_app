@@ -4,7 +4,7 @@ import { inventaire, prochaineVerif } from './inventaire';
 import { surEcriture } from './prefs';
 
 /** Avis Android pour vérifier les sacs et avant qu'une chose expire, programmés dans le téléphone : aucun réseau requis (voir Rappel.kt). */
-const natif = registerPlugin<{ programmer(o: { quand: number }): Promise<void>; expirations(o: { avis: AvisExpire[] }): Promise<void>; addListener(n: 'ouvrir', f: (o: { page: string }) => void): Promise<unknown>; permettre(): Promise<{ notifications: string }> }>('Rappel');
+const natif = registerPlugin<{ programmer(o: { quand: number }): Promise<void>; expirations(o: { avis: AvisExpire[] }): Promise<void>; essayer(): Promise<{ oui: boolean }>; addListener(n: 'ouvrir', f: (o: { page: string }) => void): Promise<unknown>; permettre(): Promise<{ notifications: string }> }>('Rappel');
 const surCell = Capacitor.isNativePlatform();
 
 let attente: ReturnType<typeof setTimeout> | undefined;
@@ -24,5 +24,7 @@ export const rappel = {
     const d = inventaire.grandsSacs().map(prochaineVerif);
     await natif.programmer({ quand: d.length ? Math.max(Date.now() + 864e5, Math.min(...d)) : 0 }).catch(() => {});
   },
+  /** Un avis tout de suite, un autre une minute plus tard. Faux si Android les bloque. */
+  async essayer() { return (await this.permettre()) && (await natif.essayer().catch(() => ({ oui: false }))).oui; },
   permettre: async () => !surCell || (await natif.permettre().catch(() => ({ notifications: 'denied' }))).notifications === 'granted',
 };
