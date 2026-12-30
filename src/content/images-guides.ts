@@ -16,6 +16,11 @@ export const IMAGES: Record<string, { avant?: ImageLibre; etapes: Record<number,
     plus: [{ src: 'guides/poussees-poitrine.webp', alt: 'À gauche, le milieu du sternum. À droite, les bras passent sous les aisselles et tirent droit vers l’arrière.', legende: 'Femme enceinte, ou ventre trop gros : pousse au milieu de la poitrine' }],
     credit: 'Images : armée américaine, manuel MD0532, domaine public. Tapes dans le dos : Trakotako, CC BY-SA 4.0, agrandie. Bébé : BruceBlaus, CC BY-SA 4.0, recadrée. Via Wikimedia Commons.',
   },
+  plantes: {
+    avant: { src: 'guides/carotte-moreau.webp', alt: 'Plante à petites fleurs blanches groupées en parasols, tiges rougeâtres, feuilles découpées et dentées.', legende: 'Carotte à Moreau, mortelle : parasols de fleurs blanches, tige rougeâtre ou rayée de pourpre, près de l’eau' },
+    etapes: {},
+    credit: 'Photo : Williammehlhorn, domaine public, via Wikimedia Commons.',
+  },
   hemorragie: {
     etapes: {
       1: { src: 'guides/pansement-epais.webp', alt: 'Un gros tampon de tissu est posé sur le premier pansement, puis une bande serrée tient le tout sur le mollet.' },

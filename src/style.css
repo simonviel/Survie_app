@@ -222,6 +222,13 @@ details[open] > summary::before { transform: rotate(45deg); }
 :root[data-mode='bugout'] .dessin .toile-bord { stroke: #405a46; } :root[data-mode='bugout'] .dessin > .fil-or { stroke: #a86a00; }
 .dessin .sangle-toile { fill: #3b4a52; stroke: #7d8a8a; stroke-width: 2; } .dessin .sangle-toile.clair { fill: #5c6f79; }
 .dessin .courbe { fill: none; stroke: #c98a4b; stroke-width: 3; } .dessin .eau-ligne { stroke: #59b4e4; stroke-width: 7; } .dessin path.plein.rouge, .dessin circle.plein.rouge { fill: #d92d20; } .dessin path.plein.vert { fill: #3f8f58; } .dessin path.nord-sud { fill: #20262a; }
+.dessin path.terre2 { fill: #7a5836; } .dessin path.compost { fill: #4b3323; } .dessin path.paille { fill: #e2c066; } .dessin path.feuille { fill: #58a35c; stroke: #2f6b3c; stroke-width: 2; } .dessin .tige { stroke: #4c8f50; stroke-width: 6; } .dessin .lame { stroke: #58a35c; stroke-width: 10; }
+.dessin path.patate { fill: #d9ad6c; stroke: #7d5a2b; stroke-width: 2; } .dessin path.courge { fill: #e88a2a; stroke: #9c4f0e; stroke-width: 2; } .dessin .sec { stroke: #b99252; stroke-width: 6; } .dessin .loupe { fill: none; stroke: var(--texte); stroke-width: 7; } .dessin .gros-trait { stroke-width: 14; }
+.dessin .brun { fill: #6b4022; } .dessin path.iris { fill: #6d5bd0; stroke: #40338f; stroke-width: 2; } .dessin .jaune { fill: #f4c92e; stroke: #c4940c; stroke-width: 4; } .dessin .framboise { fill: #c72b52; stroke: #7d1431; stroke-width: 2; } .dessin .bleuet { fill: #46539f; } .dessin path.couronne { fill: #2b3470; }
+.dessin .crosse { stroke: #58a35c; stroke-width: 17; } .dessin .rainure { stroke: #2f6b3c; stroke-width: 5; } .dessin .ecaille { stroke: #b07a3c; stroke-width: 6; } .dessin .chrome { stroke: #a9b5b5; stroke-width: 9; } .dessin .blanc { fill: #fff; font-family: var(--condense); font-weight: 600; text-anchor: middle; }
+.dessin path.lievre { fill: #a98a68; stroke: #5d4630; stroke-width: 2; } .dessin path.piste { fill: #cfdbe0; } .dessin .laiton { fill: none; stroke: #d9a520; stroke-width: 5; } .dessin .oeillet { fill: none; stroke: #d9a520; stroke-width: 4; } .dessin .branche { stroke: #7d6133; stroke-width: 6; } .dessin path.foie { fill: #8a2f2a; } .dessin .points { fill: #fff; }
+.dessin .thermo { stroke: #fff; stroke-width: 18; } .dessin .mercure { stroke: #d92d20; stroke-width: 8; } .dessin path.poisson { fill: #a9bcc4; stroke: #4d626c; stroke-width: 2; } .dessin .nylon { stroke: #3a4a52; stroke-width: 2.5; } .dessin .hamecon { fill: none; stroke: #20262a; stroke-width: 5; } .dessin .plomb { fill: #6d7a80; stroke: #20262a; stroke-width: 2; } .dessin .cote-noir { stroke: #20262a; stroke-width: 3; } .dessin .algue { stroke: #2f8a4a; stroke-width: 6; }
+:root:not([data-mode='bugout']) .dessin > .clair { stroke: #a9b5b5; }
 .dessin .sac { fill: #c9a56b; stroke: #7d6133; stroke-width: 2; } .dessin path.sac { fill: #c9a56b; } .dessin .bache { stroke: #ff6fae; stroke-width: 6; }
 .dessin rect.cote { fill: none; } .dessin .glacon { fill: #d8f1fb; stroke: #6fb6d6; stroke-width: 2; }
 .dessin .encre { fill: #111; font-family: var(--condense); font-weight: 600; text-anchor: middle; }
@@ -453,3 +460,4 @@ input[type='time'] { width: 100%; min-height: 3rem; }
 @media (prefers-reduced-motion: reduce) { #feuille, .route-panneau { transition: none !important; } }
 
 .reconnaitre { margin: 1rem 0 1.4rem; } .reconnaitre figcaption { margin-top: .5rem; font-weight: 600; } .source { overflow-wrap: anywhere; }
+:root[data-mode='bugout'] .dessin path.terre { fill: #c9a57c; }

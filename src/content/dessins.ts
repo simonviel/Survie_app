@@ -2,7 +2,7 @@
  * Dessins des étapes, faits pour l'app dans l'esprit des cartes de sécurité d'avion.
  * Bleu : la personne qui aide. Clair : la victime. Orange : le geste à faire.
  */
-import { CARTE, COUDRE, DIGUE, EPI, GARROT, NALOXONE } from './gestes';
+import { CARTE, COLLET, COUDRE, DIGUE, EPI, GARROT, NALOXONE, PECHE, PLANTES, POTAGER } from './gestes';
 
 type P = [x: number, y: number];
 interface Corps { tete: P; cou: P; hanche: P; bras?: P[][]; jambes?: P[][]; r?: number; e?: number }
@@ -115,6 +115,37 @@ export const DESSINS: Record<string, { bref: string; svg: string }[]> = {
     { bref: 'Mets la carte dans le bon sens', svg: CARTE.orienter },
     { bref: 'Trouve où tu es', svg: CARTE.position },
     { bref: 'Coche ce que tu croises', svg: CARTE.verifier },
+  ],
+  potager: [
+    { bref: 'Plein soleil', svg: POTAGER.soleil },
+    { bref: 'Nourris la terre', svg: POTAGER.compost },
+    { bref: 'Mai : les patates', svg: POTAGER.patates },
+    { bref: 'Remonte la terre', svg: POTAGER.butte },
+    { bref: 'Haricots, puis courges', svg: POTAGER.haricots },
+    { bref: 'Arrose au pied, couvre le sol', svg: POTAGER.eau },
+    { bref: 'Récolte quand c’est séché', svg: POTAGER.recolte },
+  ],
+  plantes: [
+    { bref: 'Plusieurs signes, jamais un seul', svg: PLANTES.regle },
+    { bref: 'Quenouille : saucisse brune', svg: PLANTES.quenouille },
+    { bref: 'Pissenlit : une fleur par tige', svg: PLANTES.pissenlit },
+    { bref: 'Fruits que tu connais déjà', svg: PLANTES.fruits },
+    { bref: 'Têtes de violon : 15 minutes', svg: PLANTES.violon },
+  ],
+  peche: [
+    { bref: 'Une trousse de 100 g', svg: PECHE.trousse },
+    { bref: 'Monte la ligne', svg: PECHE.montage },
+    { bref: 'Au bord des herbes', svg: PECHE.ou },
+    { bref: 'L’hiver, du fond vers le haut', svg: PECHE.glace },
+    { bref: 'Filet sans peau, bien cuit', svg: PECHE.cuire },
+  ],
+  collet: [
+    { bref: 'Trouve la piste battue', svg: COLLET.piste },
+    { bref: 'Boucle de la taille du poing', svg: COLLET.boucle },
+    { bref: 'En travers, à 8 cm', svg: COLLET.pose },
+    { bref: 'Passe chaque jour', svg: COLLET.visite },
+    { bref: 'Gants, puis regarde le foie', svg: COLLET.gants },
+    { bref: 'Cuis à 74 °C', svg: COLLET.cuire },
   ],
   digue: [
     { bref: 'Ne les remplis pas au complet', svg: DIGUE.remplir },
