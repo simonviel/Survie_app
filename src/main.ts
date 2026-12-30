@@ -19,8 +19,8 @@ import { detaillee, trous } from './lib/trous';
 import { coffre } from './lib/coffre';
 import { defautPhrase } from './lib/coffre-chiffre';
 import { ageDe, BESOINS, famille, groupe, resumer, type Personne } from './lib/famille';
-import { dernieres24, oublier, prendre, prochaine, type Dose } from './lib/doses';
-import { aPosologie, avecPosologie, direPosologie, direPrise, lirePosologie, prisesParJour, UNITES, uniteDe } from './lib/posologie';
+import { combien, depasse, dire24, direMax, oublier, prendre, prochaine, prochainesPermises, total24, type Dose } from './lib/doses';
+import { aPosologie, avecPosologie, direPosologie, direPrise, enUnites, lirePosologie, UNITES, uniteDe, type Posologie, type Unite } from './lib/posologie';
 import { ALIMENTS } from './content/aliments';
 import { CONSO, GAZ_PETITE, HEURES_JOUR, traiteParUnite, type Genre as GenreTraitement } from './lib/systeme';
 import { apport, bientotPerime, enLitres, enVolume, JOURS_CONGELE, poids as poidsArticle, TROP_LOURD_KG, type UniteVolume, type UsageEau, EAU_A_BOIRE, eauParJour, endroit, estNourriture, inventaire, kcalEmballage, kcalParJour, JOURS_SAC, joursAvant, lireQuantite, MAISON, perime, prochaineVerif, type Article, type Bilan, type Contenant, type Ligne } from './lib/inventaire';
@@ -730,16 +730,38 @@ function vueFamille(id?: string): Brut {
 }
 const aHeure = (t: number) => { const d = new Date(t), j = d.toDateString() === new Date().toDateString() ? '' : d.getTime() > Date.now() ? 'demain à ' : `${d.toLocaleDateString('fr-CA', { weekday: 'long' })} à `; return `${j}${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`; };
 const lesDoses = () => (coffre.besoins.doses ??= []);
-const quandDose = (d: Dose) => { const x = prochaine(d); return x ? html`<small class="alerte">Pas avant ${aHeure(x.quand)}${x.raison === 'max' ? `, maximum de ${d.max} en 24 heures atteint` : ''}</small>` : html`<small>${d.prises.length ? 'Permis maintenant' : 'Aucune prise notée'}</small>`; };
+const quandDose = (d: Dose) => { const x = prochaine(d); return x ? html`<small class="alerte entier">Pas avant ${aHeure(x.quand)}${x.raison === 'max' ? `, maximum de ${direMax(d)} en 24 heures atteint` : ''}</small>` : html`<small>${d.prises.length ? 'Permis maintenant' : 'Aucune prise notée'}</small>`; };
 function carnet(p: Personne): Brut {
   const l = lesDoses().filter((d) => d.a === p.id);
-  return html`<h2>Carnet de doses</h2>${l.length ? html`<ul class="liste">${l.map((d) => html`<li class="article"><button class="ligne" data-a="dose" data-v="${d.id}"><span><b>${d.nom}${d.dose ? `, ${d.dose}` : ''}</b>${quandDose(d)}${d.prises.length ? html`<small>Dernière : ${aHeure(d.prises.at(-1)!)}. ${dernieres24(d)} en 24 heures</small>` : ''}</span></button><button data-a="dose-prise" data-v="${d.id}">Donner</button></li>`)}</ul>` : html`<p class="note">Note chaque prise ici : la prochaine heure permise s’affiche, et personne ne double la dose.</p>`}
+  return html`<h2>Carnet de doses</h2>${l.length ? html`<ul class="liste">${l.map((d) => html`<li class="article"><button class="ligne" data-a="dose" data-v="${d.id}"><span><b>${d.nom}${d.dose ? `, ${d.dose}` : ''}</b>${quandDose(d)}${d.prises.length ? html`<small class="entier">Dernière : ${aHeure(d.prises.at(-1)!)}. ${dire24(d)}</small>` : ''}</span></button><button data-a="dose-prise" data-v="${d.id}">Donner</button></li>`)}</ul>` : html`<p class="note">Note chaque prise ici : la prochaine heure permise s’affiche, et personne ne double la dose.</p>`}
     <button data-a="dose" data-c="${p.id}">Ajouter un médicament</button>`;
 }
-function feuilleDose(a: string, d?: Dose) {
-  feuille(html`<h2>${d ? 'Modifier' : 'Ajouter un médicament'}</h2><p class="note">Recopie l’étiquette ou l’ordonnance. L’app ne vérifie pas la dose.</p>${!d && avecPosologie(inventaire.articles).length ? html`<div class="choix" id="dose-inventaire"><span>Reprendre de l’inventaire</span>${avecPosologie(inventaire.articles).map((x) => html`<button type="button" data-a="dose-reprendre" data-v="${x.id}">${x.nom}</button>`)}</div>` : ''}<form id="dose" data-id="${d?.id ?? ''}" data-pour="${a}"><label>Nom<input name="nom" required maxlength="60" value="${d?.nom ?? ''}"></label><label>Dose à chaque prise<input name="dose" maxlength="40" value="${d?.dose ?? ''}" placeholder="1 comprimé, 5 ml"></label>
-    <div class="deux"><label>Heures entre deux prises<input name="heures" required inputmode="decimal" value="${d ? nb(d.heures) : ''}"></label><label>Prises au plus en 24 h<input name="max" required inputmode="numeric" value="${d?.max || ''}"></label></div><p class="note" id="dose-etiquette" hidden></p><button class="principal">Enregistrer</button></form>
-    ${d?.prises.length ? html`<h2>Prises notées</h2><p>${d.prises.slice(-12).reverse().map(aHeure).join('; ')}</p><button class="discret" data-a="dose-oublier" data-v="${d.id}">Effacer la dernière prise</button>` : ''}${d ? html`<button class="discret" data-a="dose-effacer" data-v="${d.id}">Retirer du carnet</button>` : ''}`);
+/** Avant la 0.52, le maximum se comptait en prises : ces fiches gardent leur formulaire. */
+const champsDoseAncienne = (d: Dose) => html`<label>Dose à chaque prise<input name="dose" maxlength="40" value="${d.dose}"></label>
+    <div class="deux"><label>Heures entre deux prises<input name="heures" required inputmode="decimal" value="${nb(d.heures)}"></label><label>Prises au plus en 24 h<input name="max" required inputmode="numeric" value="${d.max || ''}"></label></div>`;
+/** `de` : médicament de l'inventaire dont l'étiquette est reprise. `suite` : noter une prise juste après. */
+function feuilleDose(a: string, d?: Dose, de?: Article, suite = false) {
+  const l = d ? [] : avecPosologie(inventaire.articles);
+  feuille(html`<h2>${d ? 'Modifier' : 'Ajouter un médicament'}</h2>${l.length && !suite ? html`<div class="choix" id="dose-inventaire"><span>Reprendre de l’inventaire</span>${l.map((x) => html`<button type="button" data-a="dose-reprendre" data-v="${x.id}" data-c="${a}" aria-pressed="${x.id === de?.id}">${x.nom}</button>`)}</div>` : ''}
+    <p class="note">Recopie l’étiquette ou l’ordonnance. L’app ne vérifie pas la dose, et ne voit pas que deux produits contiennent la même chose, comme le Tylenol et un sirop contre le rhume.</p>
+    <form id="dose" data-id="${d?.id ?? ''}" data-pour="${a}" data-suite="${suite ? '1' : ''}"><label>Nom<input name="nom" required maxlength="60" value="${d?.nom ?? de?.nom ?? ''}"></label>${d && !d.poso ? champsDoseAncienne(d) : champsPoso(d?.poso ?? de?.posologie, de ? uniteDe(de.type) : 'pilule')}<button class="principal">Enregistrer</button></form>
+    ${d?.prises.length ? html`<h2>Prises notées</h2><p>${d.prises.map((t, i) => (d.poso ? `${aHeure(t)}, ${enUnites(d.q?.[i] ?? 0, d.poso.unite)}` : aHeure(t))).slice(-12).reverse().join('; ')}</p><button class="discret" data-a="dose-oublier" data-v="${d.id}">Effacer la dernière prise</button>` : ''}${d ? html`<button class="discret" data-a="dose-effacer" data-v="${d.id}">Retirer du carnet</button>` : ''}`);
+}
+const heureChamp = (t: Date) => `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+/** Trop tôt ou au maximum : la réponse est non. On peut quand même noter ce qui est déjà avalé, sinon le compte serait faux. */
+function feuillePrise(d: Dose, refus?: { h: string; n: number }) {
+  const x = prochaine(d), non = !!x || !!refus, plein = !!refus || x?.raison === 'max';
+  feuille(html`<h2>${d.nom}</h2><p class="note">${famille.personnes.find((p) => p.id === d.a)?.nom ?? ''}</p>
+    ${non ? html`<p class="alerte"><b>${plein ? 'Non. Le maximum en 24 heures serait dépassé.' : 'Non. C’est trop tôt.'}</b> ${x ? `Prochaine prise permise : ${aHeure(x.quand)}${x.raison === 'max' ? `, à cause du maximum de ${direMax(d)} en 24 heures` : ''}.` : `L’étiquette dit ${direMax(d)} au plus.`}</p>` : d.poso ? html`<p><b>${direPosologie(d.poso)}</b></p>` : d.dose ? html`<p><b>${d.dose}</b></p>` : ''}
+    ${d.prises.length ? html`<p>Dernière : ${aHeure(d.prises.at(-1)!)}. ${dire24(d)}.</p>` : ''}
+    <form id="dose-prise" data-id="${d.id}" data-force="${non ? '1' : ''}"><div class="deux">${d.poso ? html`<label>Combien (${d.poso.unite === 'ml' ? 'ml' : d.poso.unite + 's'})<input name="n" inputmode="decimal" autocomplete="off" required value="${nb(refus?.n ?? combien(d))}"></label>` : ''}<label>Heure de la prise<input type="time" name="h" required value="${refus?.h ?? heureChamp(new Date())}"></label></div><button class="${non ? '' : 'principal'}">${non ? 'C’est déjà pris, noter quand même' : 'Noter cette prise'}</button></form>`);
+}
+/** « J'en ai pris », à partir de l'inventaire : la personne choisie ne va que dans le coffre. */
+let aPrendre: { a: string; de: string; quand: number } | null = null;
+function suitePrise() {
+  const v = aPrendre; aPrendre = null;
+  const de = v && Date.now() - v.quand < 5 * 60_000 && route()[0] === 'famille' && route()[1] === v.a && inventaire.articles.find((x) => x.id === v.de); if (!v || !de || !coffre.ouvert) return;
+  const d = lesDoses().find((x) => x.a === v.a && normaliser(x.nom) === normaliser(de.nom)); if (d) feuillePrise(d); else feuilleDose(v.a, undefined, de, true);
 }
 const garderDoses = async (l: Dose[]) => { coffre.besoins.doses = l; await coffre.garderBesoins(); };
 function vueBesoins(p: Personne): Brut {
@@ -953,10 +975,13 @@ function choisirType(type: string, nom?: string) {
 const enregistrer = (neuf: boolean) => html`<button class="principal">Enregistrer</button>${neuf ? html`<button class="large" name="suite">Enregistrer, puis ajouter autre chose</button>` : ''}`;
 
 /** Ce que dit l'étiquette, recopié : jamais une dose proposée. */
-const champsPosologie = ({ posologie: p }: Partial<Article>, type: string) => { const c = (nom: string, t: string, v?: number) => html`<label>${t}<input name="poso-${nom}" inputmode="decimal" autocomplete="off" maxlength="6" value="${v === undefined ? '' : nb(v)}"></label>`, u = p?.unite ?? uniteDe(type);
-  return html`<details id="posologie" ${p ? 'open' : ''}><summary>Posologie de l’étiquette</summary><label>En quoi<select name="poso-unite">${UNITES.map((x) => html`<option value="${x}" ${x === u ? 'selected' : ''}>${x === 'ml' ? 'ml' : x[0].toUpperCase() + x.slice(1) + 's'}</option>`)}</select></label>
+function champsPoso(p: Posologie | undefined, defaut: Unite): Brut {
+  const c = (nom: string, t: string, v?: number) => html`<label>${t}<input name="poso-${nom}" inputmode="decimal" autocomplete="off" maxlength="6" value="${v === undefined ? '' : nb(v)}"></label>`, u = p?.unite ?? defaut;
+  return html`<label>En quoi<select name="poso-unite">${UNITES.map((x) => html`<option value="${x}" ${x === u ? 'selected' : ''}>${x === 'ml' ? 'ml' : x[0].toUpperCase() + x.slice(1) + 's'}</option>`)}</select></label>
     <div class="trois">${c('debut', 'Première prise', p?.debut)}${c('suite', 'Prises suivantes', p?.suite)}${c('heures', 'Heures au moins entre deux prises', p?.heures)}${c('max', 'Maximum en 24 h', p?.max)}</div>
-    <label>Autre consigne<input name="poso-note" maxlength="160" autocomplete="off" value="${p?.note ?? ''}" placeholder="Après chaque selle molle"></label><p class="note">Recopie l’étiquette. L’app ne propose et ne vérifie aucune dose. N’écris pas pour qui : l’inventaire n’est pas chiffré.</p></details>`; };
+    <label>Autre consigne<input name="poso-note" maxlength="160" autocomplete="off" value="${p?.note ?? ''}" placeholder="Après chaque selle molle"></label>`;
+}
+const champsPosologie = ({ posologie: p }: Partial<Article>, type: string) => html`<details id="posologie" ${p ? 'open' : ''}><summary>Posologie de l’étiquette</summary>${champsPoso(p, uniteDe(type))}<p class="note">Recopie l’étiquette. L’app ne propose et ne vérifie aucune dose. N’écris pas pour qui : l’inventaire n’est pas chiffré.</p></details>`;
 
 function feuilleArticle(a: Partial<Article>, dans = MAISON) {
   if (a.type === undefined) { ajout = { dans }; feuilleAjout(); return; }
@@ -972,7 +997,7 @@ function feuilleArticle(a: Partial<Article>, dans = MAISON) {
     ${mesureDe(a.type).leger && a.emporte === undefined ? '' : champEmporte(a, dans)}
     ${a.id || inventaire.contenants.length < 2 ? '' : html`<label>Où<select name="dans">${choixContenant(dans)}</select></label>`}
     ${enregistrer(!a.id)}</form>
-    ${a.id && a.type === 'soins' ? html`<button class="large" data-a="ouvrir-trousse" data-v="${a.id}">Noter ce qu’elle contient</button>` : ''}${boutonRenouveler(a)}${a.id ? html`${inventaire.contenants.length > 1 ? html`<button class="large" data-a="deplacer" data-v="${a.id}">Déplacer (rangé : ${inventaire.chemin(endroit(a as Article))})</button>` : ''}<button class="discret" data-a="effacer-article" data-v="${a.id}">Effacer</button>` : a.type ? html`<button class="discret" data-a="ecarter" data-v="${a.type}" data-c="${dans}">${inventaire.contenant(dans)?.genre === 'sac' ? 'Pas besoin de ça dans ce sac' : 'Je n’ai pas besoin de ça'}</button>` : ''}`);
+    ${a.id && a.type === 'soins' ? html`<button class="large" data-a="ouvrir-trousse" data-v="${a.id}">Noter ce qu’elle contient</button>` : ''}${a.id && aPosologie(a.type) ? html`<button class="large" data-a="jen-ai-pris" data-v="${a.id}">J’en ai pris</button>` : ''}${boutonRenouveler(a)}${a.id ? html`${inventaire.contenants.length > 1 ? html`<button class="large" data-a="deplacer" data-v="${a.id}">Déplacer (rangé : ${inventaire.chemin(endroit(a as Article))})</button>` : ''}<button class="discret" data-a="effacer-article" data-v="${a.id}">Effacer</button>` : a.type ? html`<button class="discret" data-a="ecarter" data-v="${a.type}" data-c="${dans}">${inventaire.contenant(dans)?.genre === 'sac' ? 'Pas besoin de ça dans ce sac' : 'Je n’ai pas besoin de ça'}</button>` : ''}`);
   totalLitres();
 }
 
@@ -1086,6 +1111,7 @@ function choisirPiece(photo: boolean) {
   i.addEventListener('cancel', () => void coffre.nettoyer());
   coffre.vaChoisir(); i.click();
 }
+coffre.surBesoins = () => rappel.doses(prochainesPermises(lesDoses()));
 coffre.surFermeture = () => { aGarder = null; if (route()[0] === 'coffre' || (route()[0] === 'famille' && route()[1])) dessiner(); };
 /** Montre une erreur au lieu de la laisser se perdre, et empêche un double envoi. */
 async function essayer(f: HTMLFormElement | HTMLElement, action: () => Promise<void>) {
@@ -1496,17 +1522,13 @@ const ACTIONS: Record<string, Action> = {
   personne: (v) => feuillePersonne(famille.personnes.find((p) => p.id === v)),
   animaux: () => { famille.avecAnimaux(!famille.animaux); dessiner(true); },
   dose: (v, e) => { const d = lesDoses().find((x) => x.id === v); feuilleDose(d?.a ?? e.dataset.c!, d); },
-  'dose-reprendre': (v) => {
-    const x = inventaire.articles.find((y) => y.id === v), p = x?.posologie; if (!x || !p) return;
-    const c = (n: string, t: string) => { $<HTMLInputElement>(`#dose [name=${n}]`).value = t; }, prises = prisesParJour(p), note = $('#dose-etiquette');
-    c('nom', x.nom.slice(0, 60)); c('dose', direPrise(p).slice(0, 40)); c('heures', p.heures ? nb(p.heures) : ''); c('max', prises ? String(prises) : '');
-    note.hidden = false; note.textContent = `Ton étiquette : ${direPosologie(p)}.${p.max && !prises ? ' Ici, on compte des prises : écris combien de prises ça fait.' : ''}`;
+  'dose-reprendre': (v, e) => feuilleDose(e.dataset.c!, undefined, inventaire.articles.find((x) => x.id === v)),
+  'dose-prise': (v) => { const d = lesDoses().find((x) => x.id === v); if (d) feuillePrise(d); },
+  'jen-ai-pris': (v) => {
+    const l = famille.personnes; if (!l.length) { fermer(); aller('#/famille'); avis('Ajoute d’abord qui prend des médicaments. Chaque personne a son propre compte.'); return; }
+    feuille(html`<h2>Qui en a pris ?</h2><div class="pile">${l.map((p) => html`<button class="large" data-a="prise-de" data-v="${p.id}" data-c="${v}">${p.nom}</button>`)}</div><p class="note">Chaque personne a son propre compte, gardé dans le coffre chiffré.</p>`);
   },
-  'dose-prise': (v) => {
-    const d = lesDoses().find((x) => x.id === v); if (!d) return; const x = prochaine(d), n = new Date();
-    feuille(html`<h2>${d.nom}</h2>${d.dose ? html`<p><b>${d.dose}</b></p>` : ''}${x ? html`<p class="alerte">Trop tôt. Prochaine prise permise : ${aHeure(x.quand)}${x.raison === 'max' ? `, à cause du maximum de ${d.max} en 24 heures` : ''}.</p>` : ''}
-      <form id="dose-prise" data-id="${v}"><label>Heure de la prise<input type="time" name="h" required value="${`${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`}"></label><button class="${x ? '' : 'principal'}">${x ? 'C’est déjà donné, noter quand même' : 'Noter cette prise'}</button></form>`);
-  },
+  'prise-de': (v, e) => { aPrendre = { a: v, de: e.dataset.c!, quand: Date.now() }; fermer(); aller(`#/famille/${v}`); setTimeout(() => { if (coffre.ouvert) suitePrise(); }, 60); },
   'dose-oublier': async (v) => { await garderDoses(lesDoses().map((d) => (d.id === v ? oublier(d) : d))); fermer(); dessiner(true); },
   'dose-effacer': async (v, e) => { if (!confirmer(e)) return; await garderDoses(lesDoses().filter((d) => d.id !== v)); fermer(); dessiner(true); },
   'effacer-personne': async (v, e) => {
@@ -1639,17 +1661,32 @@ document.addEventListener('submit', async (ev) => {
     await coffre.garderBesoins(); avis('Enregistré. L’inventaire est à jour.'); aller('#/famille');
   });
   else if (f.id === 'dose') await essayer(f, async () => {
-    const heures = lireQuantite(d.heures), max = lireQuantite(d.max), l = lesDoses(), avant = l.find((x) => x.id === f.dataset.id);
-    if (!heures || heures > 720) throw new Error('Écris les heures entre deux prises, par exemple 6.');
-    if (!max || max > 48) throw new Error('Écris le nombre de prises au plus en 24 heures, comme sur l’étiquette.');
-    const n: Dose = { id: avant?.id ?? crypto.randomUUID(), a: f.dataset.pour!, nom: d.nom.trim(), dose: d.dose.trim(), heures, max: Math.floor(max) || 1, prises: avant?.prises ?? [] };
-    await garderDoses(avant ? l.map((x) => (x === avant ? n : x)) : [...l, n]); fermer(); dessiner(true);
+    const l = lesDoses(), avant = l.find((x) => x.id === f.dataset.id), tete = { id: avant?.id ?? crypto.randomUUID(), a: f.dataset.pour!, nom: d.nom.trim(), prises: avant?.prises ?? [] };
+    let n: Dose;
+    if (avant && !avant.poso) {
+      const heures = lireQuantite(d.heures), max = lireQuantite(d.max);
+      if (!heures || heures > 720) throw new Error('Écris les heures entre deux prises, par exemple 6.');
+      if (!max || max > 48) throw new Error('Écris le nombre de prises au plus en 24 heures, comme sur l’étiquette.');
+      n = { ...tete, dose: d.dose.trim(), heures, max: Math.floor(max) || 1 };
+    } else {
+      const p = lirePosologie(d, lireQuantite); if (typeof p === 'string') throw new Error(p);
+      if (!p || !(p.suite || p.debut)) throw new Error('Écris combien en prendre à chaque fois, comme sur l’étiquette.');
+      if (!p.heures && !p.max) throw new Error('Écris les heures entre deux prises ou le maximum en 24 heures, comme sur l’étiquette.');
+      n = { ...tete, dose: direPrise(p), heures: p.heures ?? 0, max: 0, poso: p, q: avant?.q ?? [] };
+    }
+    await garderDoses(avant ? l.map((x) => (x === avant ? n : x)) : [...l, n]); fermer(); dessiner(true); if (f.dataset.suite) feuillePrise(n);
   });
   else if (f.id === 'dose-prise') await essayer(f, async () => {
-    const [h, m] = d.h.split(':').map(Number), t = new Date(); t.setHours(h, m, 0, 0);
+    const [h, m] = d.h.split(':').map(Number), t = new Date(), x = lesDoses().find((y) => y.id === f.dataset.id); if (!x) return; t.setHours(h, m, 0, 0);
     // Une heure plus tard que maintenant, c'était hier.
     if (t.getTime() > Date.now() + 60_000) t.setDate(t.getDate() - 1);
-    await garderDoses(lesDoses().map((x) => (x.id === f.dataset.id ? prendre(x, t.getTime()) : x))); fermer(); dessiner(true); avis(`Noté à ${aHeure(t.getTime())}.`);
+    const n = x.poso ? lireQuantite(d.n) : 0; if (x.poso && !n) throw new Error('Écris combien en chiffres, par exemple 1.');
+    if (!f.dataset.force && depasse(x, n!, t.getTime())) { feuillePrise(x, { h: d.h, n: n! }); return; }
+    const y = prendre(x, t.getTime(), n!), max = y.poso?.max;
+    await garderDoses(lesDoses().map((z) => (z.id === y.id ? y : z))); fermer(); dessiner(true);
+    if (max && total24(y) > max) { feuille(html`<h2>Maximum dépassé</h2><p class="alerte"><b>${dire24(y)}.</b> N’en prends plus. Appelle le centre antipoison maintenant, même sans malaise.</p>${appels()}`); return; }
+    const suite = prochaine(y), oui = suite && rappel.disponible && (await rappel.permettre());
+    avis(`Noté à ${aHeure(t.getTime())}.${suite ? ` Prochaine dose permise : ${aHeure(suite.quand)}.` : ''}${oui ? ' Un avis te le dira, à quelques minutes près.' : ''}`);
   });
   else if (f.id === 'intention') await saisieIntention(f);
   else if (f.id === 'danger') await saisieDanger(f);
@@ -1684,7 +1721,7 @@ document.addEventListener('submit', async (ev) => {
   });
   else if (f.id === 'partage-colle') await essayer(f, async () => { await ouvrirPartage(d.t); fermer(); });
   else if (f.id === 'coffre-creer') await essayer(f, async () => { nouvellePhrase(d); await coffre.creer(d.phrase); dessiner(); });
-  else if (f.id === 'coffre-ouvrir') await essayer(f, async () => { await coffre.ouvrir(d.phrase); dessiner(); });
+  else if (f.id === 'coffre-ouvrir') await essayer(f, async () => { await coffre.ouvrir(d.phrase); dessiner(); suitePrise(); });
   else if (f.id === 'coffre-changer') await essayer(f, async () => { nouvellePhrase(d); await coffre.changer(d.ancienne, d.phrase); f.reset(); avis('Phrase changée. Fais une nouvelle copie chiffrée.'); });
   else if (f.id === 'coffre-restaurer') await essayer(f, async () => { const n = await coffre.restaurer(new FormData(f).get('f') as File, d.phrase); dessiner(); avis(`${n} ${n > 1 ? 'documents restaurés' : 'document restauré'}.`); });
   else if (f.id === 'piece-note') await essayer(f, async () => { await coffre.garder(d.nom.trim(), 'text/plain', new TextEncoder().encode(d.t)); fermer(); dessiner(); });

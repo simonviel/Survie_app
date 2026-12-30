@@ -16,8 +16,6 @@ export const enUnites = (n: number, u: Unite) => `${nb(n)}\u00a0${u}${n >= 2 && 
 export const direPrise = (p: Posologie) => { const { debut: d, suite: s, unite: u } = p; return d && s && d !== s ? `${enUnites(d, u)}, puis ${nb(s)}` : d || s ? enUnites((s ?? d)!, u) : ''; };
 /** « 2 pilules, puis 1, au moins 4 h entre deux prises, 8 pilules au plus en 24 h. Après chaque selle molle » */
 export const direPosologie = (p: Posologie) => [[direPrise(p), p.heures ? `au moins ${nb(p.heures)}\u00a0h entre deux prises` : '', p.max ? `${enUnites(p.max, p.unite)} au plus en 24\u00a0h` : ''].filter(Boolean).join(', ').replace(/^./, (c) => c.toLocaleUpperCase('fr')), p.note ?? ''].filter(Boolean).join('. ');
-/** Le carnet compte des prises, l'étiquette des pilules. Même dose à chaque fois : une division. Première dose plus forte : on ne devine pas, null. */
-export const prisesParJour = (p: Posologie) => { const s = p.suite ?? p.debut; return p.max && s && (!p.debut || p.debut === s) ? Math.floor(p.max / s) || null : null; };
 
 /** Lit le formulaire. Une chaîne : ce qui ne va pas. undefined : rien d'écrit. */
 export function lirePosologie(d: Record<string, string>, lire: (t: string) => number | null | undefined): Posologie | string | undefined {

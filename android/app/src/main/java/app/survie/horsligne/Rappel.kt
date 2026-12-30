@@ -44,7 +44,7 @@ class Rappel : BroadcastReceiver() {
     }
 
     override fun onReceive(c: Context, i: Intent) {
-        if (i.action != AVIS) Expirations.armer(c)
+        if (i.action != AVIS) { Expirations.armer(c); Doses.armer(c) }
         val quand = memoire(c).getLong("quand", 0)
         if (quand <= 0) return
         if (i.action != AVIS) return programmer(c, quand)
@@ -129,6 +129,38 @@ class Expirations : BroadcastReceiver() {
     }
 }
 
+/** Avis quand une dose redevient permise (carnet du coffre, src/lib/doses.ts). Seules des heures sont gardées ici : ni le médicament ni la personne ne sortent du coffre. */
+class Doses : BroadcastReceiver() {
+    companion object {
+        private const val CANAL = "doses"
+        private const val ID = 11
+        private fun memoire(c: Context) = c.getSharedPreferences("doses", Context.MODE_PRIVATE)
+        private fun lire(c: Context) = memoire(c).getString("quand", "").orEmpty().split(',').mapNotNull { it.toLongOrNull() }.sorted()
+        private fun garder(c: Context, l: List<Long>) = memoire(c).edit().putString("quand", l.joinToString(",")).apply()
+
+        /** Le carnet vient de changer, à l'écran : l'ancien avis ne vaut plus. */
+        fun programmer(c: Context, l: List<Long>) { garder(c, l); c.getSystemService(NotificationManager::class.java).cancel(ID); armer(c) }
+        fun armer(c: Context) {
+            val am = c.getSystemService(AlarmManager::class.java)
+            val p = PendingIntent.getBroadcast(c, 4, Intent(c, Doses::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val t = lire(c).firstOrNull()
+            if (t != null) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, p) else am.cancel(p)
+        }
+    }
+
+    override fun onReceive(c: Context, i: Intent) {
+        val (dus, reste) = lire(c).partition { it <= System.currentTimeMillis() }
+        garder(c, reste)
+        armer(c)
+        if (dus.isEmpty()) return
+        val n = c.getSystemService(NotificationManager::class.java)
+        n.createNotificationChannel(NotificationChannel(CANAL, "Prochaine dose permise", NotificationManager.IMPORTANCE_DEFAULT))
+        val ouvrir = PendingIntent.getActivity(c, 11, Intent(c, MainActivity::class.java).putExtra("page", "#/famille"), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        n.notify(ID, NotificationCompat.Builder(c, CANAL).setSmallIcon(R.drawable.ic_notification).setContentTitle(titreAvis("dose permise"))
+            .setContentText("Vérifie le carnet avant d’en prendre.").setAutoCancel(true).setContentIntent(ouvrir).build())
+    }
+}
+
 @CapacitorPlugin(name = "Rappel", permissions = [Permission(alias = "notifications", strings = [Manifest.permission.POST_NOTIFICATIONS])])
 class RappelPlugin : Plugin() {
     override fun load() = ouvrir(activity.intent)
@@ -138,6 +170,9 @@ class RappelPlugin : Plugin() {
 
     @PluginMethod
     fun expirations(call: PluginCall) { Expirations.programmer(context, call.getArray("avis")); call.resolve() }
+
+    @PluginMethod
+    fun doses(call: PluginCall) { val l = call.getArray("quand"); Doses.programmer(context, (0 until l.length()).map { l.getLong(it) }); call.resolve() }
 
     @PluginMethod
     fun essayer(call: PluginCall) { call.resolve(JSObject().put("oui", Expirations.essayer(context))) }

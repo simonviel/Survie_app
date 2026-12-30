@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { lireQuantite, type Article } from '../src/lib/inventaire';
-import { aPosologie, avecPosologie, direPosologie, direPrise, lirePosologie, prisesParJour, type Posologie } from '../src/lib/posologie';
+import { aPosologie, avecPosologie, direPosologie, direPrise, lirePosologie, type Posologie } from '../src/lib/posologie';
 import { nettoyer } from '../src/lib/partage';
 const net = (s: string) => s.replace(/\u00a0/g, ' ');
 const p: Posologie = { unite: 'pilule', debut: 2, suite: 1, heures: 4, max: 8, note: 'Après chaque selle molle' };
@@ -15,9 +15,6 @@ test('lecture du formulaire', () => {
   expect(lire({ 'poso-debut': '', 'poso-note': ' ' })).toBeUndefined();
   expect(lire({ 'poso-heures': '4 à 6' })).toMatch(/un seul chiffre/); expect(lire({ 'poso-suite': 'une' })).toMatch(/un seul chiffre/); expect(lire({ 'poso-suite': '0' })).toMatch(/un seul chiffre/);
   expect(lire({ 'poso-debut': '2', 'poso-max': '1' })).toMatch(/plus petit/);
-});
-test('le maximum en prises n’est jamais deviné', () => {
-  expect(prisesParJour(p)).toBeNull(); expect(prisesParJour({ unite: 'pilule', suite: 2, max: 7 })).toBe(3); expect(prisesParJour({ unite: 'pilule', debut: 1, max: 4 })).toBe(4); expect(prisesParJour({ unite: 'pilule', suite: 1 })).toBeNull();
 });
 test('seulement les médicaments', () => {
   expect(['x-ibuprofene', 'x-diarrhee', 'x-rhume', 'medicaments', 'med-fauxmedic'].every(aPosologie)).toBe(true); expect(['x-gaze', 'eau', 'mat-garrot', 'nourriture', ''].some(aPosologie)).toBe(false);

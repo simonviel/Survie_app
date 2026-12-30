@@ -29,6 +29,8 @@ export const coffre = {
   documents: [] as Document[],
   besoins: { personnes: [], fiches: {} } as Besoins,
   surFermeture: () => {},
+  /** Après chaque changement des besoins ou du carnet, et à l'ouverture. */
+  surBesoins: () => {},
   get ouvert() { return cle !== null; },
 
   async charger() { this.existe = !!(await lire<Serrure>('coffre', '_serrure')); void this.nettoyer(); },
@@ -73,7 +75,7 @@ export const coffre = {
     this.besoins = { personnes: famille.personnes, fiches: Object.fromEntries(Object.entries(this.besoins.fiches).filter(([id]) => la.has(id))), doses: (this.besoins.doses ?? []).filter((d) => la.has(d.a)) };
     const d = new TextEncoder().encode(JSON.stringify(this.besoins));
     await ecrire('coffre', await fermerPiece(cle, BESOINS, { nom: 'Besoins de la famille', type: 'application/json', taille: d.length, temps: Date.now() }, d));
-    famille.retenir(this.besoins);
+    famille.retenir(this.besoins); this.surBesoins();
   },
   async garder(nom: string, type: string, d: Uint8Array) {
     if (!cle) throw new Error('Le coffre s’est refermé. Ouvre-le et recommence.');

@@ -60,6 +60,8 @@
 
         <receiver android:name=".Expirations" android:exported="false" />
 
+        <receiver android:name=".Doses" android:exported="false" />
+
         <receiver android:name=".AvisOutils" android:exported="false" />
 
         <service
