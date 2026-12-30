@@ -27,10 +27,29 @@ export interface Reseau {
   /** Arcs qui partent de chaque nœud. Un arc = 2 × tronçon + sens (0 : de a vers b). */ tete: Int32Array; arcs: Int32Array;
   /** Cap au départ de chaque arc, en degrés. */ capArc: Int16Array; /** Virages interdits : arc d'où on vient vers arc où on ne peut pas aller. */ interdits: Map<number, number[]>;
 }
+/** Ce qu'un kilomètre de ville coûte de plus par les petites routes : à 6, on fait volontiers 30 km de campagne pour en éviter 5 de boulevards. */
+const VILLE = 6;
+const urbain = new WeakMap<Uint8Array, Float32Array>();
+/** De 0 (campagne, village) à 1 (ville), pour chaque tronçon, d'après les rues autour : assez serrées tout près, et assez nombreuses à la ronde pour que ce ne soit pas un village. */
+export function villes(r: Reseau): Float32Array {
+  const deja = urbain.get(r.brut); if (deja) return deja;
+  const DX = 640, DY = 450; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; // cellules de 500 m
+  for (let i = 0; i < r.n; i++) { x0 = Math.min(x0, r.lon[i]); x1 = Math.max(x1, r.lon[i]); y0 = Math.min(y0, r.lat[i]); y1 = Math.max(y1, r.lat[i]); }
+  const l = Math.floor((x1 - x0) / DX) + 2, h = Math.floor((y1 - y0) / DY) + 2, s = new Float64Array(l * h), u = new Float32Array(r.m);
+  const cx = (e: number) => Math.floor(((r.lon[r.a[e]] + r.lon[r.b[e]]) / 2 - x0) / DX) + 1, cy = (e: number) => Math.floor(((r.lat[r.a[e]] + r.lat[r.b[e]]) / 2 - y0) / DY) + 1;
+  for (let e = 0; e < r.m; e++) if (classe(r, e) === 6) s[cy(e) * l + cx(e)] += r.long[e] / 1000;
+  for (let y = 1; y < h; y++) for (let x = 1; x < l; x++) s[y * l + x] += s[y * l + x - 1] + s[(y - 1) * l + x] - s[(y - 1) * l + x - 1];
+  const autourDe = (x: number, y: number, k: number) => { const a = Math.max(0, x - k - 1), b = Math.min(l - 1, x + k), c = Math.max(0, y - k - 1), d = Math.min(h - 1, y + k); return s[d * l + b] - s[c * l + b] - s[d * l + a] + s[c * l + a]; };
+  const de0a1 = (v: number) => Math.max(0, Math.min(1, v));
+  for (let e = 0; e < r.m; e++) { const x = cx(e), y = cy(e); u[e] = de0a1((autourDe(x, y, 2) - 8) / 20) * de0a1((autourDe(x, y, 6) - 35) / 50); }
+  urbain.set(r.brut, u);
+  return u;
+}
 export interface Blocage extends Pos { rayon: number }
 export interface Trajet {
   metres: number; minutes: number; autoroute: number; principale: number; nonPave: number;
   ligne: [number, number][]; virages: Virage[]; etapes: { nom: string; metres: number }[]; ponts: (Pos & { nom: string; metres: number })[];
+  /** En auto : morceaux du chemin en pleine ville, hors autoroute. */ villes?: (Pos & { metres: number })[];
   /** Part du chemin partagée avec le premier trajet proposé, de 0 à 1. */
   commun: number;
   /** Absent : en auto. */ mode?: Mode; /** Mètres de sentiers, de chemins et de pistes cyclables. */ sentier?: number;
@@ -227,7 +246,8 @@ function virage(r: Reseau, x: Bout, y: Bout): Sens | null {
 }
 
 function resumer(r: Reseau, l: Bout[], premier: Set<number> | null): Trajet {
-  const t: Trajet = { metres: 0, minutes: 0, autoroute: 0, principale: 0, nonPave: 0, ligne: [], virages: [], etapes: [], ponts: [], commun: 0, ...(r.mode === 'auto' ? {} : { mode: r.mode, sentier: 0 }) };
+  const t: Trajet = { metres: 0, minutes: 0, autoroute: 0, principale: 0, nonPave: 0, ligne: [], virages: [], etapes: [], ponts: [], commun: 0, ...(r.mode === 'auto' ? { villes: [] } : { mode: r.mode, sentier: 0 }) };
+  const ville = r.mode === 'auto' ? villes(r) : null; let dedans = 0;
   for (const [i, { e, part, ligne }] of l.entries()) {
     const v = i ? virage(r, l[i - 1], l[i]) : null;
     if (v) t.virages.push({ d: t.metres, sens: v, nom: nommer(r, e), lon: ligne[0][0] / 1e5, lat: ligne[0][1] / 1e5 });
@@ -235,6 +255,8 @@ function resumer(r: Reseau, l: Bout[], premier: Set<number> | null): Trajet {
     t.metres += m; t.minutes += minutes(r, e) * part;
     if (r.mode !== 'auto') { if (c > 4) t.sentier! += m; else if (c <= 2) t.principale += m; } else if (c === 0) t.autoroute += m; else if (c <= 2) t.principale += m;
     if (r.attr[e] & 32) t.nonPave += m;
+    // Une sortie de moins de 2 km entre deux quartiers ne fait pas deux villes.
+    if (ville && c && ville[e] > 0.35) { const w = t.villes!, z = w[w.length - 1], q = ligne[ligne.length >> 1]; if (z && t.metres - dedans < 2000) z.metres += m; else w.push({ lon: q[0] / 1e5, lat: q[1] / 1e5, metres: m }); dedans = t.metres; }
     if (premier?.has(e)) t.commun += m;
     for (const [x, y] of t.ligne.length ? ligne.slice(1) : ligne) t.ligne.push([x / 1e5, y / 1e5]);
     const d = t.etapes[t.etapes.length - 1];
@@ -254,8 +276,9 @@ export function trajets(r: Reseau, de: Pos, a: Pos, style: Style, blocages: Bloc
   const d = accrocher(r, de), z = accrocher(r, a);
   if (!d) return { erreur: 'depart' };
   if (!z) return { erreur: 'arrivee' };
+  const ville = style === 'petites' ? villes(r) : null;
   const contre = cap === null ? null : Math.abs(ecartCap(cap, capSegment(r, d))) > 90 ? 0 : 1;
-  for (let e = 0; e < r.m; e++) cout[e] = minutes(r, e) * poids[classe(r, e)] * (style === 'petites' && r.attr[e] & 32 ? 1.3 : 1);
+  for (let e = 0; e < r.m; e++) cout[e] = minutes(r, e) * poids[classe(r, e)] * (style === 'petites' && r.attr[e] & 32 ? 2.2 : 1) * (ville ? 1 + VILLE * ville[e] : 1);
   // Le départ et l'arrivée peuvent être sur une route bloquée plus loin : on garde le coût du morceau libre.
   const reel = new Map([d.e, z.e].map((e) => [e, cout[e]]));
   for (const e of bloques.keys()) cout[e] = Infinity;

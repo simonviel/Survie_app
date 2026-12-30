@@ -40,6 +40,8 @@ try {
   verifier('Rimouski trouvé en tapant', /^Rimouski/.test(await texte('#ou-trouve')), await texte('#ou-trouve')); await photo('r1-destination');
   await clic('#ou-trouve a'); await attendre(async () => !!(await p.$('.route-choix button')));
   const n1 = (await p.$$('.route-choix button')).length; verifier('plusieurs trajets', n1 >= 3, n1); verifier('aucune autoroute', /Aucune autoroute/.test(await texte('#route')));
+  await attendre(async () => /en chemin|Passe par/.test(await texte('#route'))); verifier('aucune ville en chemin', /Aucune ville en chemin/.test(await texte('#route')), await texte('#route'));
+  await p.$$eval('.route-choix button', (l) => l.at(-1).click()); await att(300); console.log('   dernier :', (await texte('#route')).match(/.*(en chemin|Passe par).*/)?.[0]); await clic('.route-choix button');
   await att(800); await photo('r2-trajets');
   await p.setOfflineMode(true); console.log('--- réseau coupé');
   const avant = await ligne();

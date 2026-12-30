@@ -262,11 +262,13 @@ function basPlan(): Brut {
   const t = e.trajets[e.choisi], gardee = pref<Garde[]>('routesGardees', []).some((g) => g.id === e.arg);
   if (e.viser) return html`<div class="route-panneau"><p><b>Touche la route bloquée sur la carte.</b></p><button class="large" data-a="route-viser">Annuler</button></div>`;
   const styles = html`<div class="route-styles" role="group" aria-label="Genre de routes">${(e.mode === 'auto' ? STYLES : ACTIFS).map(([s, p, n]) => html`<button data-a="route-style" data-v="${s}" aria-pressed="${s === e.style}">${picto(p)}<span>${n}</span></button>`)}</div>`;
+  if (t?.villes?.length && !grandes) void lireLieux().then((x) => { grandes = x.filter((y) => y[4] < 2); peindre(); }).catch(() => {});
   const hors = t ? Math.round(partCouverte(t) * 100) : 100, menaces = t ? surMonChemin(t) : [];
   return html`<div class="route-panneau"><div class="route-tete"><h2>${e.a?.nom}</h2>${choixMode()}</div>${styles}
     ${e.calcul ? html`<p class="note" role="status">${estRecent(gps.fix) ? 'Je cherche les chemins…' : 'Je cherche ta position…'}</p>` : e.erreur ? html`<p class="alerte">${e.erreur}</p><button class="large" data-a="route-encore">Réessayer</button>` : ''}
     ${t && !e.calcul ? html`<div class="route-choix" role="group" aria-label="Trajets">${e.trajets.map((x, i) => html`<button data-a="route-choisir" data-v="${i}" aria-pressed="${i === e.choisi}"><b>${heures(x.minutes)}</b><small>${fmtDistance(x.metres)}</small></button>`)}</div>
       <p class="note">${(t.mode ? resumeActif(t) : [t.autoroute > 500 ? `${fmtDistance(t.autoroute)} d’autoroute` : 'Aucune autoroute', t.nonPave > 500 ? `${fmtDistance(t.nonPave)} non pavés` : '']).filter(Boolean).join(', ')}.${hors < 90 ? html` <a href="#/carte/zones">Carte détaillée : ${hors} % du chemin.</a>` : ''}</p>
+      ${t.villes ? html`<p class="note">${enVille(t)}</p>` : ''}
       ${t.mode ? '' : essencePour(t.metres)}
       ${menaces.map((m) => html`<p class="alerte menace">${m.nom} sur ce chemin <button data-a="route-danger" data-v="${m.i}">Éviter</button></p>`)}
       <div class="route-gestes"><button data-a="route-viser">${picto('route-bloquee')}<span>Bloquer</span></button><button data-a="${gardee ? 'route-oublier' : 'route-garder'}" aria-pressed="${gardee}">${picto('garder-trajet')}<span>${gardee ? 'Gardé' : 'Garder'}</span></button><button data-a="route-etapes">${picto('liste')}<span>Étapes</span></button><button data-a="route-gpx">${ico('envoyer')}<span>Envoyer</span></button></div>
@@ -276,6 +278,19 @@ function basPlan(): Brut {
 function resumeActif(t: Trajet) {
   const s = t.sentier ?? 0, hiver = [10, 11, 0, 1, 2, 3].includes(new Date().getMonth());
   return [s > 200 ? `${fmtDistance(s)} de sentiers et de pistes${hiver ? ', peut-être pas déneigés' : ''}` : 'Tout le long des rues', t.principale > 500 ? `${fmtDistance(t.principale)} sur de grosses routes` : ''];
+}
+let grandes: Lieu[] | null = null;
+/** Les villes au milieu du chemin; celles du départ et de l'arrivée vont de soi. */
+function enVille(t: Trajet) {
+  const bout = (i: number) => ({ lon: t.ligne.at(i)![0], lat: t.ligne.at(i)![1] }), noms = new Set<string>();
+  const proche = (p: Pos) => (grandes ?? []).map((x) => ({ nom: x[0], m: distance(p, { lat: x[1], lon: x[2] }) })).sort((a, b) => a.m - b.m)[0], bouts = [bout(0), bout(-1)].map((p) => ({ p, v: proche(p) }));
+  for (const v of t.villes!) {
+    const q = proche(v); if (v.metres < 500 || bouts.some((b) => distance(b.p, v) < 5000 || (q && b.v?.m < 8000 && b.v.nom === q.nom))) continue;
+    noms.add(q && q.m < 8000 ? q.nom : 'une ville');
+  }
+  const l0 = [...noms]; if (!l0.length) return 'Aucune ville en chemin.';
+  const vus = l0.length > 4 ? [...l0.slice(0, 3), `${l0.length - 3} autres`] : l0;
+  return `Passe par ${vus.length > 1 ? `${vus.slice(0, -1).join(', ')} et ${vus.at(-1)}` : vus[0]}.`;
 }
 let couverture: { t: Trajet; v: number } | null = null;
 function partCouverte(t: Trajet) {

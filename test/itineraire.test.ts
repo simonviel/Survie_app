@@ -25,6 +25,14 @@ describe('trajets sans réseau', () => {
     expect(Math.abs(long(t) / t.metres - 1)).toBeLessThan(0.02);
     expect(t.etapes.reduce((s, e) => s + e.metres, 0)).toBeCloseTo(t.metres, 0);
   });
+  it('contourne les villes par les petites routes, presque sans allonger', () => {
+    // Centres de Granby, Drummondville et Victoriaville, où l'ancien calcul passait.
+    const [t] = aller('petites'), centres = [[45.399, -72.7218], [45.8864, -72.5019], [46.0555, -71.9599]];
+    for (const [lat, lon] of centres) expect(Math.min(...t.ligne.map(([x, y]) => distance({ lat, lon }, { lon: x, lat: y })))).toBeGreaterThan(4000);
+    expect(t.metres / 1000).toBeLessThan(660); expect(t.nonPave / 1000).toBeLessThan(20); // Pas de rangs de gravier à la place.
+    const milieu = t.villes!.filter((v) => distance(STJEAN, v) > 8000 && distance(RIMOUSKI, v) > 8000); expect(milieu).toEqual([]);
+    expect(aller('petites', [], 1, STJEAN, { lat: 45.8864, lon: -72.5019 })[0].villes!.length).toBeGreaterThan(0);
+  });
   it('propose des trajets de rechange vraiment différents', () => {
     const l = aller('petites', [], 3);
     expect(l.length).toBeGreaterThan(1);
