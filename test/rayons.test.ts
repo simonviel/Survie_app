@@ -20,6 +20,9 @@ test('ce que Simon a nommé se trouve, fautes comprises', () => {
   expect(['pensements', 'garrot', 'polisporin', 'Polysporin', 'antibio', 'advil', 'tylenol', 'benadryl', 'gravol', 'purell', 'papier de toilette'].map(premier)).toEqual(['mat-pansement', 'mat-garrot', 'x-onguent', 'x-onguent', 'x-antibio', 'x-ibuprofene', 'x-acetaminophene', 'x-allergie', 'x-nausee', 'x-mains', 'x-papier-toilette']);
   expect([presque('riz', 'ris'), presque('lampe', 'rampe')]).toEqual([false, false]);
 });
+test('coussinet abdominal : sous les gazes, faute comprise', () => {
+  for (const q of ['coussinet abdominal', 'cousinet abdo', 'coussinet', 'abd pad']) expect(trouverAjout(q, 'maison').s, q).toContain('data-v="x-gaze"');
+});
 test('une chose à soi garde son groupe, et l’ancien « Fièvre, douleur » reste lisible', () => {
   expect([rayonDe('autre-plaies').id, inventaire.essentiel('autre-plaies')?.nom, rayonDe('mat-fievre').id, inventaire.essentiel('mat-fievre')?.nom]).toEqual(['plaies', 'Autre chose : Petite plaie, brûlure', 'douleur', 'Fièvre, douleur']);
   expect(mesureDe('x-antibio').taille?.unite).toBe('mg'); expect(mesureDe('x-cles').sansDate).toBe(true);
@@ -31,7 +34,7 @@ test('Steri-Strip : trouvé, et ce qui était noté sous « Autre chose » est r
 });
 test('soins déjà notés : reclassés d’après leur nom, sans rien perdre', () => {
   const a = (nom: string, type: string) => reclasser({ id: '1', nom, type, qte: 3, dans: 's', expire: '2028-01-01' });
-  const l: [string, string, string][] = [['Gazes stériles 4x4', 'mat-pansement', 'x-gaze'], ['QuikClot', 'mat-pansement', 'x-hemostatique'], ['Compeed', 'x-brulure', 'x-ampoule'], ['Tensor', 'mat-bandage', 'x-tensor'], ['Bandage israélien', 'mat-bandage', 'x-pression'], ['Advil 200', 'autre-pharmacie', 'x-ibuprofene'], ['Polysporin', '', 'x-onguent'],
+  const l: [string, string, string][] = [['Gazes stériles 4x4', 'mat-pansement', 'x-gaze'], ['QuikClot', 'mat-pansement', 'x-hemostatique'], ['Coussinet abdominal', 'autre-saignement', 'x-gaze'], ['Cousinets abdo 8x10', '', 'x-gaze'], ['Pansement abdominal', 'mat-pansement', 'x-gaze'], ['Coussinet chauffant', 'autre-saignement', 'autre-saignement'], ['Compeed', 'x-brulure', 'x-ampoule'], ['Tensor', 'mat-bandage', 'x-tensor'], ['Bandage israélien', 'mat-bandage', 'x-pression'], ['Advil 200', 'autre-pharmacie', 'x-ibuprofene'], ['Polysporin', '', 'x-onguent'],
     ['Pansements et compresses', 'mat-pansement', 'mat-pansement'], ['Band-Aid', 'mat-pansement', 'mat-pansement'], ['Pansements pour brûlures et ampoules', 'x-brulure', 'x-brulure'], ['Trousse avec garrot', 'autre-soins', 'autre-soins'], ['Advil', 'medicaments', 'medicaments'], ['Lait', 'nourriture', 'nourriture']];
   for (const [n, t, v] of l) expect(a(n, t)).toEqual({ id: '1', nom: n, type: v, qte: 3, dans: 's', expire: '2028-01-01' });
 });

@@ -9,12 +9,14 @@ export interface Materiel {
   /** Se trouve souvent dans une trousse de premiers soins : à vérifier, jamais promis. */ trousse?: boolean;
   /** Déjà un type de l'inventaire : pas besoin de l'offrir une deuxième fois. */ connu?: string;
 }
+/** Coussinet abdominal : une grande compresse épaisse. Un coussinet chauffant n'en est pas une. */
+export const COUSSINET = /(cous+inet|pansement|tampon|compresse)s? (sterile?s? )?(abdo|absorbant)|\babd pads?\b|cous+inets? steriles?/;
 export const STERI = /steri ?strip|bandelettes? (de|adhesive)/;
 export const MATERIEL: Materiel[] = [
   { id: 'garrot', nom: 'Garrot', inv: /garrot|tourniquet/, geste: /garrot/ },
   // Un petit pansement ne sert jamais pour un gros saignement ni une brûlure : la compresse est une chose à part.
   { id: 'hemostatique', nom: 'Gaze hémostatique', inv: /hemostat|quick ?clot|quikclot|celox/, types: ['x-hemostatique'], geste: /gaze hemostatique/, connu: 'x-hemostatique' },
-  { id: 'compresse', nom: 'Gazes et compresses', inv: /\bgazes?\b(?! hemostat)|compresses?\b(?! (froide|chaude))/, types: ['x-gaze'], geste: /compresse|\bgaze/, trousse: true, connu: 'x-gaze' },
+  { id: 'compresse', nom: 'Gazes et compresses', inv: new RegExp(`\\bgazes?\\b(?! hemostat)|compresses?\\b(?! (froide|chaude))|${COUSSINET.source}`), types: ['x-gaze'], geste: /compresse|\bgaze/, trousse: true, connu: 'x-gaze' },
   { id: 'pression', nom: 'Bandage compressif', inv: /compressif|israelien/, types: ['x-pression'], geste: /serre un bandage/, connu: 'x-pression' },
   { id: 'pansement', nom: 'Petits pansements', inv: /pansements?\b(?! (compressif|hemostat|israel|pour|anti|gel|de gel|brul|ampoule|gastri))|plasteur|band ?aid/, geste: /pansement/, trousse: true },
   { id: 'onguent', nom: 'Onguent antibiotique', inv: /polysporin|onguent antibio/, types: ['x-onguent'], geste: /onguent/, trousse: true, connu: 'x-onguent' },

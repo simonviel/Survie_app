@@ -1,7 +1,7 @@
 /** Choses utiles à noter, sans jamais les compter comme un manque (demandé par Simon : pansements, garrot, Polysporin, antibiotiques, Advil...). `mots` : marques et autres noms cherchés. */
 export interface Chose { id: string; nom: string; mots: string; /** Compté en pilules, avec leur force. */ pilules?: true; /** Se périme. */ date?: true; note?: string }
 export const CHOSES: Chose[] = [
-  { id: 'x-gaze', nom: 'Gazes et compresses stériles', mots: 'tampon pad rouleau', date: true },
+  { id: 'x-gaze', nom: 'Gazes et compresses stériles', mots: 'tampon pad rouleau coussinet abdominal abdo absorbant abd', date: true },
   { id: 'x-hemostatique', nom: 'Gaze hémostatique', mots: 'quikclot celox saignement hemorragie', date: true },
   { id: 'x-ruban-medical', nom: 'Ruban médical', mots: 'diachylon adhesif micropore tape' },
   { id: 'x-onguent', nom: 'Onguent antibiotique', mots: 'polysporin bacitracine creme pommade plaie', date: true },
