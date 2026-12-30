@@ -75,14 +75,35 @@ function urlTuiles(f: typeof fetch): Promise<string> {
 }
 const remplir = (g: string, t: Tuile) => g.replace('{z}', `${t[0]}`).replace('{x}', `${t[1]}`).replace('{y}', `${t[2]}`);
 
+/** Une demande qui ne répond jamais bloquerait tout sans rien dire : on lâche après 30 secondes. */
+const ATTENTE = 30000;
+async function limite<T>(signal: AbortSignal | undefined, f: (s: AbortSignal) => Promise<T>, ms = ATTENTE): Promise<T> {
+  const c = new AbortController(), arret = () => c.abort(); let trop = false;
+  if (signal?.aborted) arret(); else signal?.addEventListener('abort', arret);
+  const t = setTimeout(() => { trop = true; arret(); }, ms);
+  // La course couvre aussi une source qui ignorerait le signal.
+  try { return await Promise.race([f(c.signal), new Promise<never>((_, non) => c.signal.addEventListener('abort', () => non(new Error(trop ? 'aucune réponse après 30 secondes' : 'arrêté'))))]); }
+  finally { clearTimeout(t); signal?.removeEventListener('abort', arret); }
+}
+/** Pourquoi ça n'a pas marché, en mots, avec le détail technique pour pouvoir le corriger. */
+export function raisonDe(e: unknown): string {
+  const m = (e as Error)?.message ?? String(e);
+  if (/espace/.test(m)) return m;
+  if (!navigator.onLine) return 'Aucun réseau.';
+  if (/aucune réponse|timed out|timeout/i.test(m)) return 'Le serveur ne répond pas. Réessaie sur un meilleur réseau.';
+  return /failed to fetch|network|load failed/i.test(m) ? 'Le serveur est injoignable avec ce réseau.' : `Le serveur a refusé (${m.slice(0, 80)}).`;
+}
+
 async function chercher(f: typeof fetch, url: string, pause: number, signal?: AbortSignal): Promise<{ data: ArrayBuffer; poids: number }> {
   for (let essai = 0; ; essai++) {
     try {
-      const r = await f(url, { signal });
-      if (r.status === 204 || r.status === 404) return { data: new ArrayBuffer(0), poids: 0 };
-      if (!r.ok) throw new Error(`${r.status}`);
-      const data = await r.arrayBuffer();
-      return { data, poids: Number(r.headers.get('content-length')) || data.byteLength };
+      return await limite(signal, async (s) => {
+        const r = await f(url, { signal: s });
+        if (r.status === 204 || r.status === 404) return { data: new ArrayBuffer(0), poids: 0 };
+        if (!r.ok) throw new Error(`${r.status}`);
+        const data = await r.arrayBuffer();
+        return { data, poids: Number(r.headers.get('content-length')) || data.byteLength };
+      });
     } catch (e) {
       if (signal?.aborted || essai >= 2) throw e;
       await new Promise((ok) => setTimeout(ok, pause * 2 ** essai));
@@ -92,20 +113,26 @@ async function chercher(f: typeof fetch, url: string, pause: number, signal?: Ab
 
 export interface Avancement { faites: number; total: number; octets: number }
 
+/** Ce qu'on ajoute à une zone déjà gardée, sans retoucher à sa carte. */
+export type Ajout = 'relief' | 'maisons';
+/** Une zone très large n'a ni relief ni maisons à recevoir : ne pas l'offrir. */
+export const manqueA = (z: Zone, quoi: Ajout) => (quoi === 'relief' ? !z.relief && listerRelief(z.bbox, z.zoom).length > 0 : !z.maisons && listerMaisons(z).length > 0);
+
 /** Télécharge une zone. Reprend là où un essai précédent s'est arrêté. */
 export async function telecharger(
   zone: Pick<Zone, 'id' | 'nom' | 'bbox'>, avance: (a: Avancement) => void,
-  opts: { signal?: AbortSignal; fetch?: typeof fetch; pause?: number; /** Pour les essais. */ maisons?: typeof chercherMaisons } = {},
-): Promise<Zone> {
+  opts: { signal?: AbortSignal; fetch?: typeof fetch; pause?: number; quoi?: Ajout; /** Pour les essais. */ maisons?: typeof chercherMaisons } = {},
+): Promise<Zone & { echecs: number; raison?: string }> {
   const f = opts.fetch ?? fetch.bind(globalThis);
   const { zoom } = planifier(zone.bbox);
-  const relief = listerRelief(zone.bbox, zoom);
+  const { quoi } = opts, relief = quoi === 'maisons' ? [] : listerRelief(zone.bbox, zoom);
   const deja = new Set((await cles('tuiles')) as string[]);
-  const g = await urlTuiles(f);
-  const maisons = listerMaisons({ bbox: zone.bbox, zoom }), resteM = maisons.filter((t) => !deja.has(cleMaisons(t)));
-  const liste = [...lister(zone.bbox, zoom).map((t) => ({ cle: cle(t), url: remplir(g, t), carte: true })), ...relief.map((t) => ({ cle: cleRelief(t), url: remplir(URL_RELIEF, t), carte: false }))];
+  const g = quoi ? '' : await limite(opts.signal, () => urlTuiles(f));
+  const maisons = quoi === 'relief' ? [] : listerMaisons({ bbox: zone.bbox, zoom }), resteM = maisons.filter((t) => !deja.has(cleMaisons(t)));
+  const liste = [...(quoi ? [] : lister(zone.bbox, zoom)).map((t) => ({ cle: cle(t), url: remplir(g, t), carte: true })), ...relief.map((t) => ({ cle: cleRelief(t), url: remplir(URL_RELIEF, t), carte: false }))];
   const reste = liste.filter((t) => !deja.has(t.cle));
-  let faites = liste.length - reste.length, octets = 0, deCarte = 0, i = 0, manquantes = 0, suite = 0;
+  let faites = liste.length - reste.length, octets = 0, deCarte = 0, i = 0, manquantes = 0, suite = 0, raison: string | undefined;
+  avance({ faites, total: liste.length + maisons.length, octets });
   await Promise.all(Array.from({ length: PARALLELE }, async () => {
     while (i < reste.length) {
       if (opts.signal?.aborted || suite >= 12) return;
@@ -118,7 +145,7 @@ export async function telecharger(
       } catch (e) {
         // Stockage plein : continuer ne ferait qu'échouer en silence.
         if ((e as Error)?.name === 'QuotaExceededError') throw new Error('Le téléphone n’a plus assez d’espace.');
-        manquantes++; suite++;
+        manquantes++; suite++; raison = raisonDe(e);
       }
       avance({ faites, total: liste.length + maisons.length, octets });
     }
@@ -129,15 +156,16 @@ export async function telecharger(
   await Promise.all(Array.from({ length: PARALLELE }, async () => {
     while (i < resteM.length && !opts.signal?.aborted && mSuite < 6) {
       const t = resteM[i++];
-      try { const d = await (opts.maisons ?? chercherMaisons)(t[1], t[2], opts.signal); await ecrire('tuiles', d, cleMaisons(t)); octets += d.byteLength; mFaites++; mSuite = 0; }
-      catch (e) { if ((e as Error)?.name === 'QuotaExceededError') throw new Error('Le téléphone n’a plus assez d’espace.'); mSuite++; }
+      try { const d = await limite(opts.signal, (s) => (opts.maisons ?? chercherMaisons)(t[1], t[2], s)); await ecrire('tuiles', d, cleMaisons(t)); octets += d.byteLength; mFaites++; mSuite = 0; }
+      catch (e) { if ((e as Error)?.name === 'QuotaExceededError') throw new Error('Le téléphone n’a plus assez d’espace.'); mSuite++; raison = raisonDe(e); }
       avance({ faites: faites + mFaites, total: liste.length + maisons.length, octets });
     }
   }));
   const avant = await lire<Zone>('zones', zone.id);
-  const z: Zone = { ...zone, zoom, octets: (avant?.octets ?? 0) + octets, manquantes, date: Date.now(), relief: relief.at(-1)?.[0], ...(maisons.length && mFaites === maisons.length ? { maisons: true } : {}) };
+  const z: Zone = { ...zone, zoom, octets: (avant?.octets ?? 0) + octets, manquantes: quoi ? avant?.manquantes ?? 0 : manquantes, date: quoi && avant ? avant.date : Date.now(),
+    relief: quoi === 'maisons' || (quoi && manquantes) ? avant?.relief : relief.at(-1)?.[0], ...(avant?.maisons || (maisons.length && mFaites === maisons.length) ? { maisons: true } : {}) };
   await ecrire('zones', z);
-  return z;
+  return { ...z, echecs: manquantes + maisons.length - mFaites, raison };
 }
 
 export const zones = async () => (await tout<Zone>('zones')).sort((a, b) => b.date - a.date);

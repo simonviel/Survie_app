@@ -9,7 +9,7 @@ import { CATEGORIES } from '../src/content/types';
 import { chercher } from '../src/lib/recherche';
 import { cap, direction, distance, extrairePosition, fmtDistance, textePosition } from '../src/lib/geo';
 import { cles, effacer } from '../src/lib/db';
-import { compter, lister, listerRelief, MAX_TUILES, planifier, supprimerZone, telecharger, zones, type Bbox } from '../src/lib/tuiles';
+import { manqueA, compter, lister, listerRelief, MAX_TUILES, planifier, supprimerZone, telecharger, zones, type Bbox } from '../src/lib/tuiles';
 
 const sansMaisons = async (): Promise<ArrayBuffer> => { throw new Error('hors ligne'); };
 describe('contenu', () => {
@@ -131,6 +131,23 @@ describe('cartes', () => {
     expect(f.stat.urls.every((u) => u.startsWith('https://elevation-tiles-prod.s3.amazonaws.com/terrarium/'))).toBe(true);
     expect(listerRelief([-80, 44, -57, 63], 14).length).toBeLessThanOrEqual(400);
     await supprimerZone('r');
+  });
+  it('ajoute seulement les maisons ou le relief, même si la carte est incomplète, et dit pourquoi si ça rate', async () => {
+    const o = { id: 'q', nom: 'Q', bbox: petite }, casse = (u: string) => u.includes('/14/') || u.includes('elevation');
+    const z = await telecharger(o, () => {}, { maisons: sansMaisons, fetch: faux({ casse }).f, pause: 1 }), avant = z.manquantes;
+    expect(avant).toBeGreaterThan(0);
+    const f = faux(), m = await telecharger(o, () => {}, { quoi: 'maisons', maisons: async () => new ArrayBuffer(3), fetch: f.f });
+    expect([m.maisons, m.manquantes, m.echecs, f.stat.urls.length]).toEqual([true, avant, 0, 0]);
+    const g = faux(), r = await telecharger(o, () => {}, { quoi: 'relief', maisons: sansMaisons, fetch: g.f });
+    expect([r.relief, r.maisons, r.manquantes, r.echecs]).toEqual([12, true, avant, 0]); expect(g.stat.urls.every((u) => u.includes('elevation'))).toBe(true);
+    await supprimerZone('q');
+    await telecharger(o, () => {}, { quoi: 'relief', fetch: faux({ casse }).f, pause: 1 }).then((x) => { expect(x.relief).toBeUndefined(); expect(x.echecs).toBeGreaterThan(0); expect(x.raison).toBeTruthy(); });
+    await supprimerZone('q');
+  });
+  it('n’offre pas le relief ni les maisons à une zone trop large', () => {
+    const large = { id: 'l', nom: 'L', bbox: [-80, 44, -57, 63] as Bbox, zoom: 6, octets: 1, manquantes: 0, date: 1 };
+    expect([manqueA(large, 'relief'), manqueA(large, 'maisons')]).toEqual([false, false]);
+    expect([manqueA({ ...large, bbox: petite, zoom: 14 }, 'relief'), manqueA({ ...large, bbox: petite, zoom: 14 }, 'maisons')]).toEqual([true, true]);
   });
   it('signale les tuiles manquantes et s’arrête à 50 Mo', async () => {
     const c = await telecharger({ id: 'c', nom: 'C', bbox: petite }, () => {}, { maisons: sansMaisons, fetch: faux({ casse: (u) => u.includes('/14/') }).f, pause: 1 });

@@ -13,7 +13,7 @@ function ouvrir() {
   archives ??= (async () => {
     let v = pref<{ v: string; t: number } | null>('overture', null);
     if (!v || Date.now() - v.t > 7 * 864e5) {
-      const r = await fetch(`${DEPOT}/?list-type=2&delimiter=/&prefix=tiles/`), n = r.ok ? derniere(await r.text()) : undefined;
+      const r = await fetch(`${DEPOT}/?list-type=2&delimiter=/&prefix=tiles/`, { signal: AbortSignal.timeout(20000) }), n = r.ok ? derniere(await r.text()) : undefined;
       if (n) setPref('overture', (v = { v: n, t: Date.now() }));
     }
     if (!v) throw new Error('Maisons : aucune version trouvée');
@@ -69,6 +69,8 @@ export function assembler(bati?: Uint8Array, adresses?: Uint8Array): ArrayBuffer
 }
 /** Vide s'il n'y a aucune maison dans ce carré. */
 export async function chercherMaisons(x: number, y: number, signal?: AbortSignal): Promise<ArrayBuffer> {
-  const a = await ouvrir(), [b, n] = await Promise.all([a.bati.getZxy(Z_MAISONS, x, y, signal), a.adresses.getZxy(Z_MAISONS, x, y, signal)]);
+  const a = await ouvrir();
+  // Une archive coupée en plein en-tête reste brisée : on repart à neuf au prochain essai.
+  const [b, n] = await Promise.all([a.bati.getZxy(Z_MAISONS, x, y, signal), a.adresses.getZxy(Z_MAISONS, x, y, signal)]).catch((e) => { archives = null; throw e; });
   return assembler(b && new Uint8Array(b.data), n && new Uint8Array(n.data));
 }

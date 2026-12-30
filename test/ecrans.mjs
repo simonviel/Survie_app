@@ -155,9 +155,9 @@ try {
   await va('#/carte'); await clic('[data-a="centrer"]'); await att(2500);
   await clic('[data-a="zones"]'); await photo('5-zones');
   await p.type('#zone input', 'Maison'); await clic('#zone button');
-  await p.waitForFunction(() => /prête hors ligne|incomplète/.test(document.querySelector('#avis').textContent), { timeout: 60000 });
-  verifier('zone complète', /prête hors ligne/.test(await texte()));
-  verifier('sans la source des maisons, la zone reste bonne et les offre', /Ajouter les maisons à Maison/.test(await texte()));
+  await p.waitForFunction(() => /Prêt|incomplet/.test(document.querySelector('#avis').textContent), { timeout: 60000 });
+  verifier('zone complète', /Prêt hors ligne : Maison\./.test(await texte()));
+  verifier('sans la source des maisons, la zone reste bonne, dit pourquoi et les offre', /Maisons, Maison : \d+ morceaux? manque[\s\S]*(injoignable|réseau)[\s\S]*Ajouter les maisons à Maison/.test(await texte()));
   await clic('[data-a="fermer"]'); await clic('[data-a="point-ici"]'); await p.type('#point input[name=nom]', 'Chalet'); await clic('#point button.principal');
   await va('#/messages'); await clic('[data-a="jumeler"]'); await att(1200); await photo('6-messages');
   verifier('contacts reçus', /Alex/.test(await texte()));
@@ -183,7 +183,7 @@ try {
   await p.evaluate(() => { location.hash = '#/carte/voir/45.51000,-73.57000'; }); await att(900); await clic('#feuille a[href*="intention"]'); await att(300);
   await p.$eval('.mission input[value=fouiller]', (e) => e.click()); await p.type('#intention [name=nom]', 'École');
   await p.$eval('#intention', (f) => { const d = new Date(Date.now() + 864e5), z = (n) => String(n).padStart(2, '0'); f.jour.value = `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; f.debut.value = '17:00'; f.fin.value = '19:00'; f.retour.value = '21:00'; f.nom.dispatchEvent(new Event('input', { bubbles: true })); });
-  const demain = new Date(Date.now() + 864e5).getDate(), attendu = `🎯 Fouiller : École, 45.51000, -73.57000, le ${demain} entre 17 h et 19 h, retour le ${demain} à 21 h #`;
+  const demain = await p.evaluate(() => new Date(Date.now() + 864e5).getDate()), /* le jour de l’écran, pas celui de la machine d’essai */ attendu = `🎯 Fouiller : École, 45.51000, -73.57000, le ${demain} entre 17 h et 19 h, retour le ${demain} à 21 h #`;
   verifier('aperçu du message', (await p.$eval('#intention-texte', (e) => e.textContent)).startsWith(attendu)); await photo('36-forme'); await p.$eval('#vue', (e) => { e.scrollTop = 9999; }); await photo('36-forme-bas');
   await p.$eval('#intention button.principal', (e) => e.click()); await att(2500);
   const feu = () => p.$eval('#feuille', (e) => e.textContent.replace(/\s+/g, ' ')); verifier('intention partie, rendue, sur ma carte', /Fouiller : École/.test(await feu()) && /Demain, entre 17 h et 19 h/.test(await feu()) && /Alex ?Rendu à sa radio/.test(await feu()) && (await p.$$('.marque.prevue')).length === 1); await photo('36-mienne');
