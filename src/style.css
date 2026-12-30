@@ -209,6 +209,7 @@ details[open] > summary::before { transform: rotate(45deg); }
 .dessin .tissu { fill: #fff; stroke: #8a9a9a; stroke-width: 2; }
 .dessin .bande { fill: #1a1a1a; stroke: #6b7a7a; stroke-width: 2; }
 .dessin .baton { stroke: #a8743c; stroke-width: 11; }
+.dessin rect.cote { fill: none; } .dessin .glacon { fill: #d8f1fb; stroke: #6fb6d6; stroke-width: 2; }
 .dessin .encre { fill: #111; font-family: var(--condense); font-weight: 600; text-anchor: middle; }
 .dessin path.couverture { fill: #b8483a; stroke: none; }
 .dessin .tente { stroke: var(--doux); stroke-width: 6; } .dessin .mur { stroke: var(--texte); stroke-width: 6; } .dessin path.gaz { fill: #c9c25a; } .dessin .bouillotte, .dessin .soleil { fill: #ff9d2e; } .dessin path.urine { fill: #c98a1b; } .dessin path.eau { fill: #7cc4ea; } .dessin .plein.rouge { fill: #d92d20; } .dessin .croix { stroke: #fff; stroke-width: 18; }

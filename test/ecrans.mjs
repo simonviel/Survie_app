@@ -109,7 +109,7 @@ try {
   });
   for (const [m, vus] of Object.entries(prof)) {
     const guides = Object.keys(vus).filter((h) => h.startsWith('#/guide/'));
-    verifier(`${m} : ${guides.length} guides à 3 touchers au plus`, guides.length === 73 && Object.values(vus).every((n) => n <= 3));
+    verifier(`${m} : ${guides.length} guides à 3 touchers au plus`, guides.length === 81 && Object.values(vus).every((n) => n <= 3));
     verifier(`${m} : pages à 3 touchers au plus`, ['#/lieux', '#/plan', '#/coffre', '#/sinistres', '#/outils', '#/inventaire', '#/sacs', '#/proches', '#/messages', '#/radio', '#/trajet', '#/carte'].filter((h) => !(vus[h] <= 3)).map((h) => (console.log('   loin :', h), h)).length === 0);
   }
   // Ouverture, roues, barre du bas.

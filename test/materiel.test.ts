@@ -35,12 +35,12 @@ it('une trousse dans un sac : le chemin complet, l’endroit et la personne du s
 
 /** Quelle chose de soins sert dans quelle fiche, relu à la main d'après les étapes. Un lien ajouté ou perdu fait échouer l'essai. */
 const JUSTE: Record<string, string[]> = {
-  'mat-garrot': ['hemorragie'], 'x-hemostatique': ['hemorragie'], 'x-pression': ['hemorragie'], 'x-gaze': ['bandages', 'brulure', 'engelure', 'hemorragie'], 'mat-gants': ['plaie'],
+  'mat-garrot': ['hemorragie', 'membre-coupe'], 'x-hemostatique': ['hemorragie'], 'x-pression': ['hemorragie'], 'x-gaze': ['bandages', 'brulure', 'dent', 'engelure', 'hemorragie', 'membre-coupe', 'poitrine-ventre'], 'mat-gants': ['plaie'],
   'mat-pansement': ['plaie'], 'x-steri': ['plaie'], 'x-onguent': ['plaie'], 'x-serum': ['plaie'], 'mat-pince': ['tique'], 'x-antiseptique': [], 'x-ruban-medical': [], 'x-brulure': [], 'x-ampoule': [],
   'x-tensor': ['fracture'], 'mat-bandage': ['bandages', 'fracture'], 'mat-attelle': ['fracture'], 'x-froid': ['fracture'], 'x-ciseaux': ['bandages'],
   'mat-thermometre': ['fievre', 'frigo', 'rhume'], 'x-acetaminophene': ['fievre'], 'x-ibuprofene': ['fievre'], 'mat-aspirine': ['crise-cardiaque'], 'x-rhume': [],
   'x-nausee': [], 'x-diarrhee': [], 'x-estomac': [], 'mat-rehydratation': ['deshydratation', 'gastro'], 'x-allergie': [],
-  'mat-epinephrine': ['allergie'], 'mat-naloxone': ['surdose'], 'mat-dea': ['rcr'], 'mat-glucose': ['diabete'], medicaments: [], 'x-antibio': [], 'x-pompe': [], soins: [],
+  'mat-epinephrine': ['allergie'], 'mat-naloxone': ['surdose'], 'mat-dea': ['rcr'], 'mat-glucose': ['diabete'], medicaments: [], 'x-antibio': [], 'x-pompe': ['asthme'], soins: [],
 };
 const fiches = (type: string, nom: string) => GUIDES.filter((g) => materielDe(g, [a(nom, undefined, type)]).some((t) => t.places.length)).map((g) => g.id).sort();
 it('soins : chaque chose sert dans les bonnes fiches, et nulle part ailleurs', async () => {

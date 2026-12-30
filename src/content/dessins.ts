@@ -23,6 +23,9 @@ const main = (x: number, y: number, a = 0, c = 'aide') => `<g transform="transla
 /** Avant-bras vu de près, coude à gauche, main à droite. */
 const avantBras = `<path d="M-10 128H215" class="vic" stroke-width="58"/><path d="M205 128H262" class="vic" stroke-width="44"/>${[-15, -5, 5, 15].map((d) => `<path d="M262 ${128 + d}H298" class="vic" stroke-width="9"/>`).join('')}<path d="M232 108L252 84" class="vic" stroke-width="12"/>`;
 const compresse = (y: number, n = 1) => Array.from({ length: n }, (_, i) => `<rect x="${152 - i * 6}" y="${y - i * 11}" width="${56 + i * 12}" height="13" rx="3" class="tissu"/>`).join('');
+const doigt = '<path d="M84 128H244" class="vic" stroke-width="40"/><path d="M232 118H252" class="bord" stroke-width="3"/>';
+const goutte = (x: number, y: number) => `<path d="M${x} ${y}c7 9 9 12 9 16a9 9 0 0 1-18 0c0-4 2-7 9-16z" class="eau"/>`;
+const sachet = (x: number, y: number, l: number, h: number) => `<rect x="${x}" y="${y}" width="${l}" height="${h}" rx="10" class="cote"/><path d="M${x} ${y + 18}H${x + l}" class="cote" stroke-width="5"/>`;
 const garrot = `<rect x="66" y="94" width="30" height="68" rx="5" class="bande"/>`;
 const bebe = (retourne: boolean) => `<g transform="rotate(18 160 130)"><path d="M250 ${retourne ? 158 : 160}H96" class="aide" stroke-width="28"/><path d="M196 134H138" class="vic" stroke-width="38"/><circle cx="106" cy="134" r="21" class="plein vic"/><path d="M196 140L232 134M192 128L228 118" class="vic" stroke-width="14"/><path d="M150 ${retourne ? '122L132 106' : '146L128 158'}" class="vic" stroke-width="11"/>${retourne ? '<circle cx="100" cy="124" r="2.500" class="trait"/><circle cx="110" cy="123" r="2.500" class="trait"/>' : ''}</g>`;
 const compression = `${sol()}${couche()}${aGenoux([120, 172])}`;
@@ -73,6 +76,13 @@ export const DESSINS: Record<string, { bref: string; svg: string }[]> = {
     { bref: 'Tourne-le d’un bloc', svg: `${sol()}${corps('vic', { tete: [58, 170], cou: [88, 178], hanche: [170, 178], bras: [[[96, 182], [104, 150], [130, 140]]], jambes: [[[170, 180], [228, 188], [288, 192]], [[170, 176], [214, 142], [232, 186]]] })}<path d="M22 188H60" class="aide" stroke-width="15"/><path d="M168 96L172 160" class="aide" stroke-width="17"/>${fleche([], 'M92 118C110 82 150 76 178 90')}` },
     { bref: 'Genou plié, bouche vers le sol', svg: `${surCote}${fleche([], 'M22 92C6 108 6 130 20 146')}<circle cx="236" cy="62" r="25" class="cible"/>${mot(160, 226, 'vu d’en haut', 18, 'petit')}` },
     { bref: 'Couvre-le et surveille', svg: `${surCote}<path d="M112 78C170 62 240 30 280 78L304 152H112z" class="couverture"/><circle cx="46" cy="42" r="27" class="horloge"/><path d="M46 42V26M46 42L58 48" class="horloge"/>` },
+  ],
+  'membre-coupe': [
+    { bref: 'Appuie fort sur la plaie d’abord', svg: `<path d="M-10 128H190" class="vic" stroke-width="58"/>${sang(214, 170)}${sang(228, 192)}<rect x="184" y="88" width="18" height="80" rx="4" class="tissu"/>${fleche([[290, 128], [216, 128]])}` },
+    { bref: 'Compresse propre et humide autour', svg: `${doigt}<rect x="120" y="92" width="96" height="72" rx="10" class="tissu"/><path d="M144 92V164M168 92V164M192 92V164" class="cote"/>${goutte(140, 44)}${goutte(168, 34)}${goutte(196, 44)}` },
+    { bref: 'Dans un sac, bien fermé', svg: `${sachet(80, 50, 160, 150)}<rect x="116" y="108" width="88" height="46" rx="10" class="tissu"/>${mot(160, 230, 'sec et étanche', 20, 'petit')}` },
+    { bref: 'Ce sac dans l’eau et la glace', svg: `<path d="M50 104H270V206H50z" class="eau"/>${sachet(40, 24, 240, 186)}${sachet(108, 78, 104, 92)}<rect x="130" y="116" width="60" height="32" rx="8" class="tissu"/>${[[62, 116], [66, 164], [226, 120], [230, 168], [146, 176]].map(([x, y]) => `<rect x="${x}" y="${y}" width="26" height="26" rx="4" class="glacon"/>`).join('')}${mot(160, 234, 'jamais contre la glace', 20, 'petit')}` },
+    { bref: 'Heure et nom, puis aux ambulanciers', svg: `${sachet(70, 30, 180, 176)}<rect x="96" y="92" width="128" height="76" rx="5" class="tissu"/><text x="160" y="126" font-size="26" class="encre">14 h 05</text><text x="160" y="154" font-size="22" class="encre">Nom</text>` },
   ],
   hypothermie: [
     { bref: 'À l’abri du vent, isolé du sol', svg: `${sol()}${tente}<rect x="34" y="196" width="262" height="10" rx="4" class="tissu"/><g transform="translate(24 24) scale(.86)">${couche()}</g><path d="M6 70H52M2 98H40M8 126H34" class="air"/>` },

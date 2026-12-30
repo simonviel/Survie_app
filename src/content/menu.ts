@@ -21,6 +21,7 @@ export const NOMS = {
   rcr: 'Ne respire plus', etouffement: 'S’étouffe', hemorragie: 'Saigne beaucoup', inconscient: 'Inconscient', 'crise-cardiaque': 'Crise cardiaque', avc: 'AVC', allergie: 'Allergie grave',
   plaie: 'Plaie', bandages: 'Bandages', brulure: 'Brûlure', hypothermie: 'Gelé, confus', engelure: 'Engelure', 'eau-froide': 'Eau glacée', 'coup-chaleur': 'Coup de chaleur', deshydratation: 'Déshydraté',
   fracture: 'Fracture', 'tete-dos': 'Tête, cou, dos', convulsions: 'Convulsions', diabete: 'Diabète', surdose: 'Surdose', monoxyde: 'Monoxyde', empoisonnement: 'Poison', tique: 'Tique, piqûre',
+  asthme: 'Asthme', choc: 'Pâle et moite', 'poitrine-ventre': 'Poitrine, ventre', 'membre-coupe': 'Doigt coupé', electrisation: 'Choc électrique', oeil: 'Œil', nez: 'Saigne du nez', dent: 'Dent arrachée',
   fievre: 'Fièvre', gastro: 'Gastro', rhume: 'Rhume, grippe', medicaments: 'Médicaments',
   'eau-traiter': 'Rendre potable', 'eau-trouver': 'Trouver de l’eau', 'eau-pluie': 'Eau de pluie',
   frigo: 'Frigo, congélo', cuisiner: 'Cuisiner', reserves: 'Rationner', plantes: 'Plantes', conserves: 'Conserves',
@@ -104,11 +105,12 @@ export const OUTILS: Choix[] = [...THEMES.bugout.find((t) => t.id === 'marcher')
 export const PICTO_CAT: Record<Categorie, [Picto, Ton]> = {
   soins: ['soins', 'soins'], sinistres: ['sinistres', 'feu'], eau: ['eau', 'eau'], nourriture: ['nourriture', 'manger'], chaleur: ['abri', 'feu'], energie: ['energie', 'courant'], reparation: ['reparation', 'outil'], hygiene: ['toilette', 'hygiene'], orientation: ['orientation', 'savoir'],
 };
-/** Vingt-sept soins d'un coup, c'est trop : on les range par ce qu'on voit. Ce qui n'est pas nommé suit sous « Autres ». */
+/** Trente-cinq soins d'un coup, c'est trop : on les range par ce qu'on voit. Ce qui n'est pas nommé suit sous « Autres ». */
 export const RANGS: Partial<Record<Categorie, [string, IdGuide[]][]>> = {
   soins: [
-    ['La vie est en jeu', ['rcr', 'hemorragie', 'etouffement', 'inconscient', 'crise-cardiaque', 'avc', 'allergie', 'surdose', 'monoxyde']],
-    ['Blessé', ['plaie', 'bandages', 'fracture', 'brulure', 'tete-dos', 'tique']],
+    ['La vie est en jeu', ['rcr', 'hemorragie', 'etouffement', 'inconscient', 'crise-cardiaque', 'avc', 'allergie', 'asthme', 'choc', 'electrisation', 'surdose', 'monoxyde']],
+    ['Blessé', ['plaie', 'bandages', 'fracture', 'brulure', 'tete-dos', 'poitrine-ventre', 'membre-coupe']],
+    ['Visage et peau', ['oeil', 'nez', 'dent', 'tique']],
     ['Froid, chaleur, soif', ['hypothermie', 'engelure', 'eau-froide', 'coup-chaleur', 'deshydratation']],
     ['Malade', ['fievre', 'gastro', 'rhume', 'medicaments', 'diabete', 'convulsions', 'empoisonnement']],
   ],

@@ -28,6 +28,7 @@ export const MATERIEL: Materiel[] = [
   { id: 'dea', nom: 'Défibrillateur (DEA)', inv: /\bdea\b|defibrillateur/, geste: /\bdea\b/ },
   { id: 'aspirine', nom: 'Aspirine (AAS)', inv: /aspirin|\baas\b|asaphen/, geste: /aspirine/ },
   { id: 'epinephrine', nom: 'Auto-injecteur d’épinéphrine', inv: /epi ?pen|epinephrine|allerject|auto ?injecteur/, geste: /auto injecteur/ },
+  { id: 'pompe', nom: 'Pompe pour l’asthme', inv: /ventolin|salbutamol|airomir|bricanyl|(pompe|inhalateur).*asthme/, types: ['x-pompe'], geste: /pompe de soulagement/, connu: 'x-pompe' },
   { id: 'naloxone', nom: 'Naloxone', inv: /naloxone|narcan/, geste: /naloxone/ },
   { id: 'rehydratation', nom: 'Sels de réhydratation', inv: /rehydrat|gastrolyte|pedialyte|hydralyte|electrolyte/, geste: /sels de rehydratation/ },
   { id: 'glucose', nom: 'Glucose ou sucre rapide', inv: /glucose|dex ?4|dextro/, geste: /glucose/ },
@@ -74,7 +75,7 @@ export const materiel = (id: string) => MATERIEL.find((m) => m.id === id)!;
 export const MATERIEL_GUIDES: Partial<Record<IdGuide, string[]>> = {
   rcr: ['dea'], hemorragie: ['hemostatique', 'compresse', 'pression', 'garrot', 'couverture'], inconscient: ['couverture'], 'crise-cardiaque': ['aspirine'], allergie: ['epinephrine'], plaie: ['gants', 'serum', 'steri', 'onguent', 'pansement'], bandages: ['ciseaux', 'bandage', 'compresse'],
   brulure: ['compresse'], hypothermie: ['couverture', 'bache', 'sacs-ordures'], engelure: ['compresse'], 'eau-froide': ['corde'], deshydratation: ['rehydratation'], fracture: ['attelle', 'bandage', 'froid', 'tensor'], 'tete-dos': ['couverture'],
-  diabete: ['glucose'], surdose: ['naloxone'], tique: ['pince', 'savon'], fievre: ['thermometre', 'fievre'], gastro: ['rehydratation', 'savon'], rhume: ['masque', 'thermometre'],
+  diabete: ['glucose'], surdose: ['naloxone'], asthme: ['pompe'], choc: ['couverture'], 'poitrine-ventre': ['compresse'], 'membre-coupe': ['garrot', 'compresse'], dent: ['compresse'], tique: ['pince', 'savon'], fievre: ['thermometre', 'fievre'], gastro: ['rehydratation', 'savon'], rhume: ['masque', 'thermometre'],
   'eau-traiter': ['rechaud', 'traitement'], 'eau-pluie': ['bache', 'traitement'], frigo: ['thermometre'], cuisiner: ['rechaud', 'couverture'], reserves: ['ouvre-boite'], conserves: ['autoclave'],
   'garder-chaleur': ['bache', 'couverture'], feu: ['briquet', 'scie'], abri: ['corde', 'bache'], 'abri-neige': ['pelle', 'bache'], generatrice: ['generatrice', 'rallonge', 'essence'], batterie: ['batterie'], lumiere: ['lampe', 'piles'],
   tuyaux: ['antigel', 'ruban'], toit: ['bache'], auto: ['cables', 'pelle'], crevaison: ['cric'], 'auto-panne': ['cables', 'antigel'], affuter: ['pierre'], 'scie-chaine': ['pierre'], equipement: ['ruban', 'corde'], noeuds: ['corde'],

@@ -14,6 +14,8 @@ const QP = 'Gouvernement du Québec, se préparer à la maison';
 const FE = 'Santé Canada, froid extrême';
 /** Manuels du gouvernement américain (domaine public), tirés des paquets Kiwix. */
 const FM = 'armée américaine, First Aid (FM 4-25.11, 2002)';
+const AH = 'American Heart Association et Croix-Rouge américaine, lignes directrices de premiers soins 2024';
+const HQ = 'Hydro-Québec, chocs électriques et accident avec un poteau';
 const GR = 'armée américaine, Rigging Techniques (FM 5-125)';
 const SURV = 'armée américaine, Survival (FM 3-05.70)';
 const CH = 'armée américaine, Carpentry (TM 3-34.47, 2022)';
@@ -316,6 +318,118 @@ export const GUIDES: Guide[] = [
     etapes: ['Si elle peut avaler, donne du sucre rapide : comprimés de glucose, bonbons à mâcher, jus.', 'Attends 10 minutes. Pas mieux : appelle et redonne du sucre.', 'Quand elle va mieux, fais-la manger.'],
     eviter: ['Ne donne pas d’insuline.', 'Rien dans la bouche si elle est somnolente.'],
     savoir: ['En panne prolongée, l’insuline doit rester fraîche sans geler. Demande à ton pharmacien, avant la crise, combien de temps la tienne se garde à la température de la pièce.'],
+    sources: [CR],
+  },
+  {
+    id: 'asthme', cat: 'soins', titre: 'Crise d’asthme',
+    mots: 'asthme pompe inhalateur ventolin salbutamol souffle court siffle respire mal',
+    quand: 'Respiration sifflante, toux, poitrine serrée, phrases coupées pour reprendre son souffle.',
+    appel: 'Appelle le 911 et fais chercher un DEA si elle peine à respirer ou à parler, a les lèvres bleutées, ou ne va pas mieux après sa pompe.',
+    etapes: [
+      'Éloigne-la de ce qui déclenche la crise : fumée, poussière, animal, air froid. Laisse-la s’installer comme elle respire le mieux.',
+      'Trouve sa pompe de soulagement, celle prescrite pour les crises. Agite-la, enlève le capuchon.',
+      'Elle expire, puis inspire lentement et profondément pendant que tu appuies, et retient son souffle le plus longtemps possible.',
+      'Avec une chambre d’espacement : une bouffée dans la chambre, puis des respirations lentes et profondes, retenues quelques secondes.',
+      'Suis son plan d’action pour le nombre de bouffées. Si elle perd connaissance et ne respire plus, commence la RCR.',
+    ],
+    eviter: ['Ne compte pas sur la pompe d’entretien, prise chaque jour : elle ne remplace pas celle des crises.', 'Ne la laisse pas seule.'],
+    savoir: ['Pas de chambre d’espacement : une bouteille de plastique de 500 ml ou un verre de carton peut en tenir lieu.', 'Avant la crise, demande à ton pharmacien une pompe de réserve et un plan écrit, avec le nombre de bouffées.'],
+    sources: [CR, AH],
+  },
+  {
+    id: 'choc', cat: 'soins', titre: 'État de choc et saignement interne',
+    mots: 'choc état de choc saignement interne hémorragie interne pâle moite soif ventre dur bleu sang accident chute',
+    quand: 'Après une blessure ou une maladie grave : peau froide et moite, faiblesse, confusion, grande soif, respiration rapide. Saignement interne : gros bleu, ventre dur ou enflé, sang craché ou vomi.',
+    appel: 'Appelle le 911 tout de suite et fais chercher un DEA. Un saignement interne ne s’arrête pas à la maison.',
+    etapes: [
+      'Cherche la cause et soigne-la d’abord : arrête un saignement, traite une allergie grave.',
+      'Bien éveillée : couche-la sur le dos, ou dans la position où elle a le moins mal.',
+      'Somnolente, ou elle vomit : tourne-la sur le côté.',
+      'Mets une couverture dessous et dessus. Rassure-la.',
+      'Surveille sa respiration et son éveil. Si elle ne respire plus, commence la RCR.',
+    ],
+    eviter: ['Rien à boire ni à manger, même si elle a très soif.', 'Ne lève pas ses jambes après un accident.'],
+    savoir: ['Sans blessure (évanouissement, déshydratation), lever les pieds de 15 à 30 cm peut aider. Repose-les si ça fait mal ou si elle va moins bien.'],
+    sources: [CR, AH],
+  },
+  {
+    id: 'poitrine-ventre', cat: 'soins', titre: 'Plaie à la poitrine ou au ventre',
+    mots: 'poitrine thorax poumon ventre abdomen côtes couteau balle perforé succion bulles organes intestin objet planté',
+    quand: 'Un trou dans la poitrine, surtout s’il fait des bulles ou un bruit de succion. Un ventre ouvert, ou un gros coup au ventre ou aux côtes.',
+    appel: 'Appelle le 911 tout de suite et fais chercher un DEA.',
+    etapes: [
+      'Installe-la comme elle respire le mieux. Garde-la immobile.',
+      'Trou à la poitrine qui saigne beaucoup : appuie directement avec une compresse. Change-la dès qu’elle est pleine de sang.',
+      'Trou à la poitrine qui saigne peu : laisse-le à l’air libre.',
+      'Côtes blessées, sans plaie : fais-lui tenir une serviette épaisse contre sa poitrine.',
+      'Organes sortis du ventre : couvre-les de compresses stériles mouillées, puis d’un plastique propre, sans serrer.',
+      'Garde-la au chaud et surveille sa respiration.',
+    ],
+    eviter: ['Ne ferme pas un trou à la poitrine avec du plastique ou du ruban : l’air se coince et écrase le poumon.', 'Ne retire pas un objet planté : cale-le avec des linges, sans peser dessus.', 'N’appuie pas sur les organes et ne les remets pas en place.', 'Rien à boire ni à manger.'],
+    savoir: ['Un pansement de poitrine avec valve, fait pour ça, est aussi acceptable. Surveille qu’il ne se bouche pas.'],
+    sources: [CR, AH],
+  },
+  {
+    id: 'membre-coupe', cat: 'soins', titre: 'Doigt ou membre coupé',
+    mots: 'amputation sectionné doigt coupé arraché main orteil scie hache fendeuse glace greffe',
+    quand: 'Un doigt, un orteil ou un membre est coupé ou arraché, en tout ou en partie.',
+    appel: 'Appelle le 911 et dis « amputation ». La partie coupée part avec la personne.',
+    etapes: [
+      'La personne d’abord : appuie fort sur la plaie. Bras ou jambe qui saigne encore : garrot.',
+      'Emballe la partie coupée dans une compresse propre et humide.',
+      'Mets-la dans un sac de plastique propre et ferme-le bien.',
+      'Pose ce sac dans un deuxième sac avec de l’eau et de la glace.',
+      'Écris l’heure et le nom sur le sac. Donne-le aux ambulanciers.',
+    ],
+    eviter: ['La partie coupée ne touche jamais l’eau ni la glace directement.', 'Pas de glace sèche.', 'Encore attachée par un bout de peau : ne finis pas de la couper.', 'Rien à boire ni à manger : elle sera peut-être opérée.'],
+    sources: ['Santé publique de Montréal, fiche Amputation traumatique (2018)', 'Manuel Merck, 2026', CR],
+  },
+  {
+    id: 'electrisation', cat: 'soins', titre: 'Choc électrique',
+    mots: 'électrocution électrisé courant choc électrique fil tombé prise hydro poteau',
+    quand: 'Quelqu’un a touché un fil, une prise ou un appareil sous tension, ou il y est encore collé.',
+    appel: 'Appelle le 911. Dehors, si un fil ou un poteau est en cause, dis-le tout de suite.',
+    etapes: [
+      'Ne touche pas la personne, même inconsciente : le courant passerait aussi par toi.',
+      'Dans la maison : coupe le courant au panneau, ou débranche l’appareil si tu peux le faire sans danger.',
+      'Dehors : reste à au moins 10 mètres du fil, du poteau et de ce qu’ils touchent. Éloigne les autres et attends les secours.',
+      'Courant coupé : si elle ne respire plus, commence la RCR.',
+      'Elle respire : garde-la immobile et cherche deux brûlures, l’entrée et la sortie du courant. Soigne-les.',
+    ],
+    eviter: ['N’essaie jamais de pousser un fil d’Hydro, même avec un bâton de bois.', 'Dans une auto touchée par un fil : reste dedans, sauf si elle prend feu.'],
+    savoir: ['Même si elle a l’air bien, elle doit être vue à l’hôpital : le cœur ou les organes peuvent être touchés plus tard.'],
+    sources: [CR, HQ],
+  },
+  {
+    id: 'oeil', cat: 'soins', titre: 'Blessure à l’œil',
+    mots: 'oeil œil yeux poussière éclat produit chimique javel soude soudure objet planté',
+    quand: 'Poussière dans l’œil, produit chimique, éclat de lumière de soudure ou objet planté.',
+    appel: 'Appelle le 911 pour un produit chimique, un objet planté ou un œil sorti de sa place. Centre antipoison : 1 800 463-5060.',
+    etapes: [
+      'Poussière : fais cligner plusieurs fois, puis rince doucement à l’eau du robinet. Elle reste : il faut voir un médecin.',
+      'Produit chimique : rince tout de suite, au moins 15 minutes. L’œil touché en bas, pour que l’eau ne coule pas dans l’autre.',
+      'Éclair de soudure ou soleil sur la neige : couvre les yeux d’un linge frais et humide, puis vois un médecin.',
+      'Objet planté : ne le touche pas. Cale-le sans peser sur l’œil et garde la personne calme jusqu’aux secours.',
+    ],
+    eviter: ['Ne frotte pas et n’appuie jamais sur l’œil.', 'N’essaie pas de sortir ce qui est planté.'],
+    sources: [CR],
+  },
+  {
+    id: 'nez', cat: 'soins', titre: 'Saignement de nez',
+    mots: 'nez saigne saignement de nez narines',
+    quand: 'Le nez saigne.',
+    appel: 'Appelle le 911 si ça saigne encore après 15 minutes.',
+    etapes: ['Assois la personne, la tête un peu penchée vers l’avant.', 'Pince les narines de 10 à 15 minutes, sans lâcher pour regarder.'],
+    eviter: ['Pas la tête en arrière : le sang coule dans la gorge.'],
+    sources: [CR],
+  },
+  {
+    id: 'dent', cat: 'soins', titre: 'Dent arrachée',
+    mots: 'dent cassée arrachée tombée bouche dentiste lait',
+    quand: 'Une dent est sortie de la gencive après un coup.',
+    appel: 'Appelle le 911 si le coup était violent ou s’il y a d’autres blessures graves. Sinon, dentiste le plus vite possible.',
+    etapes: ['Fais mordre dans un linge ou une gaze propre.', 'Ramasse la dent par la partie blanche, sans toucher la racine.', 'Garde-la dans du lait entier, du blanc d’œuf ou de l’eau de coco. Sinon, dans une gaze propre avec un peu de salive de la personne.', 'Amène la personne et sa dent chez le dentiste sans attendre.'],
+    eviter: ['Ne frotte pas la racine.'],
     sources: [CR],
   },
   {
