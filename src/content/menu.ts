@@ -21,7 +21,7 @@ export const NOMS = {
   rcr: 'Ne respire plus', etouffement: 'S’étouffe', hemorragie: 'Saigne beaucoup', inconscient: 'Inconscient', 'crise-cardiaque': 'Crise cardiaque', avc: 'AVC', allergie: 'Allergie grave',
   plaie: 'Plaie', bandages: 'Bandages', brulure: 'Brûlure', hypothermie: 'Gelé, confus', engelure: 'Engelure', 'eau-froide': 'Eau glacée', 'coup-chaleur': 'Coup de chaleur', deshydratation: 'Déshydraté',
   fracture: 'Fracture', 'tete-dos': 'Tête, cou, dos', convulsions: 'Convulsions', diabete: 'Diabète', surdose: 'Surdose', monoxyde: 'Monoxyde', empoisonnement: 'Poison', tique: 'Tique, piqûre',
-  asthme: 'Asthme', choc: 'Pâle et moite', 'poitrine-ventre': 'Poitrine, ventre', 'membre-coupe': 'Doigt coupé', electrisation: 'Choc électrique', oeil: 'Œil', nez: 'Saigne du nez', dent: 'Dent arrachée',
+  asthme: 'Asthme', choc: 'Pâle et moite', 'poitrine-ventre': 'Poitrine, ventre', 'membre-coupe': 'Doigt coupé', electrisation: 'Choc électrique', oeil: 'Œil', nez: 'Saigne du nez', dent: 'Dent arrachée', debris: 'Sous des débris', puits: 'Puits inondé', legumes: 'Légumes d’hiver', appareils: 'Appareil médical', digue: 'Digue de sacs', 'air-propre': 'Air propre', biberons: 'Biberon, couche', 'camp-sur': 'Camp sûr',
   fievre: 'Fièvre', gastro: 'Gastro', rhume: 'Rhume, grippe', medicaments: 'Médicaments',
   'eau-traiter': 'Rendre potable', 'eau-trouver': 'Trouver de l’eau', 'eau-pluie': 'Eau de pluie',
   frigo: 'Frigo, congélo', cuisiner: 'Cuisiner', reserves: 'Rationner', plantes: 'Plantes', conserves: 'Conserves',
@@ -65,10 +65,10 @@ const TOUS: Record<Exclude<Mode, 'mission'>, Theme[]> = {
   ],
   panne: [
     { id: 'eau', nom: 'Eau', p: 'eau', ton: 'eau', choix: [...g('eau-trouver', 'eau-traiter', 'eau-pluie', 'deshydratation'), { p: 'mon-eau', n: 'Mon eau', h: '#/inventaire' }] },
-    { id: 'manger', nom: 'Manger', p: 'nourriture', ton: 'manger', choix: [...g('frigo', 'cuisiner', 'conserves', 'reserves'), { p: 'journal', n: 'Repas du jour', h: '#/journal', mots: 'journal de panne quoi manger' }] },
+    { id: 'manger', nom: 'Manger', p: 'nourriture', ton: 'manger', choix: [...g('frigo', 'cuisiner', 'conserves', 'legumes', 'reserves'), { p: 'journal', n: 'Repas du jour', h: '#/journal', mots: 'journal de panne quoi manger' }] },
     { id: 'chaleur', nom: 'Chaleur', p: 'chaleur', ton: 'feu', choix: g('garder-chaleur', 'feu', 'tuyaux', 'monoxyde', 'hypothermie') },
-    { id: 'courant', nom: 'Courant', p: 'energie', ton: 'courant', choix: g('lumiere', 'generatrice', 'batterie', 'couper-services') },
-    { id: 'hygiene', nom: 'Toilette', p: 'hygiene', ton: 'hygiene', choix: g('toilette', 'latrine', 'propre', 'savon') },
+    { id: 'courant', nom: 'Courant', p: 'energie', ton: 'courant', choix: g('lumiere', 'generatrice', 'batterie', 'couper-services', 'appareils') },
+    { id: 'hygiene', nom: 'Toilette', p: 'hygiene', ton: 'hygiene', choix: g('toilette', 'latrine', 'propre', 'savon', 'biberons') },
     { id: 'soigner', nom: 'Soigner', p: 'soins', ton: 'soins', choix: [...g('fievre', 'gastro', 'rhume', 'plaie', 'medicaments'), { p: 'doses', n: 'Carnet de doses', h: '#/famille', mots: 'dose médicament heure' }] },
     { id: 'reparer', nom: 'Réparer', p: 'reparation', ton: 'outil', choix: g('toit', 'charpente', 'petit-moteur', 'auto-panne', 'scie-chaine', 'equipement') },
     { id: 'reserves', nom: 'Réserves', p: 'reserve', ton: 'reserve', h: '#/inventaire' },
@@ -80,7 +80,7 @@ const TOUS: Record<Exclude<Mode, 'mission'>, Theme[]> = {
     { id: 'marcher', nom: 'Marcher', p: 'marcher', ton: 'reserve', choix: [
       { p: 'marche', n: 'Combien de temps', h: '#/outils/marche', mots: 'durée à pied' }, { p: 'demi-tour', n: 'Avant la noirceur', h: '#/outils/demi-tour', mots: 'demi-tour coucher soleil' }, { p: 'pente', n: 'Pente', h: '#/outils/pente', mots: 'avalanche inclinaison' }, A_PIED, TRAJET] },
     { id: 'eau', nom: 'Eau', p: 'eau', ton: 'eau', choix: [...g('eau-trouver', 'eau-traiter', 'eau-pluie', 'deshydratation'), { ...LIEUX, p: 'famille-carte', n: 'Eau proche' }] },
-    { id: 'abri', nom: 'Feu, abri', p: 'feu-abri', ton: 'feu', choix: g('feu', 'abri', 'abri-neige', 'noeuds', 'hypothermie') },
+    { id: 'abri', nom: 'Feu, abri', p: 'feu-abri', ton: 'feu', choix: g('camp-sur', 'feu', 'abri', 'abri-neige', 'noeuds', 'hypothermie') },
     { id: 'manger', nom: 'Manger', p: 'nourriture', ton: 'manger', choix: [{ ...SACS, n: 'Dans mes sacs' }, ...g('plantes', 'cuisiner', 'reserves')] },
     { id: 'soigner', nom: 'Soigner', p: 'soins', ton: 'soins', choix: g('plaie', 'bandages', 'fracture', 'engelure', 'brulure', 'tique') },
     { id: 'signaler', nom: 'À l’aide', p: 'sirene', ton: 'soins', choix: [
@@ -105,17 +105,17 @@ export const OUTILS: Choix[] = [...THEMES.bugout.find((t) => t.id === 'marcher')
 export const PICTO_CAT: Record<Categorie, [Picto, Ton]> = {
   soins: ['soins', 'soins'], sinistres: ['sinistres', 'feu'], eau: ['eau', 'eau'], nourriture: ['nourriture', 'manger'], chaleur: ['abri', 'feu'], energie: ['energie', 'courant'], reparation: ['reparation', 'outil'], hygiene: ['toilette', 'hygiene'], orientation: ['orientation', 'savoir'],
 };
-/** Trente-cinq soins d'un coup, c'est trop : on les range par ce qu'on voit. Ce qui n'est pas nommé suit sous « Autres ». */
+/** Trente-six soins d'un coup, c'est trop : on les range par ce qu'on voit. Ce qui n'est pas nommé suit sous « Autres ». */
 export const RANGS: Partial<Record<Categorie, [string, IdGuide[]][]>> = {
   soins: [
     ['La vie est en jeu', ['rcr', 'hemorragie', 'etouffement', 'inconscient', 'crise-cardiaque', 'avc', 'allergie', 'asthme', 'choc', 'electrisation', 'surdose', 'monoxyde']],
-    ['Blessé', ['plaie', 'bandages', 'fracture', 'brulure', 'tete-dos', 'poitrine-ventre', 'membre-coupe']],
+    ['Blessé', ['plaie', 'bandages', 'fracture', 'brulure', 'tete-dos', 'poitrine-ventre', 'membre-coupe', 'debris']],
     ['Visage et peau', ['oeil', 'nez', 'dent', 'tique']],
     ['Froid, chaleur, soif', ['hypothermie', 'engelure', 'eau-froide', 'coup-chaleur', 'deshydratation']],
     ['Malade', ['fievre', 'gastro', 'rhume', 'medicaments', 'diabete', 'convulsions', 'empoisonnement']],
   ],
   reparation: [
-    ['Maison', ['couper-services', 'tuyaux', 'toit', 'charpente']], ['Auto et moteurs', ['auto', 'auto-panne', 'crevaison', 'petit-moteur', 'scie-chaine']], ['Équipement', ['entretien', 'affuter', 'equipement', 'noeuds', 'fabriquer']],
+    ['Maison', ['couper-services', 'tuyaux', 'toit', 'charpente', 'digue', 'air-propre']], ['Auto et moteurs', ['auto', 'auto-panne', 'crevaison', 'petit-moteur', 'scie-chaine']], ['Équipement', ['entretien', 'affuter', 'equipement', 'noeuds', 'fabriquer']],
   ],
 };
 /** Pages de l'app que la recherche doit trouver, sans doublon. */

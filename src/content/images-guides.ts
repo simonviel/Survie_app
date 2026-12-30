@@ -19,8 +19,8 @@ export const IMAGES: Record<string, { avant?: ImageLibre; etapes: Record<number,
   hemorragie: {
     etapes: {
       1: { src: 'guides/pansement-epais.webp', alt: 'Un gros tampon de tissu est posé sur le premier pansement, puis une bande serrée tient le tout sur le mollet.' },
-      3: { src: 'guides/garrot.webp', alt: 'Quatre temps. 1 : la bande est nouée une fois sur la cuisse, au-dessus du genou. 2 : un bâton est posé sur le nœud. 3 : la bande est nouée par-dessus et le bâton est tourné. 4 : le bâton est attaché à la jambe avec les bouts.' },
     },
+    plus: [{ src: 'guides/garrot.webp', alt: 'Quatre temps. 1 : la bande est nouée une fois sur la cuisse, au-dessus du genou. 2 : un bâton est posé sur le nœud. 3 : la bande est nouée par-dessus et le bâton est tourné. 4 : le bâton est attaché à la jambe avec les bouts.', legende: 'Pas de garrot? Bande large d’au moins 4 cm et bâton solide.' }],
     credit: SOINS,
   },
   rcr: {

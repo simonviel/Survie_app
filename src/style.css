@@ -209,6 +209,15 @@ details[open] > summary::before { transform: rotate(45deg); }
 .dessin .tissu { fill: #fff; stroke: #8a9a9a; stroke-width: 2; }
 .dessin .bande { fill: #1a1a1a; stroke: #6b7a7a; stroke-width: 2; }
 .dessin .baton { stroke: #a8743c; stroke-width: 11; }
+.dessin .contour { stroke: var(--bord); } .dessin .aide.contour { stroke: var(--aide2); } .dessin .pli { stroke: var(--vic2); stroke-width: 3; }
+.dessin path.plaie { fill: #b3261e; stroke: #7d1410; stroke-width: 2; } .dessin .coule { stroke: #d92d20; stroke-width: 7; }
+.dessin path.sangle { fill: #e8752a; stroke: #a94c12; stroke-width: 2; } .dessin .bout { stroke: #e8752a; stroke-width: 20; stroke-linecap: butt; }
+.dessin .piece { fill: #20262a; stroke: #7d8a8a; stroke-width: 2; } .dessin .crochet { stroke: #20262a; stroke-width: 8; }
+.dessin .cadran { fill: #fff; stroke: #20262a; stroke-width: 5; } .dessin .aiguille { stroke: #20262a; stroke-width: 5; }
+.dessin .marqueur { stroke: #20262a; stroke-width: 12; } .dessin .mine { stroke: #20262a; stroke-width: 5; }
+.dessin .etiquette { fill: #f2c230; } .dessin .embout { fill: #e8752a; } .dessin .capuchon { fill: #2b63b5; stroke: #fff; stroke-width: 1.5; }
+.dessin path.pantalon { fill: #5b7183; } .dessin .barre { stroke: #d92d20; stroke-width: 9; }
+.dessin .sac { fill: #c9a56b; stroke: #7d6133; stroke-width: 2; } .dessin path.sac { fill: #c9a56b; } .dessin .bache { stroke: #ff6fae; stroke-width: 6; }
 .dessin rect.cote { fill: none; } .dessin .glacon { fill: #d8f1fb; stroke: #6fb6d6; stroke-width: 2; }
 .dessin .encre { fill: #111; font-family: var(--condense); font-weight: 600; text-anchor: middle; }
 .dessin path.couverture { fill: #b8483a; stroke: none; }

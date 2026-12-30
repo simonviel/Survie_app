@@ -2,6 +2,8 @@
  * Dessins des étapes, faits pour l'app dans l'esprit des cartes de sécurité d'avion.
  * Bleu : la personne qui aide. Clair : la victime. Orange : le geste à faire.
  */
+import { DIGUE, EPI, GARROT, NALOXONE } from './gestes';
+
 type P = [x: number, y: number];
 interface Corps { tete: P; cou: P; hanche: P; bras?: P[][]; jambes?: P[][]; r?: number; e?: number }
 const pts = (l: P[]) => l.map((p) => p.join(',')).join(' ');
@@ -26,7 +28,6 @@ const compresse = (y: number, n = 1) => Array.from({ length: n }, (_, i) => `<re
 const doigt = '<path d="M84 128H244" class="vic" stroke-width="40"/><path d="M232 118H252" class="bord" stroke-width="3"/>';
 const goutte = (x: number, y: number) => `<path d="M${x} ${y}c7 9 9 12 9 16a9 9 0 0 1-18 0c0-4 2-7 9-16z" class="eau"/>`;
 const sachet = (x: number, y: number, l: number, h: number) => `<rect x="${x}" y="${y}" width="${l}" height="${h}" rx="10" class="cote"/><path d="M${x} ${y + 18}H${x + l}" class="cote" stroke-width="5"/>`;
-const garrot = `<rect x="66" y="94" width="30" height="68" rx="5" class="bande"/>`;
 const bebe = (retourne: boolean) => `<g transform="rotate(18 160 130)"><path d="M250 ${retourne ? 158 : 160}H96" class="aide" stroke-width="28"/><path d="M196 134H138" class="vic" stroke-width="38"/><circle cx="106" cy="134" r="21" class="plein vic"/><path d="M196 140L232 134M192 128L228 118" class="vic" stroke-width="14"/><path d="M150 ${retourne ? '122L132 106' : '146L128 158'}" class="vic" stroke-width="11"/>${retourne ? '<circle cx="100" cy="124" r="2.500" class="trait"/><circle cx="110" cy="123" r="2.500" class="trait"/>' : ''}</g>`;
 const compression = `${sol()}${couche()}${aGenoux([120, 172])}`;
 
@@ -64,11 +65,13 @@ export const DESSINS: Record<string, { bref: string; svg: string }[]> = {
     { bref: 'Inconscient? Commence la RCR', svg: `${compression}${fleche([[92, 92], [92, 152]])}` },
   ],
   hemorragie: [
-    { bref: 'Appuie fort, ne lâche pas', svg: `${avantBras}${compresse(88)}<path d="M180 6V60" class="aide" stroke-width="30"/><path d="M152 78H208" class="aide" stroke-width="22"/>${fleche([[122, 14], [122, 70]])}` },
+    { bref: 'Appuie fort, ne lâche pas', svg: GARROT.appuie },
     { bref: 'Ça traverse? Ajoute par-dessus', svg: `${avantBras}<rect x="152" y="88" width="56" height="13" rx="3" class="sang"/><g>${compresse(75, 1)}</g><rect x="140" y="30" width="80" height="13" rx="3" class="tissu"/>${fleche([[180, 50], [180, 68]])}${mot(112, 54, '+', 56)}` },
-    { bref: 'Garrot 5 à 10 cm plus haut', svg: `${avantBras}${sang(190, 122)}${sang(176, 142)}${garrot}<path d="M98 194H172M98 184V204M172 184V204" class="cote"/>${mot(135, 226, '5 à 10 cm', 20, 'petit')}<path d="M16 60H58" class="geste" marker-start="url(#pointe)"/>${mot(38, 44, 'cœur', 20, 'petit')}` },
-    { bref: 'Tourne jusqu’à ce que ça arrête', svg: `${avantBras}${garrot}<path d="M44 82L118 172" class="baton"/>${fleche([], 'M126 84C146 108 146 146 124 172')}<circle cx="81" cy="128" r="9" class="tissu"/>` },
-    { bref: 'Écris l’heure dessus', svg: `${avantBras}${garrot}<path d="M81 82V174" class="baton"/><rect x="118" y="106" width="104" height="44" rx="5" class="tissu"/><text x="170" y="138" font-size="29" class="encre">14 h 05</text><path d="M226 98L262 42" class="aide" stroke-width="11"/><path d="M222 104L227 96" class="trait2"/>` },
+    { bref: 'Garrot 5 à 10 cm plus haut', svg: GARROT.pose },
+    { bref: 'Tire la sangle au plus serré', svg: GARROT.tire },
+    { bref: 'Tourne jusqu’à ce que ça arrête', svg: GARROT.tourne },
+    { bref: 'Bloque le bâton', svg: GARROT.bloque },
+    { bref: 'Écris l’heure dessus', svg: GARROT.heure },
     { bref: 'Couché, au chaud, surveillé', svg: `${sol()}${couche()}<path d="M84 200V178C110 158 230 164 292 178V200z" class="couverture"/>${fleche([], 'M88 122C76 130 64 138 56 152')}<path d="M94 96c14-16 38-16 52 0c-14 16-38 16-52 0z" class="oeil"/><circle cx="120" cy="96" r="7" class="plein aide"/>` },
   ],
   inconscient: [
@@ -83,6 +86,27 @@ export const DESSINS: Record<string, { bref: string; svg: string }[]> = {
     { bref: 'Dans un sac, bien fermé', svg: `${sachet(80, 50, 160, 150)}<rect x="116" y="108" width="88" height="46" rx="10" class="tissu"/>${mot(160, 230, 'sec et étanche', 20, 'petit')}` },
     { bref: 'Ce sac dans l’eau et la glace', svg: `<path d="M50 104H270V206H50z" class="eau"/>${sachet(40, 24, 240, 186)}${sachet(108, 78, 104, 92)}<rect x="130" y="116" width="60" height="32" rx="8" class="tissu"/>${[[62, 116], [66, 164], [226, 120], [230, 168], [146, 176]].map(([x, y]) => `<rect x="${x}" y="${y}" width="26" height="26" rx="4" class="glacon"/>`).join('')}${mot(160, 234, 'jamais contre la glace', 20, 'petit')}` },
     { bref: 'Heure et nom, puis aux ambulanciers', svg: `${sachet(70, 30, 180, 176)}<rect x="96" y="92" width="128" height="76" rx="5" class="tissu"/><text x="160" y="126" font-size="26" class="encre">14 h 05</text><text x="160" y="154" font-size="22" class="encre">Nom</text>` },
+  ],
+  allergie: [
+    { bref: 'Enlève le capuchon', svg: EPI.capuchon },
+    { bref: 'Côté de la cuisse, jusqu’au clic', svg: EPI.cuisse },
+    { bref: 'Frotte, note l’heure', svg: EPI.heure },
+    { bref: 'Pas mieux après 5 minutes? Deuxième', svg: EPI.deuxieme },
+    { bref: 'Respire mal : assis. Étourdi : couché', svg: `${sol(212)}${corps('vic', { tete: [74, 72], cou: [72, 102], hanche: [66, 184], bras: [[[74, 108], [96, 140], [118, 160]], [[72, 108], [92, 144], [120, 166]]], jambes: [[[66, 188], [118, 176], [140, 206]], [[66, 188], [116, 184], [150, 206]]] })}<g transform="translate(166 78) scale(.5 .66)">${couche()}</g>` },
+  ],
+  surdose: [
+    { bref: 'Secoue, parle fort', svg: `${sol()}${couche()}${aGenoux([96, 172])}<path d="M86 34L60 24M84 50H56M86 66L62 78" class="geste"/>` },
+    { bref: 'Tiens-le comme ça, ne teste pas', svg: NALOXONE.tenir },
+    { bref: 'Au fond d’une narine, à fond', svg: NALOXONE.narine },
+    { bref: 'Respire mal? RCR et souffles', svg: `${compression}${fleche([[92, 92], [92, 152]])}` },
+    { bref: '2 à 5 minutes, puis un neuf', svg: NALOXONE.deuxieme },
+    { bref: 'Respire? Sur le côté', svg: surCote },
+  ],
+  digue: [
+    { bref: 'Ne les remplis pas au complet', svg: DIGUE.remplir },
+    { bref: 'Premier rang en travers', svg: DIGUE.base },
+    { bref: 'Tourne chaque rang', svg: DIGUE.rangees },
+    { bref: 'Toile en zigzag', svg: DIGUE.toile },
   ],
   hypothermie: [
     { bref: 'À l’abri du vent, isolé du sol', svg: `${sol()}${tente}<rect x="34" y="196" width="262" height="10" rx="4" class="tissu"/><g transform="translate(24 24) scale(.86)">${couche()}</g><path d="M6 70H52M2 98H40M8 126H34" class="air"/>` },
