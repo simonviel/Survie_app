@@ -398,7 +398,7 @@ const detailArticle = (a: Article) => [
   a.gel ? 'au congélateur' : '',
   a.emporte === undefined || a.emporte >= a.qte || inventaire.contenant(endroit(a))?.genre === 'sac' ? '' : a.emporte ? `${nb(a.emporte)} sur ${nb(a.qte)} à emporter` : 'reste à la maison',
 ].filter(Boolean).join(', ').replace(/^./, (c) => c.toLocaleUpperCase('fr'));
-const rangArticle = (a: Article, montrerOu = false) => html`<li class="article"><button class="ligne" data-a="article" data-v="${a.id}"><span><b>${a.nom}</b>${montrerOu ? html`<small>${inventaire.chemin(endroit(a))}</small>` : ''}${estNourriture(a.type) ? html`<small>${nb(Math.round(apport(a)))} kcal${a.kcal === undefined ? ', estimées. Touche pour préciser' : a.cuire ? ', à cuire' : ''}</small>` : ''}${detailArticle(a) ? html`<small>${detailArticle(a)}</small>` : ''}${a.posologie ? html`<small class="entier">${direPosologie(a.posologie)}</small>` : ''}${a.expire ? html`<small class="${bientotPerime(a) ? 'alerte' : ''}">${quand(a.expire)}</small>` : ''}</span></button>
+const rangArticle = (a: Article, montrerOu = false) => html`<li class="article"><button class="ligne" data-a="article" data-v="${a.id}"><span><b>${a.nom}</b>${montrerOu ? html`<small>${inventaire.chemin(endroit(a))}</small>` : ''}${estNourriture(a.type) ? html`<small>${nb(Math.round(apport(a)))} kcal${a.kcal === undefined ? ', estimées. Touche pour préciser' : a.cuire ? ', à cuire' : ''}</small>` : ''}${detailArticle(a) ? html`<small>${detailArticle(a)}</small>` : ''}${a.expire ? html`<small class="${bientotPerime(a) ? 'alerte' : ''}">${quand(a.expire)}</small>` : ''}</span></button>
     ${a.type === 'argent' ? html`<b class="montant">${a.montant === undefined ? '' : argent.dire(a.montant)}</b></li>` : html`<button class="rond" data-a="moins" data-v="${a.id}" aria-label="Enlever 1 : ${a.nom}">−</button><b class="qte">${nb(a.qte)}<small>${estNourriture(a.type) || a.format ? '' : a.type === 'piles' ? unitePiles(a) : inventaire.essentiel(a.type)?.unite ?? ''}</small></b><button class="rond" data-a="plus" data-v="${a.id}" aria-label="Ajouter 1 : ${a.nom}">+</button></li>`}`;
 /** Combien d'argent, et où. */
 function blocArgent(): Brut | string {
@@ -981,13 +981,13 @@ function champsPoso(p: Posologie | undefined, defaut: Unite): Brut {
     <div class="trois">${c('debut', 'Première prise', p?.debut)}${c('suite', 'Prises suivantes', p?.suite)}${c('heures', 'Heures au moins entre deux prises', p?.heures)}${c('max', 'Maximum en 24 h', p?.max)}</div>
     <label>Autre consigne<input name="poso-note" maxlength="160" autocomplete="off" value="${p?.note ?? ''}" placeholder="Après chaque selle molle"></label>`;
 }
-const champsPosologie = ({ posologie: p }: Partial<Article>, type: string) => html`<details id="posologie" ${p ? 'open' : ''}><summary>Posologie de l’étiquette</summary>${champsPoso(p, uniteDe(type))}<p class="note">Recopie l’étiquette. L’app ne propose et ne vérifie aucune dose. N’écris pas pour qui : l’inventaire n’est pas chiffré.</p></details>`;
+const champsPosologie = ({ posologie: p }: Partial<Article>, type: string) => html`<details id="posologie"><summary>${p ? 'Corriger la posologie' : 'Posologie de l’étiquette'}</summary>${champsPoso(p, uniteDe(type))}<p class="note">Recopie l’étiquette. L’app ne propose et ne vérifie aucune dose. N’écris pas pour qui : l’inventaire n’est pas chiffré.</p></details>`;
 
 function feuilleArticle(a: Partial<Article>, dans = MAISON) {
   if (a.type === undefined) { ajout = { dans }; feuilleAjout(); return; }
   const il = a.id ? undefined : bilanDe(dans)?.manquants.find((l) => l.e.id === a.type);
   if (estNourriture(a.type ?? '')) return feuilleAliment(a, dans);
-  feuille(html`<h2>${a.id ? 'Modifier' : 'Ajouter'}</h2>${a.id || estSac(dans) || a.type !== 'eau' ? '' : html`<div class="choix" id="modeles"><span>Vite fait</span>${EAUX.map((m, i) => html`<button type="button" data-a="modele-eau" data-v="${i}">${m.nom}</button>`)}</div>`}<form id="article" data-id="${a.id ?? ''}" data-dans="${dans}">
+  feuille(html`<h2>${a.id ? (a.posologie && a.nom) || 'Modifier' : 'Ajouter'}</h2>${a.id && aPosologie(a.type) ? html`${a.posologie ? html`<p id="posologie-dite"><b>${direPosologie(a.posologie)}</b></p>` : ''}<button class="large" data-a="jen-ai-pris" data-v="${a.id}">J’en ai pris</button>` : ''}${a.id || estSac(dans) || a.type !== 'eau' ? '' : html`<div class="choix" id="modeles"><span>Vite fait</span>${EAUX.map((m, i) => html`<button type="button" data-a="modele-eau" data-v="${i}">${m.nom}</button>`)}</div>`}<form id="article" data-id="${a.id ?? ''}" data-dans="${dans}">
     ${choisi(a.type)}${il && il.besoin > 1 ? html`<p class="note">${besoinTexte(il)}.</p>` : ''}
     ${chose(a.type)?.note ? html`<p class="note">${chose(a.type)!.note}</p>` : ''}
     <label>${/^autre-|^$/.test(a.type) ? 'Nom' : 'Nom, si tu veux préciser'}<input name="nom" maxlength="60" ${/^autre-|^$/.test(a.type) ? 'required' : ''} value="${a.nom ?? ''}" placeholder="${enVolume(a.type) ? 'Bidon bleu' : a.type === 'argent' ? 'Enveloppe' : ''}"></label>
@@ -997,7 +997,7 @@ function feuilleArticle(a: Partial<Article>, dans = MAISON) {
     ${mesureDe(a.type).leger && a.emporte === undefined ? '' : champEmporte(a, dans)}
     ${a.id || inventaire.contenants.length < 2 ? '' : html`<label>Où<select name="dans">${choixContenant(dans)}</select></label>`}
     ${enregistrer(!a.id)}</form>
-    ${a.id && a.type === 'soins' ? html`<button class="large" data-a="ouvrir-trousse" data-v="${a.id}">Noter ce qu’elle contient</button>` : ''}${a.id && aPosologie(a.type) ? html`<button class="large" data-a="jen-ai-pris" data-v="${a.id}">J’en ai pris</button>` : ''}${boutonRenouveler(a)}${a.id ? html`${inventaire.contenants.length > 1 ? html`<button class="large" data-a="deplacer" data-v="${a.id}">Déplacer (rangé : ${inventaire.chemin(endroit(a as Article))})</button>` : ''}<button class="discret" data-a="effacer-article" data-v="${a.id}">Effacer</button>` : a.type ? html`<button class="discret" data-a="ecarter" data-v="${a.type}" data-c="${dans}">${inventaire.contenant(dans)?.genre === 'sac' ? 'Pas besoin de ça dans ce sac' : 'Je n’ai pas besoin de ça'}</button>` : ''}`);
+    ${a.id && a.type === 'soins' ? html`<button class="large" data-a="ouvrir-trousse" data-v="${a.id}">Noter ce qu’elle contient</button>` : ''}${boutonRenouveler(a)}${a.id ? html`${inventaire.contenants.length > 1 ? html`<button class="large" data-a="deplacer" data-v="${a.id}">Déplacer (rangé : ${inventaire.chemin(endroit(a as Article))})</button>` : ''}<button class="discret" data-a="effacer-article" data-v="${a.id}">Effacer</button>` : a.type ? html`<button class="discret" data-a="ecarter" data-v="${a.type}" data-c="${dans}">${inventaire.contenant(dans)?.genre === 'sac' ? 'Pas besoin de ça dans ce sac' : 'Je n’ai pas besoin de ça'}</button>` : ''}`);
   totalLitres();
 }
 
@@ -1227,6 +1227,7 @@ function feuille(c: Brut) {
   const f = $('#feuille'), titre = () => f.querySelector('h2')?.textContent, avant = f.hidden ? null : titre(), carte = route()[0] === 'carte';
   f.innerHTML = html`${carte ? poignee : ''}<button class="rond ferme" data-a="fermer" aria-label="Fermer">${ico('fermer')}</button>${c}`.s; f.hidden = false;
   if (!carte || avant !== titre()) f.classList.remove('basse');
+  if (avant !== titre()) f.scrollTop = 0; // Une fiche s'ouvre par le haut, même si la précédente était descendue.
 }
 /** Garde le point visible au-dessus de la feuille qui vient de s'ouvrir. */
 const degager = (p?: Pos | null) => { const f = $('#feuille'); if (p && !f.hidden && route()[0] === 'carte') ui?.degager(p, f.getBoundingClientRect().top); };
