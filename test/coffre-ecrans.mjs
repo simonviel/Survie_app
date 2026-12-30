@@ -52,10 +52,15 @@ try {
   await page('#/sacs'); await p.click('[data-a="contenant"]'); await p.evaluate(() => { const s = document.querySelector('#contenant [name=a]'); s.value = [...s.options].find((o) => o.textContent === 'Tom').value; }); await remplir('contenant', { nom: 'Sac bleu', ou: 'Entrée' });
   const m2 = await manquants();
   verifier('sac de Tom, coffre ouvert', /Insuline[^\n]*\s*0 sur 14 jours/.test(m2) && /Eau\s*0 sur 6 L/.test(m2));
+  await p.evaluate(() => { const l = JSON.parse(localStorage.getItem('survie.inventaire') ?? '[]'); l.push({ id: 'poso1', type: 'x-diarrhee', nom: 'Boîte-essai', qte: 12, posologie: { unite: 'pilule', debut: 2, suite: 1, heures: 4, max: 8 } }); localStorage.setItem('survie.inventaire', JSON.stringify(l)); });
   await p.reload(); await att(700);
   verifier('sac de Tom, coffre fermé', !/Insuline|Fauxmédic/.test(await texte()) && /Ouvre le coffre pour voir aussi/.test(await texte()));
   verifier('rien de médical lié au sac en clair', await p.evaluate(() => !/insuline|fauxm/i.test(localStorage['survie.contenants'])));
   await page('#/coffre'); await remplir('coffre-ouvrir', { phrase: P });
+  // Posologie notée dans l'inventaire, reprise dans le carnet. La première prise est plus forte : le maximum en prises n'est pas deviné.
+  await page('#/famille'); await p.evaluate(() => [...document.querySelectorAll('.liste a')].find((x) => x.innerText.includes('Tom')).click()); await att(400);
+  await p.click('[data-a="dose"][data-c]'); await att(300); await p.click('[data-a="dose-reprendre"]'); verifier('carnet : posologie reprise', await p.$eval('#dose', (f) => ['nom', 'dose', 'heures', 'max'].map((n) => f.elements.namedItem(n).value.replace(/\s/g, ' ')).join('|')) === 'Boîte-essai|2 pilules, puis 1|4|' && /compte des prises/.test(await texte())); await photo('f6-reprendre');
+  await remplir('dose', { max: '7' }); verifier('carnet : médicament ajouté', /Boîte-essai, 2\s*pilules, puis 1/.test(await texte())); verifier('inventaire : personne n’y est nommé', await p.evaluate(() => !/Tom|Zoé|Léa/.test(localStorage['survie.inventaire'])));
   await page('#/coffre'); verifier('besoins absents de la liste du coffre', !/Besoins de la famille/.test(await texte()));
 
   const brut = await p.evaluate(() => new Promise((ok) => { const r = indexedDB.open('survie'); r.onsuccess = () => { const g = r.result.transaction('coffre').objectStore('coffre').getAll(); g.onsuccess = () => ok(g.result.map((x) => [x.fiche?.d, x.contenu?.d].filter(Boolean).map((b) => new TextDecoder('latin1').decode(b)).join('')).join('')); }; }));

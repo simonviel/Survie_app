@@ -2,6 +2,7 @@ import { clePhrase, desceller, ITER, sceller } from './coffre-chiffre';
 import { ecrire, effacer } from './db';
 import { famille, type Personne, type Special } from './famille';
 import { redresser, inventaire, MAISON, type Article, type Contenant, type Reglages } from './inventaire';
+import { UNITES, type Posologie } from './posologie';
 import { VIDE, plan, type Plan } from './plan';
 import { chargerPoints, GENRES, points, surPoints, type Point } from './points';
 import { pref, setPref, surEcriture } from './prefs';
@@ -149,11 +150,16 @@ const liste = <T>(v: unknown, f: (o: Objet) => T | undefined, max = 5000) => (Ar
 const mots = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, 200).map((x) => x.slice(0, 80)) : []);
 const sans = <T extends object>(o: T): T => { for (const k of Object.keys(o) as (keyof T)[]) if (o[k] === undefined) delete o[k]; return o; };
 
+const posologie = (o: Objet): Posologie | undefined => {
+  const unite = parmi(o.unite, UNITES), n = (v: unknown) => { const x = nbr(v, 1000); return x && x > 0 ? x : undefined; }; if (!unite) return;
+  const p = sans<Posologie>({ unite, debut: n(o.debut), suite: n(o.suite), heures: n(o.heures), max: n(o.max), note: txt(o.note, 160) || undefined });
+  return Object.keys(p).length > 1 ? p : undefined;
+};
 function article(o: Objet): Article | undefined {
   const id = ident(o.id), type = txt(o.type), nom = txt(o.nom), qte = nbr(o.qte, 1e6);
   if (!id || !type || nom === undefined || qte === undefined || qte < 0) return;
   const e = obj(o.etiquette), v = obj(o.volume), r = obj(o.traitement), unite = parmi(v.unite, ['L', 'gal', 'galUS'] as const), genre = parmi(r.genre, ['pastilles', 'filtre', 'javel'] as const);
-  return sans<Article>({ id, type, nom, qte, expire: typeof o.expire === 'string' && /^\d{4}-\d\d-\d\d$/.test(o.expire) ? o.expire : undefined, duree: nbr(o.duree, 36500), dans: ident(o.dans), kcal: nbr(o.kcal), cuire: vrai(o.cuire), format: nbr(o.format), emporte: nbr(o.emporte), traite: nbr(o.traite), gaz: nbr(o.gaz), conso: nbr(o.conso), montant: nbr(o.montant), sorte: txt(o.sorte, 20), taille: nbr(o.taille), parJour: nbr(o.parJour), gel: vrai(o.gel),
+  return sans<Article>({ id, type, nom, qte, expire: typeof o.expire === 'string' && /^\d{4}-\d\d-\d\d$/.test(o.expire) ? o.expire : undefined, duree: nbr(o.duree, 36500), dans: ident(o.dans), kcal: nbr(o.kcal), cuire: vrai(o.cuire), format: nbr(o.format), emporte: nbr(o.emporte), traite: nbr(o.traite), gaz: nbr(o.gaz), conso: nbr(o.conso), montant: nbr(o.montant), sorte: txt(o.sorte, 20), taille: nbr(o.taille), parJour: nbr(o.parJour), gel: vrai(o.gel), posologie: posologie(obj(o.posologie)),
     eau: parmi(o.eau, ['boire', 'traiter', 'laver'] as const), etiquette: nbr(e.kcal) === undefined ? undefined : sans({ kcal: nbr(e.kcal)!, pour: nbr(e.pour), poids: nbr(e.poids) }), volume: unite && nbr(v.n) !== undefined ? { n: nbr(v.n)!, unite } : undefined,
     traitement: genre && nbr(r.contenu) !== undefined ? sans({ genre, contenu: nbr(r.contenu)!, litres: nbr(r.litres) }) : undefined });
 }

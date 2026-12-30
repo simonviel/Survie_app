@@ -20,6 +20,7 @@ import { coffre } from './lib/coffre';
 import { defautPhrase } from './lib/coffre-chiffre';
 import { ageDe, BESOINS, famille, groupe, resumer, type Personne } from './lib/famille';
 import { dernieres24, oublier, prendre, prochaine, type Dose } from './lib/doses';
+import { aPosologie, avecPosologie, direPosologie, direPrise, lirePosologie, prisesParJour, UNITES, uniteDe } from './lib/posologie';
 import { ALIMENTS } from './content/aliments';
 import { CONSO, GAZ_PETITE, HEURES_JOUR, traiteParUnite, type Genre as GenreTraitement } from './lib/systeme';
 import { apport, bientotPerime, enLitres, enVolume, JOURS_CONGELE, poids as poidsArticle, TROP_LOURD_KG, type UniteVolume, type UsageEau, EAU_A_BOIRE, eauParJour, endroit, estNourriture, inventaire, kcalEmballage, kcalParJour, JOURS_SAC, joursAvant, lireQuantite, MAISON, perime, prochaineVerif, type Article, type Bilan, type Contenant, type Ligne } from './lib/inventaire';
@@ -397,7 +398,7 @@ const detailArticle = (a: Article) => [
   a.gel ? 'au congélateur' : '',
   a.emporte === undefined || a.emporte >= a.qte || inventaire.contenant(endroit(a))?.genre === 'sac' ? '' : a.emporte ? `${nb(a.emporte)} sur ${nb(a.qte)} à emporter` : 'reste à la maison',
 ].filter(Boolean).join(', ').replace(/^./, (c) => c.toLocaleUpperCase('fr'));
-const rangArticle = (a: Article, montrerOu = false) => html`<li class="article"><button class="ligne" data-a="article" data-v="${a.id}"><span><b>${a.nom}</b>${montrerOu ? html`<small>${inventaire.chemin(endroit(a))}</small>` : ''}${estNourriture(a.type) ? html`<small>${nb(Math.round(apport(a)))} kcal${a.kcal === undefined ? ', estimées. Touche pour préciser' : a.cuire ? ', à cuire' : ''}</small>` : ''}${detailArticle(a) ? html`<small>${detailArticle(a)}</small>` : ''}${a.expire ? html`<small class="${bientotPerime(a) ? 'alerte' : ''}">${quand(a.expire)}</small>` : ''}</span></button>
+const rangArticle = (a: Article, montrerOu = false) => html`<li class="article"><button class="ligne" data-a="article" data-v="${a.id}"><span><b>${a.nom}</b>${montrerOu ? html`<small>${inventaire.chemin(endroit(a))}</small>` : ''}${estNourriture(a.type) ? html`<small>${nb(Math.round(apport(a)))} kcal${a.kcal === undefined ? ', estimées. Touche pour préciser' : a.cuire ? ', à cuire' : ''}</small>` : ''}${detailArticle(a) ? html`<small>${detailArticle(a)}</small>` : ''}${a.posologie ? html`<small class="entier">${direPosologie(a.posologie)}</small>` : ''}${a.expire ? html`<small class="${bientotPerime(a) ? 'alerte' : ''}">${quand(a.expire)}</small>` : ''}</span></button>
     ${a.type === 'argent' ? html`<b class="montant">${a.montant === undefined ? '' : argent.dire(a.montant)}</b></li>` : html`<button class="rond" data-a="moins" data-v="${a.id}" aria-label="Enlever 1 : ${a.nom}">−</button><b class="qte">${nb(a.qte)}<small>${estNourriture(a.type) || a.format ? '' : a.type === 'piles' ? unitePiles(a) : inventaire.essentiel(a.type)?.unite ?? ''}</small></b><button class="rond" data-a="plus" data-v="${a.id}" aria-label="Ajouter 1 : ${a.nom}">+</button></li>`}`;
 /** Combien d'argent, et où. */
 function blocArgent(): Brut | string {
@@ -736,8 +737,8 @@ function carnet(p: Personne): Brut {
     <button data-a="dose" data-c="${p.id}">Ajouter un médicament</button>`;
 }
 function feuilleDose(a: string, d?: Dose) {
-  feuille(html`<h2>${d ? 'Modifier' : 'Ajouter un médicament'}</h2><p class="note">Recopie l’étiquette ou l’ordonnance. L’app ne vérifie pas la dose.</p><form id="dose" data-id="${d?.id ?? ''}" data-pour="${a}"><label>Nom<input name="nom" required maxlength="60" value="${d?.nom ?? ''}"></label><label>Dose à chaque prise<input name="dose" maxlength="40" value="${d?.dose ?? ''}" placeholder="1 comprimé, 5 ml"></label>
-    <div class="deux"><label>Heures entre deux prises<input name="heures" required inputmode="decimal" value="${d ? nb(d.heures) : ''}"></label><label>Prises au plus en 24 h<input name="max" required inputmode="numeric" value="${d?.max || ''}"></label></div><button class="principal">Enregistrer</button></form>
+  feuille(html`<h2>${d ? 'Modifier' : 'Ajouter un médicament'}</h2><p class="note">Recopie l’étiquette ou l’ordonnance. L’app ne vérifie pas la dose.</p>${!d && avecPosologie(inventaire.articles).length ? html`<div class="choix" id="dose-inventaire"><span>Reprendre de l’inventaire</span>${avecPosologie(inventaire.articles).map((x) => html`<button type="button" data-a="dose-reprendre" data-v="${x.id}">${x.nom}</button>`)}</div>` : ''}<form id="dose" data-id="${d?.id ?? ''}" data-pour="${a}"><label>Nom<input name="nom" required maxlength="60" value="${d?.nom ?? ''}"></label><label>Dose à chaque prise<input name="dose" maxlength="40" value="${d?.dose ?? ''}" placeholder="1 comprimé, 5 ml"></label>
+    <div class="deux"><label>Heures entre deux prises<input name="heures" required inputmode="decimal" value="${d ? nb(d.heures) : ''}"></label><label>Prises au plus en 24 h<input name="max" required inputmode="numeric" value="${d?.max || ''}"></label></div><p class="note" id="dose-etiquette" hidden></p><button class="principal">Enregistrer</button></form>
     ${d?.prises.length ? html`<h2>Prises notées</h2><p>${d.prises.slice(-12).reverse().map(aHeure).join('; ')}</p><button class="discret" data-a="dose-oublier" data-v="${d.id}">Effacer la dernière prise</button>` : ''}${d ? html`<button class="discret" data-a="dose-effacer" data-v="${d.id}">Retirer du carnet</button>` : ''}`);
 }
 const garderDoses = async (l: Dose[]) => { coffre.besoins.doses = l; await coffre.garderBesoins(); };
@@ -951,6 +952,12 @@ function choisirType(type: string, nom?: string) {
 }
 const enregistrer = (neuf: boolean) => html`<button class="principal">Enregistrer</button>${neuf ? html`<button class="large" name="suite">Enregistrer, puis ajouter autre chose</button>` : ''}`;
 
+/** Ce que dit l'étiquette, recopié : jamais une dose proposée. */
+const champsPosologie = ({ posologie: p }: Partial<Article>, type: string) => { const c = (nom: string, t: string, v?: number) => html`<label>${t}<input name="poso-${nom}" inputmode="decimal" autocomplete="off" maxlength="6" value="${v === undefined ? '' : nb(v)}"></label>`, u = p?.unite ?? uniteDe(type);
+  return html`<details id="posologie" ${p ? 'open' : ''}><summary>Posologie de l’étiquette</summary><label>En quoi<select name="poso-unite">${UNITES.map((x) => html`<option value="${x}" ${x === u ? 'selected' : ''}>${x === 'ml' ? 'ml' : x[0].toUpperCase() + x.slice(1) + 's'}</option>`)}</select></label>
+    <div class="trois">${c('debut', 'Première prise', p?.debut)}${c('suite', 'Prises suivantes', p?.suite)}${c('heures', 'Heures au moins entre deux prises', p?.heures)}${c('max', 'Maximum en 24 h', p?.max)}</div>
+    <label>Autre consigne<input name="poso-note" maxlength="160" autocomplete="off" value="${p?.note ?? ''}" placeholder="Après chaque selle molle"></label><p class="note">Recopie l’étiquette. L’app ne propose et ne vérifie aucune dose. N’écris pas pour qui : l’inventaire n’est pas chiffré.</p></details>`; };
+
 function feuilleArticle(a: Partial<Article>, dans = MAISON) {
   if (a.type === undefined) { ajout = { dans }; feuilleAjout(); return; }
   const il = a.id ? undefined : bilanDe(dans)?.manquants.find((l) => l.e.id === a.type);
@@ -960,6 +967,7 @@ function feuilleArticle(a: Partial<Article>, dans = MAISON) {
     ${chose(a.type)?.note ? html`<p class="note">${chose(a.type)!.note}</p>` : ''}
     <label>${/^autre-|^$/.test(a.type) ? 'Nom' : 'Nom, si tu veux préciser'}<input name="nom" maxlength="60" ${/^autre-|^$/.test(a.type) ? 'required' : ''} value="${a.nom ?? ''}" placeholder="${enVolume(a.type) ? 'Bidon bleu' : a.type === 'argent' ? 'Enveloppe' : ''}"></label>
     <div id="mesure">${champsMesure(a, a.type)}</div>
+    ${aPosologie(a.type) ? champsPosologie(a, a.type) : ''}
     ${mesureDe(a.type).sansDate && !a.expire ? '' : champsExpire(a)}
     ${mesureDe(a.type).leger && a.emporte === undefined ? '' : champEmporte(a, dans)}
     ${a.id || inventaire.contenants.length < 2 ? '' : html`<label>Où<select name="dans">${choixContenant(dans)}</select></label>`}
@@ -1488,6 +1496,12 @@ const ACTIONS: Record<string, Action> = {
   personne: (v) => feuillePersonne(famille.personnes.find((p) => p.id === v)),
   animaux: () => { famille.avecAnimaux(!famille.animaux); dessiner(true); },
   dose: (v, e) => { const d = lesDoses().find((x) => x.id === v); feuilleDose(d?.a ?? e.dataset.c!, d); },
+  'dose-reprendre': (v) => {
+    const x = inventaire.articles.find((y) => y.id === v), p = x?.posologie; if (!x || !p) return;
+    const c = (n: string, t: string) => { $<HTMLInputElement>(`#dose [name=${n}]`).value = t; }, prises = prisesParJour(p), note = $('#dose-etiquette');
+    c('nom', x.nom.slice(0, 60)); c('dose', direPrise(p).slice(0, 40)); c('heures', p.heures ? nb(p.heures) : ''); c('max', prises ? String(prises) : '');
+    note.hidden = false; note.textContent = `Ton étiquette : ${direPosologie(p)}.${p.max && !prises ? ' Ici, on compte des prises : écris combien de prises ça fait.' : ''}`;
+  },
   'dose-prise': (v) => {
     const d = lesDoses().find((x) => x.id === v); if (!d) return; const x = prochaine(d), n = new Date();
     feuille(html`<h2>${d.nom}</h2>${d.dose ? html`<p><b>${d.dose}</b></p>` : ''}${x ? html`<p class="alerte">Trop tôt. Prochaine prise permise : ${aHeure(x.quand)}${x.raison === 'max' ? `, à cause du maximum de ${d.max} en 24 heures` : ''}.</p>` : ''}
@@ -1574,9 +1588,10 @@ document.addEventListener('submit', async (ev) => {
     if (enVolume(d.type) && !v) { avis('Écris le volume de chaque contenant, par exemple 18,9.'); return; }
     const particulier = lireParticulier(d); if (!particulier) { avis('Il manque un chiffre plus grand que zéro.'); return; }
     if (emporte === null) { avis('Écris combien tu peux en emporter.'); return; }
+    const posologie = aPosologie(d.type) ? lirePosologie(d, lireQuantite) : undefined; if (typeof posologie === 'string') { avis(posologie); return; }
     const avant = inventaire.articles.find((a) => a.id === f.dataset.id);
     if (d.emporte === undefined && avant?.type === d.type) d.emporteAvant = '1';
-    inventaire.enregistrer({ ...particulier, ...(v ? { volume: v, format: enLitres(v) } : {}), eau: d.type === 'eau' && d.eau !== 'boire' ? (d.eau as UsageEau) : undefined, emporte: d.emporteAvant ? avant!.emporte : emporte, type: d.type, nom: d.nom.trim() || inventaire.essentiel(d.type)?.nom || 'Sans nom', qte, expire: d.expire || undefined, duree: d.expire ? lireDuree(d.duree) : undefined, dans: avant ? avant.dans : d.dans ?? f.dataset.dans }, f.dataset.id);
+    inventaire.enregistrer({ ...particulier, ...(posologie ? { posologie } : {}), ...(v ? { volume: v, format: enLitres(v) } : {}), eau: d.type === 'eau' && d.eau !== 'boire' ? (d.eau as UsageEau) : undefined, emporte: d.emporteAvant ? avant!.emporte : emporte, type: d.type, nom: d.nom.trim() || inventaire.essentiel(d.type)?.nom || 'Sans nom', qte, expire: d.expire || undefined, duree: d.expire ? lireDuree(d.duree) : undefined, dans: avant ? avant.dans : d.dans ?? f.dataset.dans }, f.dataset.id);
     if (mesure.montant) argent.visible = true; // Tout juste écrit : le cacher aussitôt n'aiderait personne.
     fermer(); dessiner(true); void permettreRappels(d);
     if ((ev as SubmitEvent).submitter?.getAttribute('name') === 'suite') feuilleArticle({}, d.dans ?? f.dataset.dans);

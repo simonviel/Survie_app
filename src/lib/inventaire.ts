@@ -1,4 +1,5 @@
 import { CHOSES } from '../content/choses';
+import type { Posologie } from './posologie';
 import { RAYONS } from '../content/rayons';
 import { normaliser } from './recherche';
 import { ageDe, EAU_PAR_JOUR, famille, part, REPAS_PAR_JOUR, type Personne, type Special } from './famille';
@@ -28,6 +29,7 @@ export interface Article { id: string; type: string; nom: string; qte: number; /
   /** Format, pour les piles. */ sorte?: string;
   /** Longueur, capacité ou volume de chacun : l'unité vient de la sorte de chose (mesures.ts). */ taille?: number;
   /** Compté en jours : combien il en part par jour. */ parJour?: number;
+  /** Médicament : ce que dit l'étiquette, recopié. */ posologie?: Posologie;
   /** Au congélateur : perdu après 2 jours de panne. */ gel?: boolean }
 export type UsageEau = 'boire' | 'traiter' | 'laver';
 export type UniteVolume = 'L' | 'gal' | 'galUS';

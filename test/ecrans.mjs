@@ -362,7 +362,14 @@ try {
   await va('#/proches/envoyer'); verifier('partage : argent offert, pas coché', await p.$eval('#avec-argent input', (e) => !e.checked));
   await p.evaluate(() => { const l = JSON.parse(localStorage.getItem('survie.inventaire')); delete l.find((a) => a.type === 'argent').montant; delete l.find((a) => a.type === 'piles').sorte; localStorage.setItem('survie.inventaire', JSON.stringify(l)); }); await p.reload(); await att(500); await va('#/inventaire/maison');
   verifier('déjà noté avant : gardé, à préciser', /Touche pour dire le montant/.test(await texte()) && /Touche pour dire le format/.test(await texte()) && /8\s*jeux/.test(await texte()));
-  for (const n of ['Argent comptant', 'Piles de rechange', 'Médicaments essentiels']) await effacer(n); await va('#/inventaire');
+  // Posologie recopiée de l'étiquette (demandé par Simon : « 2 pilules, puis 1 aux x heures »).
+  await va('#/inventaire'); await choisirType('x-diarrhee'); await clic('#posologie summary'); verifier('posologie : rien de proposé', await p.$eval('#article', (f) => ['debut', 'suite', 'heures', 'max', 'note'].every((n) => !f.elements.namedItem('poso-' + n).value)));
+  await champ('nom', 'Fauxmédic'); await champ('qte', '12'); for (const [n, v] of [['debut', '2'], ['suite', '1'], ['heures', '4'], ['max', '1'], ['note', 'Après chaque selle molle']]) await champ('poso-' + n, v);
+  await clic('#article button.principal'); verifier('posologie : maximum impossible refusé', /plus petit qu’une prise/.test(await texte())); await champ('poso-max', '8'); await p.$eval('#posologie', (e) => e.scrollIntoView({ block: 'start' })); await photo('52-posologie'); await clic('#article button.principal'); await att(100);
+  await va('#/inventaire/maison'); verifier('posologie : lue dans la liste', /2\s*pilules, puis 1, au moins 4\s*h entre deux prises, 8\s*pilules au plus en 24\s*h\. Après chaque selle molle/.test(await texte())); await photo('53-posologie-liste');
+  await ouvrirArticle('Fauxmédic'); verifier('posologie : ouverte et remplie pour la corriger', await p.$eval('#posologie', (e) => e.open && e.querySelector('[name=poso-debut]').value === '2')); await clic('#article button.principal'); await att(100); verifier('posologie : gardée après une correction', /"posologie":\{"unite":"pilule","debut":2/.test(await p.evaluate(() => localStorage.getItem('survie.inventaire'))));
+  await choisirType('lampe'); verifier('posologie : pas sur une lampe', (await p.$('#posologie')) === null); await clic('[data-a="fermer"]');
+  for (const n of ['Argent comptant', 'Piles de rechange', 'Médicaments essentiels', 'Fauxmédic']) await effacer(n); await va('#/inventaire');
   // Sacs et lieux : créer, remplir, déplacer, situer, retrouver.
   await va('#/famille'); await clic('[data-a="personne"]'); await p.type('#personne [name=nom]', 'Alex'); await p.type('#personne [name=age]', '40'); await clic('#personne button.principal');
   await va('#/inventaire'); await clic('[data-a="contenant"][data-c="lieu"]'); await p.type('#contenant [name=nom]', 'Cave'); await clic('#contenant button.principal'); await att(200);

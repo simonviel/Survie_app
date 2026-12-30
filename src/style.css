@@ -461,3 +461,4 @@ input[type='time'] { width: 100%; min-height: 3rem; }
 
 .reconnaitre { margin: 1rem 0 1.4rem; } .reconnaitre figcaption { margin-top: .5rem; font-weight: 600; } .source { overflow-wrap: anywhere; }
 :root[data-mode='bugout'] .dessin path.terre { fill: #c9a57c; }
+.liste .ligne small.entier { white-space: normal; overflow: visible; }
