@@ -82,7 +82,7 @@ class PositionService : Service() {
         fun avertirArret(c: Context) {
             val n = c.getSystemService(NotificationManager::class.java)
             n.createNotificationChannel(NotificationChannel(CANAL_ARRET, "Nouvelles aux proches arrêtées", NotificationManager.IMPORTANCE_HIGH))
-            n.notify(ID_ARRET, NotificationCompat.Builder(c, CANAL_ARRET).setSmallIcon(R.drawable.ic_notification).setContentTitle("Tes nouvelles ne partent plus")
+            n.notify(ID_ARRET, NotificationCompat.Builder(c, CANAL_ARRET).setSmallIcon(R.drawable.ic_notification).setContentTitle(titreAvis("tes nouvelles ne partent plus"))
                 .setContentText("Touche pour ouvrir Survie : l’envoi reprend tout seul.").setAutoCancel(true).setContentIntent(ouvrir(c)).build())
         }
     }

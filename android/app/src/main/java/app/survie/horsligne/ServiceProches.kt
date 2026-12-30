@@ -75,7 +75,7 @@ class ServiceProches : Service() {
         if (m.isAppNotice || ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
         val n = NotificationCompat.Builder(this, CANAL_MESSAGES)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(m.sender)
+            .setContentTitle(titreAvis(m.sender))
             .setContentText(m.content)
             .setAutoCancel(true)
             .setContentIntent(ouvrir())

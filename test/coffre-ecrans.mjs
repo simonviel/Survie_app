@@ -61,7 +61,9 @@ try {
   const brut = await p.evaluate(() => new Promise((ok) => { const r = indexedDB.open('survie'); r.onsuccess = () => { const g = r.result.transaction('coffre').objectStore('coffre').getAll(); g.onsuccess = () => ok(g.result.map((x) => [x.fiche?.d, x.contenu?.d].filter(Boolean).map((b) => new TextDecoder('latin1').decode(b)).join('')).join('')); }; }));
   verifier('rien en clair dans la base', brut.length > 1000 && !/Permis|Bail|FAUX|JFIF|%PDF|NOTE-PRIV|diabete/.test(brut) && await p.evaluate(() => !JSON.stringify(localStorage).includes('FAUXDOSE')));
   await p.click('[data-a="coffre-sauver"]'); await att(1500); const f = readdirSync(dl).find((x) => x.endsWith('.coffre'));
-  verifier('copie enregistrée', !!f); verifier('rien en clair dans la copie', !/Permis|FAUX/.test(readFileSync(`${dl}/${f}`, 'utf8')));
+  verifier('copie enregistrée', !!f); // Le chiffré est écrit en base64 : quatre lettres comme « FAUX » y tombent parfois par hasard. On cherche donc dans les octets décodés.
+  const copie = readFileSync(`${dl}/${f}`, 'utf8'), octets = [...copie.matchAll(/"([A-Za-z0-9+/=]{16,})"/g)].map((x) => Buffer.from(x[1], 'base64').toString('latin1')).join('\n');
+  verifier('rien en clair dans la copie', octets.length > 100_000 && !/Permis|FAUX|JFIF|%PDF|NOTE-PRIV|diabete/.test(octets) && !/Permis|NOTE-PRIV|diabete/.test(copie));
   await p.$eval('#coffre-changer', (e) => { e.closest('details').open = true; }); await remplir('coffre-changer', { ancienne: P, phrase: P2, encore: P2 }); verifier('phrase changée', /Phrase changée/.test(await avis()));
   await p.click('[data-a="coffre-fermer"]'); await att(300); verifier('verrouillé', !/Permis/.test(await texte())); await photo('c5-verrou');
   await remplir('coffre-ouvrir', { phrase: P }); verifier('ancienne phrase refusée', /incorrecte/.test(await avis()));

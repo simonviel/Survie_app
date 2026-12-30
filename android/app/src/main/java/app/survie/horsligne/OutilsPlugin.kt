@@ -38,7 +38,7 @@ class AvisOutils : BroadcastReceiver() {
         val n = c.getSystemService(NotificationManager::class.java)
         n.createNotificationChannel(NotificationChannel(CANAL, "Avis des outils", NotificationManager.IMPORTANCE_HIGH).apply { enableVibration(true); vibrationPattern = longArrayOf(0, 600, 300, 600, 300, 600) })
         val ouvrir = PendingIntent.getActivity(c, 6, Intent(c, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        n.notify(i.getIntExtra("id", 6), NotificationCompat.Builder(c, CANAL).setSmallIcon(R.drawable.ic_notification).setContentTitle(i.getStringExtra("titre")).setContentText(i.getStringExtra("texte"))
+        n.notify(i.getIntExtra("id", 6), NotificationCompat.Builder(c, CANAL).setSmallIcon(R.drawable.ic_notification).setContentTitle(titreAvis(i.getStringExtra("titre"))).setContentText(i.getStringExtra("texte"))
             .setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_ALARM).setAutoCancel(true).setContentIntent(ouvrir).build())
     }
 }

@@ -22,6 +22,9 @@ import org.json.JSONArray
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
+/** Le nom de l'app devant chaque avis : la montre de Simon montre le titre et le texte, pas d'où ils viennent. */
+internal fun titreAvis(t: String?) = "Survie : ${t.orEmpty()}"
+
 /** Avis « vérifie tes sacs ». Android oublie les alarmes au redémarrage : la date est gardée, puis reprogrammée. */
 class Rappel : BroadcastReceiver() {
     companion object {
@@ -48,7 +51,7 @@ class Rappel : BroadcastReceiver() {
         val n = c.getSystemService(NotificationManager::class.java)
         n.createNotificationChannel(NotificationChannel(CANAL, "Sacs à vérifier", NotificationManager.IMPORTANCE_DEFAULT))
         val ouvrir = PendingIntent.getActivity(c, 3, Intent(c, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        n.notify(ID, NotificationCompat.Builder(c, CANAL).setSmallIcon(R.drawable.ic_notification).setContentTitle("Vérifie tes sacs")
+        n.notify(ID, NotificationCompat.Builder(c, CANAL).setSmallIcon(R.drawable.ic_notification).setContentTitle(titreAvis("vérifie tes sacs"))
             .setContentText("Dates, piles, eau, vêtements de saison. Touche pour ouvrir Survie.").setAutoCancel(true).setContentIntent(ouvrir).build())
         // Pas vérifié ? Un autre avis dans un mois. L'app remet la vraie date dès qu'on l'ouvre.
         programmer(c, System.currentTimeMillis() + 30L * 24 * 3600 * 1000)
@@ -99,29 +102,29 @@ class Expirations : BroadcastReceiver() {
         /** Essai demandé par Simon, pour sa montre : même canal et même genre d'alarme que les vrais avis, sans toucher à leur liste. Faux si le canal est coupé. */
         fun essayer(c: Context): Boolean {
             if (canal(c).getNotificationChannel(CANAL)?.importance == NotificationManager.IMPORTANCE_NONE) return false
-            montrerEssai(c, 9, "Essai 1 : ça marche", "Le deuxième arrive dans une minute.")
+            montrerEssai(c, 9, "essai 1", "Le deuxième arrive dans une minute.")
             val p = PendingIntent.getBroadcast(c, 2, Intent(c, Expirations::class.java).setAction(ESSAI), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             c.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 60_000, p)
             return true
         }
         private fun montrerEssai(c: Context, id: Int, titre: String, texte: String) {
             val ouvrir = PendingIntent.getActivity(c, 9, Intent(c, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            canal(c).notify(id, NotificationCompat.Builder(c, CANAL).setSmallIcon(R.drawable.ic_notification).setContentTitle(titre).setContentText(texte).setAutoCancel(true).setContentIntent(ouvrir).build())
+            canal(c).notify(id, NotificationCompat.Builder(c, CANAL).setSmallIcon(R.drawable.ic_notification).setContentTitle(titreAvis(titre)).setContentText(texte).setAutoCancel(true).setContentIntent(ouvrir).build())
         }
         private fun montrer(c: Context, l: List<String>) {
             val n = canal(c)
             val ouvrir = PendingIntent.getActivity(c, 8, Intent(c, MainActivity::class.java).putExtra("page", "#/inventaire"), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            fun base(titre: String) = NotificationCompat.Builder(c, CANAL).setSmallIcon(R.drawable.ic_notification).setContentTitle(titre).setAutoCancel(true).setContentIntent(ouvrir)
+            fun base(titre: String) = NotificationCompat.Builder(c, CANAL).setSmallIcon(R.drawable.ic_notification).setContentTitle(titreAvis(titre)).setAutoCancel(true).setContentIntent(ouvrir)
             val titre = if (l.size == 1) l[0] else "${l.size} choses à renouveler"
             val texte = if (l.size == 1) "Touche pour ouvrir l’inventaire, puis « Renouvelé »." else l.joinToString("\n")
             // Écran verrouillé en mode discret : les noms restent cachés, ils peuvent parler de santé.
             n.notify(ID, base(titre).setContentText(texte.replace("\n", ", ")).setStyle(NotificationCompat.BigTextStyle().bigText(texte))
-                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(base("Des choses à renouveler").build()).build())
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(base("des choses à renouveler").build()).build())
         }
     }
 
     override fun onReceive(c: Context, i: Intent) {
-        if (i.action == ESSAI) return montrerEssai(c, 10, "Essai 2 : ça marche", "Tes rappels arriveront comme ça.")
+        if (i.action == ESSAI) return montrerEssai(c, 10, "essai 2", "Tes rappels arriveront comme ça.")
         livrer(c); armer(c)
     }
 }
