@@ -108,6 +108,8 @@ export const DESSINS: Record<string, { bref: string; svg: string }[]> = {
     { bref: 'Couds tout le tour', svg: COUDRE.points },
     { bref: 'Ça force? Point arrière', svg: COUDRE.arriere },
     { bref: 'Sangle : tour et trois lignes', svg: COUDRE.sangle },
+    { bref: 'Œillet arraché? Une roche', svg: COUDRE.roche },
+    { bref: 'Zipper : serre le curseur', svg: COUDRE.zip },
   ],
   'carte-papier': [
     { bref: 'Mesure la distance', svg: CARTE.echelle },

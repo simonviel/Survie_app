@@ -28,7 +28,7 @@ export const NOMS = {
   'garder-chaleur': 'Garder chaud', feu: 'Faire un feu', abri: 'Abri', 'abri-neige': 'Abri de neige',
   generatrice: 'Génératrice', batterie: 'Batterie du cell', lumiere: 'S’éclairer',
   'couper-services': 'Tout couper', tuyaux: 'Tuyaux gelés', toit: 'Toit percé', auto: 'Pris en auto', crevaison: 'Crevaison', 'auto-panne': 'Auto en panne', 'petit-moteur': 'Petit moteur', 'scie-chaine': 'Scie à chaîne',
-  affuter: 'Affûter', charpente: 'Bois brisé', entretien: 'Entretien', equipement: 'Équipement', noeuds: 'Nœuds', fabriquer: 'Fabriquer',
+  affuter: 'Affûter', charpente: 'Bois brisé', entretien: 'Entretien', noeuds: 'Nœuds', fabriquer: 'Fabriquer',
   toilette: 'Toilette', propre: 'Rester propre', latrine: 'Latrine', savon: 'Savon',
   perdu: 'Perdu', signaux: 'Se faire voir', boussole: 'Sans GPS', meshcore: 'Radio MeshCore',
   incendie: 'Feu de maison', inondation: 'Inondation', 'feu-foret': 'Feu de forêt', deversement: 'Fuite toxique', tornade: 'Tornade', seisme: 'Séisme', orage: 'Orage', tempete: 'Tempête d’hiver', glissement: 'Glissement',
@@ -61,7 +61,7 @@ const TOUS: Record<Exclude<Mode, 'mission'>, Theme[]> = {
       { p: 'communication', n: 'Jumeler ma radio', h: '#/messages', mots: 'meshcore companion' }, ...g('meshcore'), { p: 'meteo', n: 'Postes et météo', h: '#/radio', mots: 'am fm fréquences prévisions' }, { ...PLAN, p: 'journal', n: 'Heures de radio', mots: 'rendez-vous radio canal' }] },
     { id: 'apprendre', nom: 'Apprendre', p: 'apprendre', ton: 'savoir', h: '#/guides', mots: 'guides livres lire' },
     { id: 'pratiquer', nom: 'Pratiquer', p: 'pratiquer', ton: 'soins', choix: g('rcr', 'hemorragie', 'feu', 'noeuds', 'boussole', 'fabriquer') },
-    { id: 'entretenir', nom: 'Entretenir', p: 'entretenir', ton: 'outil', choix: g('entretien', 'petit-moteur', 'scie-chaine', 'affuter', 'charpente', 'equipement') },
+    { id: 'entretenir', nom: 'Entretenir', p: 'entretenir', ton: 'outil', choix: g('entretien', 'petit-moteur', 'scie-chaine', 'affuter', 'charpente', 'coudre') },
   ],
   panne: [
     { id: 'eau', nom: 'Eau', p: 'eau', ton: 'eau', choix: [...g('eau-trouver', 'eau-traiter', 'eau-pluie', 'deshydratation'), { p: 'mon-eau', n: 'Mon eau', h: '#/inventaire' }] },
@@ -70,7 +70,7 @@ const TOUS: Record<Exclude<Mode, 'mission'>, Theme[]> = {
     { id: 'courant', nom: 'Courant', p: 'energie', ton: 'courant', choix: g('lumiere', 'generatrice', 'batterie', 'couper-services', 'appareils') },
     { id: 'hygiene', nom: 'Toilette', p: 'hygiene', ton: 'hygiene', choix: g('toilette', 'latrine', 'propre', 'savon', 'biberons') },
     { id: 'soigner', nom: 'Soigner', p: 'soins', ton: 'soins', choix: [...g('fievre', 'gastro', 'rhume', 'plaie', 'medicaments'), { p: 'doses', n: 'Carnet de doses', h: '#/famille', mots: 'dose médicament heure' }] },
-    { id: 'reparer', nom: 'Réparer', p: 'reparation', ton: 'outil', choix: g('toit', 'charpente', 'petit-moteur', 'auto-panne', 'scie-chaine', 'equipement') },
+    { id: 'reparer', nom: 'Réparer', p: 'reparation', ton: 'outil', choix: g('toit', 'charpente', 'petit-moteur', 'auto-panne', 'scie-chaine', 'coudre') },
     { id: 'reserves', nom: 'Réserves', p: 'reserve', ton: 'reserve', h: '#/inventaire' },
     { id: 'nouvelles', nom: 'Météo, radio', p: 'radio', ton: 'lien', h: '#/radio' },
   ],
@@ -118,7 +118,7 @@ export const RANGS: Partial<Record<Categorie, [string, IdGuide[]][]>> = {
     ['Pendant la panne', ['frigo', 'cuisiner', 'reserves']], ['Garder longtemps', ['conserves', 'legumes', 'secher']], ['Cultiver', ['potager', 'semis', 'pousses', 'semences']], ['En forêt', ['plantes', 'peche', 'collet']],
   ],
   reparation: [
-    ['Maison', ['couper-services', 'tuyaux', 'toit', 'charpente', 'digue', 'air-propre']], ['Auto et moteurs', ['auto', 'auto-panne', 'crevaison', 'petit-moteur', 'scie-chaine']], ['Équipement', ['entretien', 'affuter', 'equipement', 'coudre', 'noeuds', 'fabriquer']],
+    ['Maison', ['couper-services', 'tuyaux', 'toit', 'charpente', 'digue', 'air-propre']], ['Auto et moteurs', ['auto', 'auto-panne', 'crevaison', 'petit-moteur', 'scie-chaine']], ['Équipement', ['entretien', 'affuter', 'coudre', 'noeuds', 'fabriquer']],
   ],
 };
 /** Pages de l'app que la recherche doit trouver, sans doublon. */

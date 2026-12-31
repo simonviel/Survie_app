@@ -83,7 +83,7 @@ export const MATERIEL_GUIDES: Partial<Record<IdGuide, string[]>> = {
   diabete: ['glucose'], surdose: ['naloxone'], asthme: ['pompe'], choc: ['couverture'], 'poitrine-ventre': ['compresse'], 'membre-coupe': ['garrot', 'compresse'], dent: ['compresse'], tique: ['pince', 'savon'], fievre: ['thermometre', 'fievre'], gastro: ['rehydratation', 'savon'], rhume: ['masque', 'thermometre'],
   'eau-traiter': ['rechaud', 'traitement'], 'eau-pluie': ['bache', 'traitement'], frigo: ['thermometre'], collet: ['gants'], cuisiner: ['rechaud', 'couverture'], reserves: ['ouvre-boite'], conserves: ['autoclave'],
   'garder-chaleur': ['bache', 'couverture'], feu: ['briquet', 'scie'], abri: ['corde', 'bache'], 'abri-neige': ['pelle', 'bache'], generatrice: ['generatrice', 'rallonge', 'essence'], batterie: ['batterie'], lumiere: ['lampe', 'piles'],
-  tuyaux: ['antigel', 'ruban'], toit: ['bache'], auto: ['cables', 'pelle'], crevaison: ['cric'], 'auto-panne': ['cables', 'antigel'], affuter: ['pierre'], 'scie-chaine': ['pierre'], equipement: ['ruban', 'corde'], noeuds: ['corde'],
+  tuyaux: ['antigel', 'ruban'], toit: ['bache'], auto: ['cables', 'pelle'], crevaison: ['cric'], 'auto-panne': ['cables', 'antigel'], affuter: ['pierre'], 'scie-chaine': ['pierre'], coudre: ['corde'], noeuds: ['corde'],
   toilette: ['chaudiere', 'sacs-ordures'], propre: ['savon', 'traitement'], latrine: ['pelle', 'bache', 'savon'], perdu: ['sifflet'], signaux: ['sifflet', 'miroir'], boussole: ['boussole'],
   'feu-foret': ['masque'], deversement: ['ruban', 'radio'],
 };

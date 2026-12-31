@@ -77,7 +77,6 @@ scie-chaine = g:chainsaw
 affuter = m:knife^m:star-four-points
 charpente = m:hammer
 entretien = m:calendar-month+m:wrench
-equipement = m:bag-personal+m:needle
 noeuds = g:knot
 fabriquer = m:hand-saw
 toilette = m:toilet
