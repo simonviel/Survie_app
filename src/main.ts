@@ -69,6 +69,8 @@ import { ACTIONS_MISSION, brancherMission, butMission, feuilleDanger, majMission
 import { ACTIONS_JOURNAL, brancherJournal, noterJournal, resumeJournal, vueJournal } from './ui/journal';
 import { ecrireHeures, lireHeures, prochainRdv } from './lib/rdv-radio';
 import { signaux } from './lib/signaux';
+import { ACTIONS_DEPART, brancherDepart, preparerDepart, vueDepart } from './ui/depart';
+import { depart } from './lib/depart';
 import { ACTIONS_OUTILS, boutonsSignaux, brancherOutils, majOutils, quitterOutils, saisieOutils, vueOutils } from './ui/outils';
 import { ACTIONS_ROUTES, brancherRoutes, guidageActif, lienRoute, ouvrirRoute, quitterRoute, vueRoute } from './ui/routes';
 import { ACTIONS_VEHICULES, brancherVehicules, resumeVehicules, saisieVehicule, vueVehicules } from './ui/vehicules';
@@ -472,7 +474,7 @@ const trouvailles = () => { const q = normaliser(cherche).split(' ').filter(Bool
 function vueSacs(): Brut {
   const l = inventaire.grandsSacs();
   return html`${entete('Mes sacs', true)}${l.length ? html`<ul class="liste">${l.map(ligneSac)}</ul><h2>Tous les sacs ensemble</h2>${jaugesSacs()}<p class="note">Pour ${inventaire.foyer().personnes > 1 ? `${inventaire.foyer().personnes} personnes` : '1 personne'}, à ${EAU_A_BOIRE} L d’eau à boire par jour chacun.</p>` : html`<p class="vide">Aucun sac noté. Crées-en un pour chaque personne, avec ce qu’il contient et où il est rangé.</p>`}
-    <button class="${l.length ? 'large' : 'principal large'}" data-a="contenant" data-c="sac">Ajouter un sac</button>`;
+    <button class="${l.length ? 'large' : 'principal large'}" data-a="contenant" data-c="sac">Ajouter un sac</button>${preparerDepart()}`;
 }
 const kgSac = (l: Article[]) => Math.round(l.reduce((s, a) => s + (poidsArticle(a) ?? 0), 0) * 10) / 10;
 function vueContenant(id: string): Brut {
@@ -1404,7 +1406,7 @@ function dessiner(garderDefil = false) {
   if (r === 'carte') { void montrerCarte(a, b, route()[3], route()[4]); return; }
   $('#carte').hidden = true; quitterRoute();
   if (!garderDefil) fermer();
-  const vues: Record<string, () => Brut> = { '': vueOuverture, preparation: vueAccueil, panne: vueAccueil, bugout: vueAccueil, mission: vueMission, listes: () => vueListes(a), lieux: vueLieux, route: vueRoute, vehicules: vueVehicules, trajet: vueTrajet, plan: () => vuePlan(a), proches: () => vueMesProches(a), guides: () => vueGuides(a), guide: () => vueGuide(a), urgence: vueUrgence, sinistres: vueSinistres, intention: () => vueIntention(a, b), outils: () => vueOutils(a), journal: vueJournal, fiche: vueFiche, livres: vueLivres, notice: () => vueNotice(a), radio: vueRadio, inventaire: () => vueInventaire(a), sacs: vueSacs, coffre: () => vueCoffre(a), famille: () => vueFamille(a), messages: () => vueMessages(a ?? 'loin', b) };
+  const vues: Record<string, () => Brut> = { '': vueOuverture, preparation: vueAccueil, panne: vueAccueil, bugout: vueAccueil, mission: vueMission, listes: () => vueListes(a), depart: () => vueDepart(a, b), lieux: vueLieux, route: vueRoute, vehicules: vueVehicules, trajet: vueTrajet, plan: () => vuePlan(a), proches: () => vueMesProches(a), guides: () => vueGuides(a), guide: () => vueGuide(a), urgence: vueUrgence, sinistres: vueSinistres, intention: () => vueIntention(a, b), outils: () => vueOutils(a), journal: vueJournal, fiche: vueFiche, livres: vueLivres, notice: () => vueNotice(a), radio: vueRadio, inventaire: () => vueInventaire(a), sacs: vueSacs, coffre: () => vueCoffre(a), famille: () => vueFamille(a), messages: () => vueMessages(a ?? 'loin', b) };
   // Un guide ouvert ne se redessine pas : la page lue resterait blanche.
   if (garderDefil && r === 'notice' && $('#notice')?.dataset.id === a) return;
   v.innerHTML = (vues[r] ?? vueOuverture)().s;
@@ -1463,7 +1465,7 @@ function rythme() {
 
 type Action = (v: string, el: HTMLElement) => void | Promise<void>;
 const ACTIONS: Record<string, Action> = {
-  mode: (v) => { mode = v as Mode; setPref('mode', mode); aller(accueil()); },
+  mode: (v) => { mode = v as Mode; setPref('mode', mode); aller(mode === 'bugout' && !depart.enRoute() ? '#/depart' : accueil()); },
   'roue-fermer': () => fermerRoue(),
   retour: () => { if (history.length > 1) history.back(); else aller(accueil()); },
   coche: (v) => { if (coches.has(v)) coches.delete(v); else coches.add(v); setPref('coches', [...coches]); dessiner(true); },
@@ -1495,8 +1497,8 @@ const ACTIONS: Record<string, Action> = {
   },
   'position-stop': () => position.arreter(),
   'position-maintenant': () => position.envoyer(),
-  'je-pars': () => { mode = 'bugout'; setPref('mode', mode); aller('#/listes/bugout'); },
-  ...ACTIONS_OUTILS, ...ACTIONS_JOURNAL, ...ACTIONS_INTENTIONS, ...ACTIONS_MISSION, ...ACTIONS_APPEL,
+  'je-pars': () => { mode = 'bugout'; setPref('mode', mode); aller('#/depart'); },
+  ...ACTIONS_OUTILS, ...ACTIONS_DEPART, ...ACTIONS_JOURNAL, ...ACTIONS_INTENTIONS, ...ACTIONS_MISSION, ...ACTIONS_APPEL,
   ...ACTIONS_ROUTES, ...ACTIONS_VEHICULES,
   'qr-lire': () => lireCamera(),
   'qr-fin': () => { finQr(); dessiner(); },
@@ -1848,6 +1850,7 @@ void App.addListener('backButton', () => { if (!$('#feuille').hidden) fermer(); 
 
 let tGps = 0;
 brancherJournal({ redessiner: () => dessiner(true), avis });
+brancherDepart({ redessiner: () => dessiner(true), aller, modeBugout: () => { mode = 'bugout'; setPref('mode', mode); }, ouEst });
 brancherIntentions({ radio, avis, aller, feuille, confirmer, itineraire: boutonItineraire, enRoute: (v) => (sortie?.cle === v.cle ? html`<a class="bouton principal large" href="#/mission">Reprendre la mission</a>` : !v.rentre && (v.moi || v.reponse?.quand) && v.debut - Date.now() < 864e5 ? html`<button class="large" data-a="mission-debut" data-v="${v.cle}">${ico('fleche')}Je pars maintenant</button>` : html``) });
 brancherMission({ radio, avis, aller, feuille, fermer, confirmer, redessiner: () => { if (route()[0] === 'carte') marquer(); else dessiner(true); }, tete: teteIci, tuiles: themes });
 radio.surDanger = surDanger;

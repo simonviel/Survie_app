@@ -89,7 +89,7 @@ export const THEMES: Record<Mode, Theme[]> = {
   ],
   panne: [RESERVES, { id: 'journal', nom: 'Repas du jour', p: 'journal', ton: 'hygiene', h: '#/journal', mots: 'journal de panne quoi manger' }, { id: 'nouvelles', nom: 'Météo, radio', p: 'radio', ton: 'lien', h: '#/radio' }, { id: 'sinistres', nom: 'Sinistres', p: 'sinistres', ton: 'soins', h: '#/sinistres' }, MAISON, ABRITER, NOURRIR, SOIGNER, REPARER],
   bugout: [
-    { id: 'partir', nom: 'Partir', p: 'bugout', ton: 'route', choix: [{ p: 'liste', n: 'Quoi emporter', h: '#/listes/bugout', mots: 'liste départ checklist' }, SACS, ...g('couper-services'), PLAN, { p: 'papiers', n: 'Mes papiers', h: '#/coffre', mots: 'coffre' }, LIEUX] },
+    { id: 'partir', nom: 'Partir', p: 'bugout', ton: 'route', choix: [{ p: 'liste', n: 'Quoi emporter', h: '#/depart', mots: 'liste départ checklist à pied en voiture je pars' }, SACS, ...g('couper-services'), PLAN, { p: 'papiers', n: 'Mes papiers', h: '#/coffre', mots: 'coffre' }, LIEUX] },
     MARCHER, SIGNALER,
     { id: 'auto', nom: 'Auto', p: 'auto-theme', ton: 'outil', choix: [ROUTE, VEHICULES, ...g('auto-panne'), { ...LIEUX, n: 'Essence, garage' }] },
     REPERER, ABRITER, NOURRIR, SOIGNER, REPARER,

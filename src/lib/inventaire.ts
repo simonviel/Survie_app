@@ -30,6 +30,7 @@ export interface Article { id: string; type: string; nom: string; qte: number; /
   /** Longueur, capacité ou volume de chacun : l'unité vient de la sorte de chose (mesures.ts). */ taille?: number;
   /** Compté en jours : combien il en part par jour. */ parJour?: number;
   /** Médicament : ce que dit l'étiquette, recopié. */ posologie?: Posologie;
+  /** Choisi d'avance pour partir (depart.ts). */ depart?: ('pied' | 'auto')[];
   /** Au congélateur : perdu après 2 jours de panne. */ gel?: boolean }
 export type UsageEau = 'boire' | 'traiter' | 'laver';
 export type UniteVolume = 'L' | 'gal' | 'galUS';
@@ -45,6 +46,7 @@ export interface Contenant {
   /** Pas à la maison : ne compte pas dans ce qu'on peut tenir chez soi. */ loin?: boolean;
   /** Dernière vérification du contenu. */ verifie: number;
   /** Choses jugées inutiles dans ce sac. */ ignores?: string[];
+  /** Part à pied, en voiture. Absent : un sac à la maison part toujours. */ depart?: ('pied' | 'auto')[];
 }
 export interface Reglages { personnes: number; jours: number; /** Essentiels que la personne a écartés. */ ignores: string[] }
 
@@ -332,7 +334,7 @@ export const inventaire = {
     return bilan([...inventaire.tout(c.id), ...inventaire.trousses().filter((t) => inventaire.chaine(t.dans!).some((x) => x.id === c.id))], f, c.ignores, undefined, essentielsSac(f, special?.liste));
   },
   garderContenant(c: Omit<Contenant, 'id'>, id?: string): string {
-    const n = { ...c, id: id || crypto.randomUUID() };
+    const n: Contenant = { ...c, id: id || crypto.randomUUID() }; n.depart ??= id ? inventaire.contenant(id)?.depart : undefined;
     inventaire.contenants = id ? inventaire.contenants.map((x) => (x.id === id ? n : x)) : [...inventaire.contenants, n];
     setPref('contenants', inventaire.contenants);
     return n.id;
@@ -371,7 +373,7 @@ export const inventaire = {
     setPref('inventaire', inventaire.articles);
   },
   enregistrer(a: Omit<Article, 'id'>, id?: string) {
-    const n = { ...a, id: id || crypto.randomUUID() };
+    const n: Article = { ...a, id: id || crypto.randomUUID() }; n.depart ??= id ? inventaire.articles.find((x) => x.id === id)?.depart : undefined;
     if (inventaire.contenant(endroit(n))?.genre === 'sac') n.emporte = undefined;
     inventaire.articles = id ? inventaire.articles.map((x) => (x.id === id ? n : x)) : [...inventaire.articles, n];
     setPref('inventaire', inventaire.articles);

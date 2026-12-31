@@ -116,7 +116,7 @@ try {
   const GRANDES = ['abriter', 'nourrir', 'soigner', 'blesse', 'visage', 'froid', 'malade', 'reparer', 'maison'];
   await va('#/'); verifier('ouverture : quatre situations', (await p.$$('.situation')).length === 4 && await p.$eval('#tete', (e) => e.hidden)); await photo('34-ouverture');
   for (const [m, roues] of [['preparation', ['famille', 'cartes', 'reperer', ...GRANDES]], ['panne', GRANDES], ['bugout', ['partir', 'reperer', 'marcher', 'signaler', 'auto', ...GRANDES]], ['mission', ['soigner', 'reperer', 'signaler', 'marcher', 'abriter', 'nourrir']]]) {
-    await va('#/'); await clic(`[data-v="${m}"]`); await photo('34-' + m);
+    await va('#/'); await clic(`[data-v="${m}"]`); if (m === 'bugout') { verifier('bugout : à pied ou en voiture d’abord', /Tu pars comment/.test(await texte())); await photo('50-depart'); await clic('[data-a="depart-partir"]'); } await photo('34-' + m);
     verifier(`${m} : carreaux, barre de cinq`, (await p.$$('.carreaux .carreau')).length === (m === 'mission' ? 6 : 9) && (await p.$$('#nav > *')).length === 5 && await p.evaluate((x) => document.documentElement.dataset.mode === x, m));
     for (const r of [...roues, 'contact']) {
       await va(`#/${m}/${r}`); await photo(`34-${m}-${r}`);
@@ -135,7 +135,7 @@ try {
   await va('#/bugout/signaler'); await clic('#roue [data-a="sifflet"]'); verifier('sifflet dans la roue', !!(await p.$('#roue [data-a="sifflet"][aria-pressed="true"]'))); await clic('#roue [data-a="sifflet"]');
   await va('#/guides'); await p.type('#q', 'inventaire'); await att(150); verifier('recherche : pages de l’app', !!(await p.$('#resultats a[href="#/inventaire"]'))); await p.$eval('#q', (e) => { e.value = ''; e.dispatchEvent(new Event('input', { bubbles: true })); });
   await va('#/bugout'); verifier('bugout : aucune liste sur l’accueil', (await p.$$('#vue input[type=checkbox], #vue .suite')).length === 0);
-  await va('#/bugout/partir'); await clic('#roue a[href="#/listes/bugout"]'); verifier('bugout : la liste à deux touchers', /Dans le sac/.test(await texte()));
+  await va('#/bugout/partir'); await clic('#roue a[href="#/depart"]'); verifier('bugout : quoi emporter à deux touchers', /À pied[\s\S]*En voiture/.test(await texte())); await va('#/listes/bugout'); verifier('la liste écrite reste là', /Dans le sac/.test(await texte()));
   await va('#/panne'); await clic('.suite'); verifier('panne : la liste derrière une ligne', (await p.$$('#vue input[type=checkbox]')).length > 5);
   await va('#/preparation'); verifier('préparation : prochaine étape', /Dire qui vit chez toi/.test(await texte())); await va('#/panne');
   await clic('.urgence'); verifier('six bulles', (await p.$$('.bulles-urgence a')).length === 6); await photo('4b-bulles');
@@ -152,7 +152,7 @@ try {
   await va('#/sinistres'); verifier('sept sinistres, le feu en premier', (await p.$$('.sinistres a')).length === 7 && /^Feu de maison/.test(await p.$eval('.sinistres b', (e) => e.textContent))); await photo('29-sinistres');
   await va('#/guide/incendie'); verifier('incendie : partir et point de rencontre', /Sors tout de suite[\s\S]*Aucun point de rencontre/.test(await texte())); await photo('29-incendie');
   for (const x of ['feu-foret', 'deversement', 'tornade', 'seisme', 'tempete']) { await va('#/guide/' + x); await photo('29-' + x); }
-  await va('#/guide/inondation'); await photo('29-inondation'); await clic('[data-a="je-pars"]'); verifier('je pars : mode bugout et liste de départ', /Dans le sac/.test(await texte()) && await p.evaluate(() => document.documentElement.dataset.mode === 'bugout')); await va('#/panne'); await va('#/guide/deshydratation');
+  await va('#/guide/inondation'); await photo('29-inondation'); await clic('[data-a="je-pars"]'); verifier('je pars : mode bugout, à pied ou en voiture', /Tu pars comment/.test(await texte()) && await p.evaluate(() => document.documentElement.dataset.mode === 'bugout')); await va('#/panne'); await va('#/guide/deshydratation');
   await clic('.urgence'); await photo('29-urgence'); await clic('.bulles-urgence a:last-child'); verifier('feuille fermée même si on y est déjà', await p.$eval('#feuille', (e) => e.hidden));
   await va('#/carte'); await clic('[data-a="centrer"]'); await att(2500);
   await clic('[data-a="zones"]'); await photo('5-zones');
@@ -442,6 +442,8 @@ try {
   await p.$eval('#vue', (e) => { e.scrollTop = 0; }); await photo('19-inventaire'); await p.type('#cherche', 'couteau'); verifier('retrouvé : dans la cave', /Couteau[^\n]*\s*Cave/.test(await texte()));
   await p.$eval('#cherche', (e) => e.scrollIntoView()); await photo('19-cherche');
   await va('#/bugout/partir'); await clic('#roue a[href="#/sacs"]'); verifier('bugout : où est le sac, en deux touchers', /Sac d’Alex[\s\S]*Garde-robe <b>/.test(await texte())); await photo('19-bugout');
+  await va('#/depart/pied'); verifier('à pied : le sac, sous son endroit', /Garde-robe <b>[\s\S]*Sac d’Alex[\s\S]*Partir maintenant/.test(await texte())); await clic('[data-a="depart-pris"]'); verifier('sac pris', (await p.$$('.a-prendre[aria-pressed=true]')).length === 1); await photo('50-pied');
+  await va('#/depart/auto/choisir'); await p.evaluate(() => [...document.querySelectorAll('.a-prendre')].find((b) => /Couteau/.test(b.textContent)).click()); await va('#/depart/auto'); verifier('en voiture : le couteau de la cave en plus', /Cave[\s\S]*Couteau/.test(await texte())); await va('#/depart/pied'); verifier('à pied : pas le couteau', !/Couteau/.test(await texte()));
   // Tout le setup passe à un deuxième téléphone, vide, puis revient.
   await p.evaluate(() => { navigator.canShare = () => true; navigator.share = async (o) => { window.__f = o.files ? await o.files[0].text() : o.text; }; });
   await va('#/proches/envoyer'); await photo('28-envoyer'); await p.type('#partage-envoi [name=nom]', 'Alex <b>'); await clic('#partage-envoi button[value=loin]'); await p.waitForSelector('.code-partage', { timeout: 8000 }); await photo('28-code');
