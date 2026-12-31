@@ -93,8 +93,8 @@ export const IMAGES: Record<string, { avant?: ImageLibre; etapes: Record<number,
   },
   abri: {
     etapes: {
-      2: { src: 'guides/abri-bache.webp', alt: 'Bâche attachée entre deux arbres, en pente, le dos au vent.' },
-      3: { src: 'guides/abri-debris.webp', alt: '1 : une grosse branche appuyée sur une souche, avec des branches de chaque côté. 2 : le tout couvert d’une couche épaisse de feuilles.' },
+      1: { src: 'guides/abri-bache.webp', alt: 'Bâche attachée entre deux arbres, en pente, le dos au vent.' },
+      2: { src: 'guides/abri-debris.webp', alt: '1 : une grosse branche appuyée sur une souche, avec des branches de chaque côté. 2 : le tout couvert d’une couche épaisse de feuilles.' },
     },
     plus: [
       { src: 'guides/abri-appentis.webp', alt: 'Toit en pente fait de branches entre deux arbres, avec un petit mur de bûches devant, de l’autre côté du feu.', legende: 'Appentis : le mur de bûches renvoie la chaleur du feu vers toi' },
@@ -113,7 +113,7 @@ export const IMAGES: Record<string, { avant?: ImageLibre; etapes: Record<number,
   feu: {
     etapes: {
       0: { src: 'guides/feu-base.webp', alt: 'Petit feu sur une plateforme de bûches vertes posées côte à côte sur la neige.' },
-      4: { src: 'guides/feu-montages.webp', alt: 'Quatre façons de placer le bois : en tipi, en appentis, en croix, en pyramide.' },
+      3: { src: 'guides/feu-montages.webp', alt: 'Quatre façons de placer le bois : en tipi, en appentis, en croix, en pyramide.' },
     },
     plus: [
       { src: 'guides/feu-trou.webp', alt: 'Deux trous reliés sous terre : le feu dans l’un, l’air entre par l’autre. Un chaudron est posé sur le trou du feu.', legende: 'Grand vent ou peu de bois : feu dans un trou, l’air entre par l’autre' },
@@ -122,7 +122,7 @@ export const IMAGES: Record<string, { avant?: ImageLibre; etapes: Record<number,
   },
   signaux: {
     etapes: {
-      1: { src: 'guides/miroir.webp', alt: 'La main libre tendue vers l’avion, le miroir près de l’autre main : le reflet doit passer entre les doigts, sur l’avion.' },
+      2: { src: 'guides/miroir.webp', alt: 'La main libre tendue vers l’avion, le miroir près de l’autre main : le reflet doit passer entre les doigts, sur l’avion.' },
     },
     credit: SURVIE,
   },

@@ -109,7 +109,7 @@ try {
   });
   for (const [m, vus] of Object.entries(prof)) {
     const guides = Object.keys(vus).filter((h) => h.startsWith('#/guide/'));
-    verifier(`${m} : ${guides.length} guides à 3 touchers au plus`, guides.length === 97 && Object.values(vus).every((n) => n <= 3));
+    verifier(`${m} : ${guides.length} guides à 3 touchers au plus`, guides.length === 83 && Object.values(vus).every((n) => n <= 3));
     verifier(`${m} : pages à 3 touchers au plus`, ['#/lieux', '#/plan', '#/coffre', '#/sinistres', '#/outils', '#/inventaire', '#/sacs', '#/proches', '#/messages', '#/radio', '#/trajet', '#/carte'].filter((h) => !(vus[h] <= 3)).map((h) => (console.log('   loin :', h), h)).length === 0);
   }
   // Ouverture, roues, barre du bas.
@@ -296,7 +296,7 @@ try {
   await clic('[data-a="plan-aller"]'); verifier('rendez-vous devenu destination', /Chalet/.test(await texte()));
   // Images de la personne : ajoutées à un guide, réduites, retrouvées après relance, retirables.
   await va('#/guide/crevaison'); verifier('crevaison en dessins', (await p.$$('.dessin')).length === 6); await photo('27-crevaison');
-  for (const id of ['scie-chaine', 'petit-moteur', 'affuter', 'entretien', 'auto-panne']) { await va('#/guide/' + id); verifier(`${id} lisible, sans débordement`, (await p.$$('ol li')).length >= 6 && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); }
+  for (const id of ['scie-chaine', 'petit-moteur', 'affuter', 'auto-panne']) { await va('#/guide/' + id); verifier(`${id} lisible, sans débordement`, (await p.$$('ol li')).length >= 6 && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); }
   // Images des manuels dans les guides sans dessin, et bulles selon la saison.
   for (const [id, n] of [['bandages', 6], ['fracture', 4], ['noeuds', 7], ['charpente', 3], ['abri-neige', 4], ['fabriquer', 5], ['hemorragie', 2]]) {
     await va('#/guide/' + id); await p.waitForFunction(() => [...document.querySelectorAll('.photo-guide')].every((i) => i.complete));

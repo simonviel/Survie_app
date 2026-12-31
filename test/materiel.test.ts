@@ -16,6 +16,10 @@ it('le garrot : dans la maison et dans le sac, le sac d’abord, le chalet en de
   const t = materielDe(guide('hemorragie')!, [a('Vieux garrot', 'c'), a('Garrot CAT', undefined, 'mat-garrot'), a('Tourniquet', 's'), a('Garrot', 's', '', { qte: 0 })]).find((x) => x.m.id === 'garrot')!;
   expect(t.etape).toBe(2); expect(t.places.map((p) => [p.lieu, p.ou, p.loin])).toEqual([['Sac de Simon', 'Entrée', false], ['Maison', '', false], ['Chalet', '', true]]);
 });
+it('deux paquets au même endroit : l’endroit une seule fois', () => {
+  const t = materielDe(guide('hemorragie')!, [a('Garrot', 's'), a('Garrot CAT', 's'), a('Garrot', 'c')]).find((x) => x.m.id === 'garrot')!;
+  expect(t.places.map((p) => p.lieu)).toEqual(['Sac de Simon', 'Chalet']);
+});
 it('rien de noté : la trousse est à vérifier, mais jamais pour un garrot', () => {
   const l = materielDe(guide('hemorragie')!, [a('Trousse rouge', 's', 'soins')]), de = (id: string) => l.find((x) => x.m.id === id)!;
   expect(de('garrot').places.length + de('garrot').trousses.length).toBe(0); expect(de('compresse').places).toHaveLength(0); expect(de('compresse').trousses[0].lieu).toBe('Sac de Simon');
@@ -38,7 +42,7 @@ const JUSTE: Record<string, string[]> = {
   'mat-garrot': ['hemorragie', 'membre-coupe'], 'x-hemostatique': ['hemorragie'], 'x-pression': ['hemorragie'], 'x-gaze': ['bandages', 'brulure', 'dent', 'engelure', 'hemorragie', 'membre-coupe', 'poitrine-ventre'], 'mat-gants': ['collet', 'plaie'],
   'mat-pansement': ['plaie'], 'x-steri': ['plaie'], 'x-onguent': ['plaie'], 'x-serum': ['plaie'], 'x-seringue': ['plaie'], 'mat-pince': ['tique'], 'x-antiseptique': [], 'x-ruban-medical': [], 'x-brulure': [], 'x-ampoule': [],
   'x-tensor': ['fracture'], 'mat-bandage': ['bandages', 'fracture'], 'mat-attelle': ['fracture'], 'x-froid': ['fracture'], 'x-ciseaux': ['bandages'],
-  'mat-thermometre': ['fievre', 'frigo', 'rhume'], 'x-acetaminophene': ['fievre'], 'x-ibuprofene': ['fievre'], 'mat-aspirine': ['crise-cardiaque'], 'x-rhume': [],
+  'mat-thermometre': ['fievre', 'frigo'], 'x-acetaminophene': ['fievre'], 'x-ibuprofene': ['fievre'], 'mat-aspirine': ['crise-cardiaque'], 'x-rhume': [],
   'x-nausee': [], 'x-diarrhee': [], 'x-estomac': [], 'mat-rehydratation': ['deshydratation', 'gastro'], 'x-allergie': [],
   'mat-epinephrine': ['allergie'], 'mat-naloxone': ['surdose'], 'mat-dea': ['rcr'], 'mat-glucose': ['diabete'], medicaments: [], 'x-antibio': [], 'x-pompe': ['asthme'], soins: [],
 };

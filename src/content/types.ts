@@ -24,7 +24,6 @@ export const CATEGORIES: { id: Categorie; nom: string; desc: string }[] = [
   { id: 'eau', nom: 'Eau', desc: 'Trouver, traiter, conserver' },
   { id: 'nourriture', nom: 'Nourriture', desc: 'Garder, jeter, cuisiner, rationner' },
   { id: 'chaleur', nom: 'Chaleur et abri', desc: 'Chauffer, faire un feu, s’abriter' },
-  { id: 'energie', nom: 'Énergie', desc: 'Génératrice, piles, lumière' },
   { id: 'reparation', nom: 'Réparation', desc: 'Maison, tuyaux, auto, équipement' },
   { id: 'hygiene', nom: 'Hygiène', desc: 'Toilette, déchets, lavage' },
   { id: 'orientation', nom: 'Orientation et signaux', desc: 'Trouver son chemin, se faire voir' },

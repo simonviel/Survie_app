@@ -35,6 +35,6 @@ try {
   verifier('rendez-vous radio', /Canal 5 <i>\s*À 8 h, 20 h 30\s*Prochain : (demain à )?(8 h|20 h 30|maintenant)/.test(await texte())); await p.evaluate(() => [...document.querySelectorAll('h2')].at(-1).scrollIntoView()); await photo('33-plan');
   await va('#/guide/eau-pluie'); await clic('a[href="#/outils/pluie"]'); await saisir('[name=place]', '400'); verifier('pluie', /400 L[\s\S]*176 L déborderont/.test(await texte())); await photo('33-pluie');
   await clic('[data-a="pluie-noter"]'); const e = (await pref('inventaire')).find((x) => x.nom === 'Eau de pluie'); verifier('pluie dans l’inventaire', e.qte === 400 && e.eau === 'traiter' && e.emporte === 0);
-  for (const g of ['conserves', 'latrine', 'savon', 'fievre', 'gastro', 'rhume', 'medicaments']) { await va('#/guide/' + g); await p.screenshot({ path: `${out}/33-${g}.png`, fullPage: true }); }
+  for (const g of ['conserves', 'latrine', 'savon', 'fievre', 'gastro', 'medicaments']) { await va('#/guide/' + g); await p.screenshot({ path: `${out}/33-${g}.png`, fullPage: true }); }
 } catch (e) { console.log('ÉCHEC', e.message); await photo('33-erreur'); process.exitCode = 1; }
 console.log('erreurs JS :', erreurs.length ? erreurs : 'aucune'); await nav.close(); await s.close(); process.exit();

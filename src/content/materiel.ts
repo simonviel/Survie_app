@@ -80,10 +80,10 @@ export const materiel = (id: string) => MATERIEL.find((m) => m.id === id)!;
 export const MATERIEL_GUIDES: Partial<Record<IdGuide, string[]>> = {
   rcr: ['dea'], hemorragie: ['hemostatique', 'compresse', 'pression', 'garrot', 'couverture'], inconscient: ['couverture'], 'crise-cardiaque': ['aspirine'], allergie: ['epinephrine'], plaie: ['gants', 'seringue', 'serum', 'steri', 'onguent', 'pansement'], bandages: ['ciseaux', 'bandage', 'compresse'],
   brulure: ['compresse'], hypothermie: ['couverture', 'bache', 'sacs-ordures'], engelure: ['compresse'], 'eau-froide': ['corde'], deshydratation: ['rehydratation'], fracture: ['attelle', 'bandage', 'froid', 'tensor'], 'tete-dos': ['couverture'],
-  diabete: ['glucose'], surdose: ['naloxone'], asthme: ['pompe'], choc: ['couverture'], 'poitrine-ventre': ['compresse'], 'membre-coupe': ['garrot', 'compresse'], dent: ['compresse'], tique: ['pince', 'savon'], fievre: ['thermometre', 'fievre'], gastro: ['rehydratation', 'savon'], rhume: ['masque', 'thermometre'],
-  'eau-traiter': ['rechaud', 'traitement'], 'eau-pluie': ['bache', 'traitement'], frigo: ['thermometre'], collet: ['gants'], cuisiner: ['rechaud', 'couverture'], reserves: ['ouvre-boite'], conserves: ['autoclave'],
-  'garder-chaleur': ['bache', 'couverture'], feu: ['briquet', 'scie'], abri: ['corde', 'bache'], 'abri-neige': ['pelle', 'bache'], generatrice: ['generatrice', 'rallonge', 'essence'], batterie: ['batterie'], lumiere: ['lampe', 'piles'],
-  tuyaux: ['antigel', 'ruban'], toit: ['bache'], auto: ['cables', 'pelle'], crevaison: ['cric'], 'auto-panne': ['cables', 'antigel'], affuter: ['pierre'], 'scie-chaine': ['pierre'], coudre: ['corde'], noeuds: ['corde'],
-  toilette: ['chaudiere', 'sacs-ordures'], propre: ['savon', 'traitement'], latrine: ['pelle', 'bache', 'savon'], perdu: ['sifflet'], signaux: ['sifflet', 'miroir'], boussole: ['boussole'],
+  diabete: ['glucose'], surdose: ['naloxone'], asthme: ['pompe'], choc: ['couverture'], 'poitrine-ventre': ['compresse'], 'membre-coupe': ['garrot', 'compresse'], dent: ['compresse'], tique: ['pince', 'savon'], fievre: ['thermometre', 'fievre', 'masque'], gastro: ['rehydratation', 'savon'],
+  'eau-traiter': ['rechaud', 'traitement'], 'eau-pluie': ['bache', 'traitement'], frigo: ['thermometre'], collet: ['gants'], cuisiner: ['rechaud', 'couverture'], conserves: ['autoclave'],
+  feu: ['briquet', 'scie'], abri: ['corde', 'bache'], 'abri-neige': ['pelle', 'bache'],
+  tuyaux: ['antigel', 'ruban'], toit: ['bache'], auto: ['cables'], crevaison: ['cric'], 'auto-panne': ['cables', 'antigel'], affuter: ['pierre'], 'scie-chaine': ['pierre'], coudre: ['corde'], noeuds: ['corde'],
+  latrine: ['chaudiere', 'sacs-ordures', 'pelle', 'bache', 'savon'], signaux: ['sifflet', 'miroir'], boussole: ['boussole'],
   'feu-foret': ['masque'], deversement: ['ruban', 'radio'],
 };

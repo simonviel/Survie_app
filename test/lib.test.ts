@@ -53,7 +53,7 @@ describe('recherche', () => {
   const premier = (q: string) => chercher(GUIDES, q)[0]?.id;
   it.each([
     ['garrot', 'hemorragie'], ['cpr', 'rcr'], ['bebe etouffe', 'etouffement'], ['eau de javel', 'eau-traiter'],
-    ['EPIPEN', 'allergie'], ['frigo', 'frigo'], ['génératrice', 'generatrice'], ['tuyaux gelés', 'tuyaux'], ['duct tape', 'coudre'], ['zipper', 'coudre'], ['œillet', 'coudre'],
+    ['EPIPEN', 'allergie'], ['frigo', 'frigo'], ['génératrice', 'monoxyde'], ['tuyaux gelés', 'tuyaux'], ['duct tape', 'coudre'], ['zipper', 'coudre'], ['œillet', 'coudre'], ['grippe', 'fievre'], ['perdu', 'signaux'], ['toilette', 'latrine'],
   ])('%s → %s', (q, id) => expect(premier(q)).toBe(id));
   it('ne renvoie rien pour une recherche vide ou absurde', () => {
     expect(chercher(GUIDES, ' de la ')).toEqual([]);

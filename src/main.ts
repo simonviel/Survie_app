@@ -1171,7 +1171,7 @@ function vueMessages(onglet: string, fil?: string): Brut {
 }
 function listeLoin(): Brut {
   const a = radio.appareil;
-  if (!a) return html`<section class="vide"><p>Aucune radio jumelée. Il te faut un appareil MeshCore avec le firmware « Companion Bluetooth ».</p><button class="principal" data-a="jumeler">Jumeler mon companion</button>${radio.erreur ? html`<p class="alerte">${radio.erreur}</p>` : ''}</section>`;
+  if (!a) return html`<section class="vide"><p>Aucune radio jumelée. Il te faut un appareil MeshCore avec le firmware « Companion Bluetooth ». Visse l’antenne avant de l’allumer : émettre sans antenne peut l’abîmer.</p><button class="principal" data-a="jumeler">Jumeler mon companion</button>${radio.erreur ? html`<p class="alerte">${radio.erreur}</p>` : ''}</section>`;
   const st = { absent: 'Déconnecté', connexion: 'Connexion…', reconnexion: 'Hors de portée, nouvel essai…', connecte: 'Connecté' }[radio.statut];
   const der = (f: string) => radio.messages.filter((m) => m.fil === f).at(-1);
   const rang = (f: string, nom: string, sous: string) => { const n = radio.nonLus(f), d = der(f); return html`<li><a class="ligne" href="#/messages/loin/${encodeURIComponent(f)}"><span><b>${nom}</b><small>${d ? d.texte : sous}</small></span>${n ? html`<b class="pastille">${n}</b>` : ico('suite')}</a></li>`; };
