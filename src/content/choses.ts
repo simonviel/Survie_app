@@ -46,7 +46,9 @@ export const CHOSES: Chose[] = [
   { id: 'x-panneau', nom: 'Panneau solaire', mots: 'chargeur solaire jackery goal zero' },
   { id: 'x-crevaison', nom: 'Pompe et ensemble de crevaison', mots: 'meche compresseur pneu air slime' },
   { id: 'x-triangle', nom: 'Triangles et fusées de route', mots: 'reflecteur dossard gilet accident' },
-  { id: 'x-walkie', nom: 'Walkies-talkies', mots: 'radio bidirectionnelle midland motorola talkabout baofeng meshcore' },
+  { id: 'x-walkie', nom: 'Walkies-talkies', mots: 'radio bidirectionnelle midland motorola talkabout baofeng gaswei cobra' },
+  { id: 'x-meshcore', nom: 'Radio MeshCore', mots: 'lora meshtastic companion thinknode elecrow heltec t114 rak sensecap lilygo antenne' },
+  { id: 'x-cb', nom: 'Radio CB', mots: 'cibi citizen band uniden president cobra auto camion 27 mhz' },
   { id: 'x-protection', nom: 'Gants et lunettes de travail', mots: 'casque securite bouchons oreilles' },
   { id: 'x-biberon', nom: 'Biberon et suce', mots: 'tetine bouteille bebe' },
 ];

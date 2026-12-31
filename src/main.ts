@@ -55,6 +55,9 @@ import { chercher, normaliser } from './lib/recherche';
 import { longueur, retourVers, trace } from './lib/trace';
 import { manqueA, raisonDe, type Ajout, couvre, detail, planifier, supprimerZone, telecharger, zones, type Avancement, type Bbox, type Zone } from './lib/tuiles';
 import { bluetooth, horsLigne, installee, iphone, surWeb } from './lib/web';
+import { appareilDe, blocNotices, listeNotices, offreDe, puces as pucesAppareil, titreNotice, vueNotice, vueTrouver } from './ui/notices';
+import { A_NOTICE, aNotice, APPAREILS, nomComplet, type Appareil, type Notice } from './content/appareils';
+import { notices, preuveDe } from './lib/notices';
 import { entete, Brut, enJours, html, ico, jaugeJours, jusquau, nb } from './ui/html';
 import { choixGuide, grille, picto, roue } from './ui/menu';
 import { ACTIONS_INTENTIONS, apercu, brancherIntentions, feuilleIntention, lesIntentions, listeIntentions, majFeuille, marquesIntentions, saisieIntention, saisieRejoindre, surIntention, vueIntention } from './ui/intentions';
@@ -366,11 +369,11 @@ function chercherDansLivres() {
   }, 350);
 }
 function vueLivres(): Brut {
-  if (!livres.disponible) return html`${entete('Livres', true)}<p class="vide">Les livres s’ouvrent seulement dans l’app installée sur Android.</p>`;
+  if (!livres.disponible) return html`${entete('Livres', true)}${listeNotices()}<p class="vide">Les livres s’ouvrent seulement dans l’app installée sur Android.</p>`;
   const a = livres.liste, offres = CATALOGUE.filter((o) => !a.some((l) => l.id === o.id));
   const etat = (l: (typeof a)[number]) => l.etat === 'telechargement' ? `${taille((l.recus ?? 0) / 1048576)}${(l.total ?? 0) > 0 ? ` sur ${taille(l.total! / 1048576)}` : ''}`
     : l.etat === 'attente' ? 'En attente du réseau' : l.etat === 'verification' ? 'Vérification du fichier…' : l.etat === 'erreur' ? l.detail ?? 'Fichier abîmé ou effacé. Efface-le et recommence.' : l.perso ? 'Ton fichier' : taille((l.octets ?? 0) / 1048576);
-  return html`${entete('Livres', true)}<p class="note">Livres Kiwix, lisibles sans réseau. La recherche des guides fouille aussi dedans.</p>
+  return html`${entete('Livres', true)}<p class="note">Livres Kiwix, lisibles sans réseau. La recherche des guides fouille aussi dedans.</p>${listeNotices()}
     ${a.length ? html`<h2>Sur ton téléphone</h2><ul class="liste zones">${a.map((l) => html`<li><button class="ligne" data-a="ouvrir-livre" data-v="${l.id}" ${l.etat === 'pret' ? '' : 'disabled'}><span><b>${l.titre}</b><small>${etat(l)}</small></span></button><button data-a="retirer-livre" data-v="${l.id}">${l.etat === 'pret' || l.etat === 'erreur' ? 'Effacer' : 'Annuler'}</button></li>`)}</ul>` : ''}
     ${offres.length ? html`<h2>À télécharger</h2><ul class="liste zones">${offres.map((o) => html`<li><span class="ligne"><span><b>${o.titre}</b><small>${o.desc}, ${taille(o.mo)}</small></span></span><button data-a="prendre-livre" data-v="${o.id}">Télécharger</button></li>`)}</ul>` : ''}
     <button data-a="ajouter-livre">Ouvrir un fichier .zim de mon téléphone</button>`;
@@ -987,10 +990,10 @@ function feuilleArticle(a: Partial<Article>, dans = MAISON) {
   if (a.type === undefined) { ajout = { dans }; feuilleAjout(); return; }
   const il = a.id ? undefined : bilanDe(dans)?.manquants.find((l) => l.e.id === a.type);
   if (estNourriture(a.type ?? '')) return feuilleAliment(a, dans);
-  feuille(html`<h2>${a.id ? (a.posologie && a.nom) || 'Modifier' : 'Ajouter'}</h2>${a.id && aPosologie(a.type) ? html`${a.posologie ? html`<p id="posologie-dite"><b>${direPosologie(a.posologie)}</b></p>` : ''}<button class="large" data-a="jen-ai-pris" data-v="${a.id}">J’en ai pris</button>` : ''}${a.id || estSac(dans) || a.type !== 'eau' ? '' : html`<div class="choix" id="modeles"><span>Vite fait</span>${EAUX.map((m, i) => html`<button type="button" data-a="modele-eau" data-v="${i}">${m.nom}</button>`)}</div>`}<form id="article" data-id="${a.id ?? ''}" data-dans="${dans}">
+  feuille(html`<h2>${a.id ? (a.posologie && a.nom) || 'Modifier' : 'Ajouter'}</h2>${a.id && aPosologie(a.type) ? html`${a.posologie ? html`<p id="posologie-dite"><b>${direPosologie(a.posologie)}</b></p>` : ''}<button class="large" data-a="jen-ai-pris" data-v="${a.id}">J’en ai pris</button>` : ''}${a.id ? blocNotices(a as Article) : ''}${a.id || estSac(dans) || a.type !== 'eau' ? '' : html`<div class="choix" id="modeles"><span>Vite fait</span>${EAUX.map((m, i) => html`<button type="button" data-a="modele-eau" data-v="${i}">${m.nom}</button>`)}</div>`}<form id="article" data-id="${a.id ?? ''}" data-dans="${dans}">
     ${choisi(a.type)}${il && il.besoin > 1 ? html`<p class="note">${besoinTexte(il)}.</p>` : ''}
     ${chose(a.type)?.note ? html`<p class="note">${chose(a.type)!.note}</p>` : ''}
-    <label>${/^autre-|^$/.test(a.type) ? 'Nom' : 'Nom, si tu veux préciser'}<input name="nom" maxlength="60" ${/^autre-|^$/.test(a.type) ? 'required' : ''} value="${a.nom ?? ''}" placeholder="${enVolume(a.type) ? 'Bidon bleu' : a.type === 'argent' ? 'Enveloppe' : ''}"></label>
+    <label>${/^autre-|^$/.test(a.type) ? 'Nom' : A_NOTICE.has(a.type) ? 'Marque et modèle' : 'Nom, si tu veux préciser'}<input name="nom" maxlength="60" ${/^autre-|^$/.test(a.type) ? 'required' : ''} value="${a.nom ?? ''}" placeholder="${enVolume(a.type) ? 'Bidon bleu' : a.type === 'argent' ? 'Enveloppe' : A_NOTICE.has(a.type) ? 'Comme écrit sur l’appareil' : ''}"></label>${A_NOTICE.has(a.type) ? html`<div class="choix" id="modeles-appareil"></div>` : ''}
     <div id="mesure">${champsMesure(a, a.type)}</div>
     ${aPosologie(a.type) ? champsPosologie(a, a.type) : ''}
     ${mesureDe(a.type).sansDate && !a.expire ? '' : champsExpire(a)}
@@ -999,6 +1002,38 @@ function feuilleArticle(a: Partial<Article>, dans = MAISON) {
     ${enregistrer(!a.id)}</form>
     ${a.id && a.type === 'soins' ? html`<button class="large" data-a="ouvrir-trousse" data-v="${a.id}">Noter ce qu’elle contient</button>` : ''}${boutonRenouveler(a)}${a.id ? html`${inventaire.contenants.length > 1 ? html`<button class="large" data-a="deplacer" data-v="${a.id}">Déplacer (rangé : ${inventaire.chemin(endroit(a as Article))})</button>` : ''}<button class="discret" data-a="effacer-article" data-v="${a.id}">Effacer</button>` : a.type ? html`<button class="discret" data-a="ecarter" data-v="${a.type}" data-c="${dans}">${inventaire.contenant(dans)?.genre === 'sac' ? 'Pas besoin de ça dans ce sac' : 'Je n’ai pas besoin de ça'}</button>` : ''}`);
   totalLitres();
+}
+
+// ------------------------------------------------------------------ Guides d'utilisation
+const feuilleNotice = (a: Article) => { const v = pref<string[]>('noticesVoulues', []); feuille(vueTrouver(a, navigator.onLine, (_, n) => v.includes(n.url))); };
+/** Télécharge le guide officiel et vérifie que le modèle y est écrit. */
+async function prendreNotice(a: Appareil, n: Notice) {
+  const d = await notices.telecharger(n), sur = await (await import('./ui/pdf')).contient(d, n.preuve);
+  setPref('noticesVoulues', pref<string[]>('noticesVoulues', []).filter((u) => u !== n.url));
+  return notices.garder(d, { nom: n.nom ?? '', url: n.url, langue: n.langue, fr: n.fr, note: n.note, appareil: a.id, doute: sur === true ? undefined : true });
+}
+/** Un PDF trouvé ou choisi par la personne : gardé avec un doute si le modèle n'y est pas écrit. */
+async function garderNotice(a: Article, d: Uint8Array, url?: string) {
+  const p = preuveDe(a.nom), sur = p ? await (await import('./ui/pdf')).contient(d, p) : null;
+  const g = await notices.garder(d, { nom: a.nom, url, article: a.id, doute: sur === true ? undefined : true }); fermer(); aller(`#/notice/${g.id}`); avis('Guide gardé. Il se lit sans réseau.');
+}
+/** Demandés sans réseau : ils arrivent au retour du réseau. */
+let noticesEnRoute = false;
+async function noticesVoulues() {
+  if (noticesEnRoute || !navigator.onLine || !notices.disponible) return; noticesEnRoute = true;
+  try { for (const u of pref<string[]>('noticesVoulues', [])) { const a = APPAREILS.find((x) => x.notices.some((n) => n.url === u)); if (!a) continue; await prendreNotice(a, a.notices.find((n) => n.url === u)!); avis(`Guide gardé : ${nomComplet(a)}.`); } }
+  catch { /* Le réseau est reparti : la demande reste pour la prochaine fois. */ } finally { noticesEnRoute = false; }
+}
+addEventListener('online', () => setTimeout(() => void noticesVoulues(), 3000)); setTimeout(() => void noticesVoulues(), 8000);
+const allerPage = (n: number) => { const l = [...document.querySelectorAll<HTMLElement>('#notice .page')], e = l[Math.min(Math.max(1, n), l.length) - 1]; e?.scrollIntoView({ block: 'start' }); };
+const pageVue = () => { const h = $('#notice-page').getBoundingClientRect().bottom; return +([...document.querySelectorAll<HTMLElement>('#notice .page')].find((e) => e.getBoundingClientRect().bottom > h + 40)?.dataset.page ?? 1); };
+async function montrerNotice(id: string) {
+  const c = $('#notice'); if (!c) return;
+  try {
+    const d = await notices.lire(id); if (!d) throw new Error('Le fichier a disparu. Efface ce guide et reprends-le.');
+    const n = await (await import('./ui/pdf')).feuilleterPdf(d, c), i = document.querySelector<HTMLInputElement>('#notice-page [name=n]'); if (i) i.placeholder = `1 à ${n}`;
+    if (c.dataset.fr) allerPage(+c.dataset.fr);
+  } catch (e) { if (c.isConnected) c.innerHTML = html`<p class="alerte">Ce guide ne s’ouvre pas. ${(e as Error).message}</p>`.s; }
 }
 
 function blocMeteo(l: Lieu, titre: string): Brut {
@@ -1346,12 +1381,15 @@ function dessiner(garderDefil = false) {
   if (r === 'carte') { void montrerCarte(a, b, route()[3], route()[4]); return; }
   $('#carte').hidden = true; quitterRoute();
   if (!garderDefil) fermer();
-  const vues: Record<string, () => Brut> = { '': vueOuverture, preparation: vueAccueil, panne: vueAccueil, bugout: vueAccueil, mission: vueMission, listes: () => vueListes(a), lieux: vueLieux, route: vueRoute, vehicules: vueVehicules, trajet: vueTrajet, plan: () => vuePlan(a), proches: () => vueMesProches(a), guides: () => vueGuides(a), guide: () => vueGuide(a), urgence: vueUrgence, sinistres: vueSinistres, intention: () => vueIntention(a, b), outils: () => vueOutils(a), journal: vueJournal, fiche: vueFiche, livres: vueLivres, radio: vueRadio, inventaire: () => vueInventaire(a), sacs: vueSacs, coffre: () => vueCoffre(a), famille: () => vueFamille(a), messages: () => vueMessages(a ?? 'loin', b) };
+  const vues: Record<string, () => Brut> = { '': vueOuverture, preparation: vueAccueil, panne: vueAccueil, bugout: vueAccueil, mission: vueMission, listes: () => vueListes(a), lieux: vueLieux, route: vueRoute, vehicules: vueVehicules, trajet: vueTrajet, plan: () => vuePlan(a), proches: () => vueMesProches(a), guides: () => vueGuides(a), guide: () => vueGuide(a), urgence: vueUrgence, sinistres: vueSinistres, intention: () => vueIntention(a, b), outils: () => vueOutils(a), journal: vueJournal, fiche: vueFiche, livres: vueLivres, notice: () => vueNotice(a), radio: vueRadio, inventaire: () => vueInventaire(a), sacs: vueSacs, coffre: () => vueCoffre(a), famille: () => vueFamille(a), messages: () => vueMessages(a ?? 'loin', b) };
+  // Un guide ouvert ne se redessine pas : la page lue resterait blanche.
+  if (garderDefil && r === 'notice' && $('#notice')?.dataset.id === a) return;
   v.innerHTML = (vues[r] ?? vueOuverture)().s;
   if (viseur) { $('#viseur')?.append(viseur.video); void viseur.video.play().catch(() => {}); }
   v.scrollTop = garderDefil ? y : 0;
   coffre.secret(r === 'coffre' || (r === 'famille' && !!a));
   libererPiece();
+  if (r === 'notice') void montrerNotice(a);
   if (r === 'lieux') void chercherLieux();
   void mesImages();
   if (r === 'intention') apercu();
@@ -1493,6 +1531,22 @@ const ACTIONS: Record<string, Action> = {
   'ajout-libre': (v) => choisirType(v, $<HTMLInputElement>('#cherche-ajout')?.value.trim() || undefined),
   'ajout-aliment': (v) => { feuilleAliment({}, ajout.dans); choisirAliment(+v); },
   'ajout-changer': () => { const f = $<HTMLFormElement>('#article'), a = inventaire.articles.find((x) => x.id === f.dataset.id), d = Object.fromEntries(new FormData(f)) as Record<string, string>; ajout = { dans: f.dataset.dans!, a: { ...a, type: d.type, nom: d.nom.trim() || undefined, qte: lireQuantite(d.qte ?? '') ?? a?.qte, expire: d.expire || undefined, duree: d.expire ? lireDuree(d.duree) : undefined } }; feuilleAjout(); },
+  notice: (v) => { const a = inventaire.articles.find((x) => x.id === v); if (a) feuilleNotice(a); },
+  'notice-modele': (v) => { $<HTMLInputElement>('#article [name=nom]').value = v; $('#modeles-appareil').innerHTML = ''; },
+  'notice-prendre': (v, e) => essayer(e, async () => {
+    const a = inventaire.articles.find((x) => x.id === v), ap = a && offreDe(a), n = ap?.notices[+e.dataset.c!]; if (!a || !ap || !n) return;
+    if (!navigator.onLine) { setPref('noticesVoulues', [...pref<string[]>('noticesVoulues', []), n.url]); feuilleNotice(a); return; }
+    const g = await prendreNotice(ap, n); if (e.isConnected) { fermer(); aller(`#/notice/${g.id}`); } avis(`Guide gardé : ${titreNotice(g)}. Il se lit sans réseau.`);
+  }),
+  'notice-chercher': (v, e) => essayer(e, async () => { const a = inventaire.articles.find((x) => x.id === v), r = a && (await notices.chercher(a.nom)); if (a && r) await garderNotice(a, r.d, r.url); }),
+  'notice-fichier': (v) => {
+    const i = document.createElement('input'); i.type = 'file'; i.accept = 'application/pdf'; maj.occupeJusque = Date.now() + 5 * 60_000;
+    i.addEventListener('change', async () => { const a = inventaire.articles.find((x) => x.id === v), x = i.files?.[0]; if (a && x) try { await garderNotice(a, new Uint8Array(await x.arrayBuffer())); } catch (e) { avis((e as Error).message); } });
+    i.click();
+  },
+  'notice-page': (v) => allerPage(+v),
+  'notice-grand': (_, e) => { const c = $('#notice'), y = pageVue(), oui = c.classList.toggle('grand'); e.setAttribute('aria-pressed', String(oui)); allerPage(y); },
+  'notice-effacer': async (v, e) => { if (!confirmer(e)) return; await notices.retirer(v); history.back(); avis('Guide effacé.'); },
   article: (v, e) => feuilleArticle(inventaire.articles.find((a) => a.id === v) ?? {}, e.dataset.c || undefined),
   sorte: (v, e) => { $<HTMLInputElement>('#article [name=sorte]').value = v; document.querySelectorAll('#sortes button').forEach((b) => b.setAttribute('aria-pressed', String(b === e))); $<HTMLInputElement>('#article [name=qte]').focus(); },
   'argent-voir': () => { argent.visible = !argent.visible; dessiner(true); },
@@ -1589,6 +1643,7 @@ document.addEventListener('input', (ev) => {
   const e = ev.target as HTMLInputElement;
   saisieOutils(e);
   if (e.form && ['article', 'aliment', 'renouveler'].includes(e.form.id) && lierExpire(e)) return;
+  if (e.name === 'nom' && e.form?.id === 'article' && $('#modeles-appareil')) $('#modeles-appareil').innerHTML = pucesAppareil(e.value, (e.form.elements.namedItem('type') as HTMLInputElement).value).s;
   if (e.name === 'emporte') { e.dataset.touche = '1'; proposerFixe(0); return; }
   if (e.id === 'cherche-ajout') { $('#rayons').innerHTML = trouverAjout(e.value, ajout.dans, bilanDe(ajout.dans), !!ajout.a).s; return; }
   if (e.id === 'cherche') { cherche = e.value; $('#trouvailles').innerHTML = trouvailles().s; }
@@ -1618,7 +1673,11 @@ document.addEventListener('submit', async (ev) => {
     if (mesure.montant) argent.visible = true; // Tout juste écrit : le cacher aussitôt n'aiderait personne.
     fermer(); dessiner(true); void permettreRappels(d);
     if ((ev as SubmitEvent).submitter?.getAttribute('name') === 'suite') feuilleArticle({}, d.dans ?? f.dataset.dans);
+    else if (aNotice(d.type) && d.nom.trim() !== avant?.nom && (appareilDe({ type: d.type, nom: d.nom }) || (A_NOTICE.has(d.type) && /\d/.test(d.nom)))) {
+      const n = avant ? inventaire.articles.find((a) => a.id === avant.id) : inventaire.articles.at(-1); if (n && !notices.de(n, offreDe(n)).length) feuilleNotice(n);
+    }
   }
+  else if (f.id === 'notice-page') allerPage(Math.round(lireQuantite(d.n) ?? 0));
   else if (f.id === 'renouveler') {
     const a = inventaire.articles.find((x) => x.id === f.dataset.id), n = lireDuree(d.duree);
     if (!d.expire) { avis('Écris la nouvelle date, ou le nombre de jours.'); return; }

@@ -1,10 +1,10 @@
 // Petit accès IndexedDB : tout ce que l'app garde sur le téléphone passe ici.
-type Store = 'tuiles' | 'zones' | 'messages' | 'points' | 'coffre' | 'trajets' | 'images';
+type Store = 'tuiles' | 'zones' | 'messages' | 'points' | 'coffre' | 'trajets' | 'images' | 'notices';
 let promesse: Promise<IDBDatabase> | null = null;
 
 function ouvrir(): Promise<IDBDatabase> {
   promesse ??= new Promise((ok, ko) => {
-    const r = indexedDB.open('survie', 3);
+    const r = indexedDB.open('survie', 4);
     r.onupgradeneeded = (e) => {
       if (e.oldVersion < 1) {
         r.result.createObjectStore('tuiles');
@@ -12,6 +12,7 @@ function ouvrir(): Promise<IDBDatabase> {
       }
       if (e.oldVersion < 2) r.result.createObjectStore('coffre', { keyPath: 'id' });
       if (e.oldVersion < 3) for (const s of ['trajets', 'images']) r.result.createObjectStore(s, { keyPath: 'id' });
+      if (e.oldVersion < 4) r.result.createObjectStore('notices', { keyPath: 'id' });
     };
     r.onsuccess = () => ok(r.result);
     r.onerror = () => { promesse = null; ko(r.error); };
