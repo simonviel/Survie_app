@@ -5,6 +5,7 @@
 import { CARTE, COLLET, COUDRE, DIGUE, EPI, GARROT, NALOXONE, PECHE, PLANTES, POTAGER } from './gestes';
 import { boire, corps, couche, sol, surCote, type P } from './silhouette';
 import { SOINS } from './dessins-soins';
+import { SINISTRES_ET_EAU } from './dessins-sinistres';
 export { corps, sol } from './silhouette';
 
 export const fleche = (l: P[], courbe = '') => `<path d="${courbe || 'M' + l.map((p) => p.join(' ')).join('L')}" class="geste" marker-end="url(#pointe)"/>`;
@@ -45,6 +46,7 @@ const pileAuto = (x: number, c: string) => `<rect x="${x}" y="96" width="112" he
 const rond = (x: number, y: number, n: number) => `<circle cx="${x}" cy="${y}" r="14" class="pastille"/><text x="${x}" y="${y + 8}" font-size="22" class="encre">${n}</text>`;
 export const DESSINS: Record<string, { bref: string; svg: string }[]> = {
   ...SOINS,
+  ...SINISTRES_ET_EAU,
   rcr: [
     { bref: 'Sur le dos, sur du dur', svg: `${sol()}${couche()}<path d="M20 217l12-12M60 217l12-12M100 217l12-12M140 217l12-12M180 217l12-12M220 217l12-12M260 217l12-12" class="sol"/>${fleche([], 'M120 95C130 120 130 135 128 158')}` },
     { bref: 'Mains au centre de la poitrine', svg: `<circle cx="160" cy="34" r="27" class="plein vic"/><path d="M160 60V78" class="vic" stroke-width="24"/><path d="M118 96H202" class="vic" stroke-width="44"/><path d="M136 110V230M184 110V230" class="vic" stroke-width="54"/><path d="M160 110V230" class="vic" stroke-width="50"/><path d="M92 100L78 225M228 100L242 225" class="vic" stroke-width="24"/><path d="M160 88V200M118 122H202" class="repere"/>${main(160, 150, -90, 'aide')}${main(162, 142, -70, 'aide')}<circle cx="162" cy="142" r="48" class="cible"/>` },
