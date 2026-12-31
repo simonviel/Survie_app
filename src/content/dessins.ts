@@ -2,7 +2,7 @@
  * Dessins des étapes, faits pour l'app dans l'esprit des cartes de sécurité d'avion.
  * Bleu : la personne qui aide. Clair : la victime. Orange : le geste à faire.
  */
-import { CARTE, COLLET, COUDRE, DIGUE, EPI, GARROT, NALOXONE, PECHE, PLANTES, POTAGER } from './gestes';
+import { CARTE, COLLET, DIGUE, EPI, GARROT, NALOXONE, PECHE, PLANTES, POTAGER } from './gestes';
 import { boire, corps, couche, sol, surCote, type P } from './silhouette';
 import { SOINS } from './dessins-soins';
 import { SINISTRES_ET_EAU } from './dessins-sinistres';
@@ -102,15 +102,6 @@ export const DESSINS: Record<string, { bref: string; svg: string }[]> = {
     { bref: 'Respire mal? RCR et souffles', svg: `${compression}${fleche([[92, 92], [92, 152]])}` },
     { bref: '2 à 5 minutes, puis un neuf', svg: NALOXONE.deuxieme },
     { bref: 'Respire? Sur le côté', svg: surCote },
-  ],
-  coudre: [
-    { bref: 'Pièce plus grande, coins ronds', svg: COUDRE.arrondi },
-    { bref: 'Cire le fil', svg: COUDRE.cire },
-    { bref: 'Couds tout le tour', svg: COUDRE.points },
-    { bref: 'Ça force? Point arrière', svg: COUDRE.arriere },
-    { bref: 'Sangle : tour et trois lignes', svg: COUDRE.sangle },
-    { bref: 'Œillet arraché? Une roche', svg: COUDRE.roche },
-    { bref: 'Zipper : serre le curseur', svg: COUDRE.zip },
   ],
   'carte-papier': [
     { bref: 'Mesure la distance', svg: CARTE.echelle },

@@ -143,5 +143,7 @@ if __name__ == '__main__':
     import re
     L = [m for p in (NOEUDS, BACHE, LUMIERE) for m in re.findall(r'<div class="case">(<svg.*?</svg>)', p, re.S)]; assert len(L) == len(NOMS)
     l = lambda s: 660 if '330 290' in s else 750 if '500 350' in s else 1008
-    open(f'{d}/cases.html', 'w').write(page(''.join(f'<div id="{n}" style="width:{l(s)}px;background:#fbf4e1">{s}</div>' for n, s in zip(NOMS, L))))
+    from mains import AFFUTER, COUDRE
+    M = [(n, w if w > 900 else w*2 if w == 330 else 750, f'<svg viewBox="0 0 {w} {h}">{s}</svg>') for n, w, h, s in AFFUTER + COUDRE]
+    open(f'{d}/cases.html', 'w').write(page(''.join(f'<div id="{n}" style="width:{w}px;background:#fbf4e1">{s}</div>' for n, w, s in [(n, l(s), s) for n, s in zip(NOMS, L)] + M)))
     for k, v in (('noeuds', NOEUDS), ('bache', BACHE), ('lumiere', LUMIERE)): open(f'{d}/{k}.html', 'w').write(page(v))
