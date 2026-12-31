@@ -7,6 +7,7 @@ import { COURT, PLANCHES } from '../src/content/planches';
 import { saison } from '../src/lib/saison';
 import { PHASES } from '../src/content/scenarios';
 import { CATEGORIES } from '../src/content/types';
+import { GROUPES, rangsDe } from '../src/content/menu';
 import { chercher } from '../src/lib/recherche';
 import { cap, direction, distance, extrairePosition, fmtDistance, textePosition } from '../src/lib/geo';
 import { cles, effacer } from '../src/lib/db';
@@ -54,6 +55,18 @@ describe('contenu', () => {
     expect(new Set(taches.map((t) => t.id)).size).toBe(taches.length);
     for (const t of taches) if (t.guide) expect(guide(t.guide), t.guide).toBeTruthy();
     for (const c of CATEGORIES) expect(GUIDES.some((g) => g.cat === c.id), c.id).toBe(true);
+  });
+});
+
+describe('grandes roues', () => {
+  it('placent chaque guide, sans répétition dans une même page', () => {
+    const vus = new Set(GUIDES.filter((g) => g.cat === 'sinistres').map((g) => g.id));
+    for (const t of GROUPES) {
+      const l = rangsDe(t).flatMap((x) => x[1]).map((c) => c.h!.split('/').pop()!);
+      expect(new Set(l).size, t.id).toBe(l.length);
+      l.forEach((i) => vus.add(i));
+    }
+    expect(GUIDES.map((g) => g.id).filter((i) => !vus.has(i))).toEqual([]);
   });
 });
 

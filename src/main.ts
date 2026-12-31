@@ -9,10 +9,10 @@ import { DEFS, DESSINS } from './content/dessins';
 import { IMAGES, type ImageLibre } from './content/images-guides';
 import { bulles as bullesUrgence, GUIDES, guidesUrgents, guide, horsSaison } from './content/guides';
 import { PHASES, type Crise } from './content/scenarios';
-import { CONTACT, leTheme, NOMS, PAGES, PICTO_CAT, RANGS, SITUATIONS, THEMES, type Choix, type Mode, type Theme } from './content/menu';
+import { CONTACT, GROUPES, leTheme, NOMS, PAGES, PICTO_CAT, rangsDe, SITUATIONS, THEMES, type Choix, type Mode, type Theme } from './content/menu';
 import type { Picto } from './content/pictos';
 import { DISPARUS, EMETTEURS, REGIONS, type Poste } from './content/radio';
-import { CATEGORIES, type Guide } from './content/types';
+import { type Guide } from './content/types';
 import { COURT, PLANCHES, type Planche } from './content/planches';
 import { ConnexionBle } from './lib/ble';
 import { cap, direction, distance, extrairePosition, fmtDistance, fmtPos, textePosition, type Pos } from './lib/geo';
@@ -160,7 +160,7 @@ const allume = (c: Choix) => (c.a === 'lampe' ? signaux.lampe === c.v : c.a === 
 function poserRoue() {
   const t = roueOuverte(), e = $('#roue');
   e.hidden = !t?.choix;
-  e.innerHTML = t?.choix ? roue(t, allume, (c) => (t === CONTACT && c.p === 'meshcore' ? radio.nonLus() : 0)).s : '';
+  e.innerHTML = t?.choix ? roue(t, mode, allume, (c) => (t === CONTACT && c.p === 'meshcore' ? radio.nonLus() : 0)).s : '';
 }
 const fermerRoue = () => { if (history.length > 1) history.back(); else aller(accueil()); };
 function vueListes(quoi?: string): Brut {
@@ -272,17 +272,14 @@ function preparation(): Brut {
 
 // ------------------------------------------------------------------ Guides
 function vueGuides(cat?: string): Brut {
-  const c = CATEGORIES.find((x) => x.id === cat);
-  if (c) {
-    const ton = PICTO_CAT[c.id][1], rangs = RANGS[c.id], l = GUIDES.filter((g) => g.cat === c.id).map((g) => g.id), autres = rangs ? l.filter((i) => !rangs.some((r) => (r[1] as string[]).includes(i))) : l;
-    return html`${entete(c.nom, true)}${rangs?.map(([n, ids]) => html`<h2>${n}</h2>${grille(ids.map(choixGuide), ton)}`) ?? ''}${autres.length ? html`${rangs ? html`<h2>Autres</h2>` : ''}${grille(autres.map(choixGuide), ton)}` : ''}`;
-  }
+  const t = GROUPES.find((x) => x.id === cat);
+  if (t) return html`${entete(t.nom, true)}${rangsDe(t).map(([n, l]) => html`${n ? html`<h2>${n}</h2>` : ''}${grille(l, t.ton)}`)}`;
   return html`<h1 class="cache">Chercher</h1><input id="q" type="search" placeholder="Garrot, eau, inventaire…" aria-label="Chercher dans l’app" value="${recherche}" autocomplete="off"><div id="resultats">${resultats()}</div>`;
 }
 /** Les pages de l'app se cherchent comme les guides. */
 const chercherPages = (q: string) => chercher(PAGES.map((p) => ({ id: p.h!, cat: 'eau', titre: p.n, mots: p.mots ?? '', etapes: [], sources: [] })), q).map((x) => PAGES.find((p) => p.h === x.id)!);
 function resultats(): Brut {
-  if (!recherche.trim()) return grille([...CATEGORIES.map((c) => ({ p: PICTO_CAT[c.id][0], n: c.nom, h: c.id === 'sinistres' ? '#/sinistres' : `#/guides/${c.id}`, ton: PICTO_CAT[c.id][1] })), ...(livres.disponible ? [{ p: 'livres' as Picto, n: 'Livres', h: '#/livres', ton: 'papier' as const }] : []), { p: 'pente', n: 'Outils du cell', h: '#/outils', ton: 'reserve' }], 'outil');
+  if (!recherche.trim()) return grille([...GROUPES.map((t) => ({ p: t.p, n: t.nom, h: `#/guides/${t.id}`, ton: t.ton })), { p: 'sinistres' as Picto, n: 'Sinistres', h: '#/sinistres', ton: 'feu' as const }, { p: 'papiers' as Picto, n: 'Papiers', h: '#/coffre', ton: 'papier' as const }, ...(livres.disponible ? [{ p: 'livres' as Picto, n: 'Livres', h: '#/livres', ton: 'papier' as const }] : []), { p: 'pente', n: 'Outils du cell', h: '#/outils', ton: 'reserve' }], 'outil');
   const pages = chercherPages(recherche);
   const r = chercher(GUIDES, recherche);
   const l = dansLivres?.q === recherche ? dansLivres.l : [];

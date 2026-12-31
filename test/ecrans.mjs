@@ -113,20 +113,22 @@ try {
     verifier(`${m} : pages à 3 touchers au plus`, ['#/lieux', '#/plan', '#/coffre', '#/sinistres', '#/outils', '#/inventaire', '#/sacs', '#/proches', '#/messages', '#/radio', '#/trajet', '#/carte'].filter((h) => !(vus[h] <= 3)).map((h) => (console.log('   loin :', h), h)).length === 0);
   }
   // Ouverture, roues, barre du bas.
+  const GRANDES = ['survie', 'foret', 'soigner', 'blesse', 'visage', 'froid', 'malade', 'reparer', 'moteurs', 'batiment'];
   await va('#/'); verifier('ouverture : quatre situations', (await p.$$('.situation')).length === 4 && await p.$eval('#tete', (e) => e.hidden)); await photo('34-ouverture');
-  for (const [m, roues] of [['preparation', ['famille', 'cartes', 'radio', 'pratiquer', 'entretenir']], ['panne', ['eau', 'manger', 'chaleur', 'courant', 'hygiene', 'soigner', 'reparer']], ['bugout', ['partir', 'reperer', 'marcher', 'eau', 'abri', 'manger', 'soigner', 'signaler', 'auto']], ['mission', ['soigner', 'reperer', 'signaler', 'marcher', 'abri', 'eau']]]) {
+  for (const [m, roues] of [['preparation', ['famille', 'cartes', 'radio', 'maison', 'cultiver', ...GRANDES]], ['panne', ['eau', 'manger', 'courant', 'hygiene', ...GRANDES]], ['bugout', ['partir', 'reperer', 'marcher', 'eau', 'signaler', 'auto', ...GRANDES]], ['mission', ['soigner', 'reperer', 'signaler', 'marcher', 'survie', 'eau']]]) {
     await va('#/'); await clic(`[data-v="${m}"]`); await photo('34-' + m);
     verifier(`${m} : carreaux, barre de cinq`, (await p.$$('.carreaux .carreau')).length === (m === 'mission' ? 6 : 9) && (await p.$$('#nav > *')).length === 5 && await p.evaluate((x) => document.documentElement.dataset.mode === x, m));
     for (const r of [...roues, 'contact']) {
       await va(`#/${m}/${r}`); await photo(`34-${m}-${r}`);
       const e = await p.evaluate(() => { const l = [...document.querySelectorAll('.pastille-roue')].map((x) => x.getBoundingClientRect()), z = document.querySelector('#roue').getBoundingClientRect(); return { double: [...document.querySelectorAll('.pastille-roue svg')].some((x) => x.innerHTML === document.querySelector('.moyeu svg').innerHTML), n: l.length, dedans: l.every((x) => x.left >= 0 && x.right <= innerWidth && x.top >= z.top && x.bottom <= z.bottom), separes: l.every((x, i) => l.every((y, j) => j <= i || x.right <= y.left + 1 || y.right <= x.left + 1 || x.bottom <= y.top + 1 || y.bottom <= x.top + 1)) }; });
-      if (e.double || e.n < 4 || e.n > 6 || !e.dedans || !e.separes) verifier(`roue ${m}/${r} ${JSON.stringify(e)}`, false);
+      if (e.double || e.n < 3 || e.n > 7 || !e.dedans || !e.separes) verifier(`roue ${m}/${r} ${JSON.stringify(e)}`, false);
     }
   }
-  verifier('roues : 4 à 6 choix, rien ne se touche', true);
+  verifier('roues : 3 à 7 choix, rien ne se touche', true);
   await va('#/bugout'); await clic('a[href="#/bugout/eau"]'); await clic('#roue a[href="#/guide/eau-trouver"]'); await clic('[data-a="retour"]'); verifier('retour du guide à la roue', !(await p.$eval('#roue', (e) => e.hidden)));
   await clic('.moyeu'); verifier('le centre ferme la roue', await p.$eval('#roue', (e) => e.hidden) && /#\/bugout$/.test(p.url()));
-  await va('#/bugout/eau'); await p.mouse.click(195, 300); await att(250); verifier('entre deux bulles : la roue reste', !(await p.$eval('#roue', (e) => e.hidden)));
+  await va('#/bugout'); await clic('a[href="#/bugout/survie"]'); await clic('#roue a[href="#/bugout/foret"]'); await clic('.moyeu'); verifier('le centre d’une petite roue ramène à la grande', !(await p.$eval('#roue', (e) => e.hidden)) && /#\/bugout\/survie$/.test(p.url()));
+  await va('#/bugout'); await va('#/bugout/eau'); await p.mouse.click(195, 300); await att(250); verifier('entre deux bulles : la roue reste', !(await p.$eval('#roue', (e) => e.hidden)));
   await p.mouse.click(30, 80); await att(300); verifier('à côté de la roue : retour au menu', await p.$eval('#roue', (e) => e.hidden) && /#\/bugout$/.test(p.url()));
   await va('#/guide/feu'); await va('#/bugout/contact'); await p.mouse.click(30, 700); await att(300); verifier('roue Contact : retour à la page d’avant', /#\/guide\/feu$/.test(p.url()));
   await clic('.urgence'); await p.mouse.click(200, 90); await att(250); verifier('à côté d’Urgence : elle se ferme, sans rien ouvrir', await p.$eval('#feuille', (e) => e.hidden) && /#\/guide\/feu$/.test(p.url()));
@@ -439,7 +441,7 @@ try {
   await va('#/inventaire'); verifier('deux calculs séparés', /Eau\s*3 jours\s*Nourriture\s*4 jours[\s\S]*Tu pars à pied, avec tes sacs\s*Eau à boire\s*2 jours\s*Nourriture\s*2 jours/.test(await texte()));
   await p.$eval('#vue', (e) => { e.scrollTop = 0; }); await photo('19-inventaire'); await p.type('#cherche', 'couteau'); verifier('retrouvé : dans la cave', /Couteau[^\n]*\s*Cave/.test(await texte()));
   await p.$eval('#cherche', (e) => e.scrollIntoView()); await photo('19-cherche');
-  await va('#/bugout/manger'); await clic('#roue a[href="#/sacs"]'); verifier('bugout : où est le sac, en deux touchers', /Sac d’Alex[\s\S]*Garde-robe <b>/.test(await texte())); await photo('19-bugout');
+  await va('#/bugout/partir'); await clic('#roue a[href="#/sacs"]'); verifier('bugout : où est le sac, en deux touchers', /Sac d’Alex[\s\S]*Garde-robe <b>/.test(await texte())); await photo('19-bugout');
   // Tout le setup passe à un deuxième téléphone, vide, puis revient.
   await p.evaluate(() => { navigator.canShare = () => true; navigator.share = async (o) => { window.__f = o.files ? await o.files[0].text() : o.text; }; });
   await va('#/proches/envoyer'); await photo('28-envoyer'); await p.type('#partage-envoi [name=nom]', 'Alex <b>'); await clic('#partage-envoi button[value=loin]'); await p.waitForSelector('.code-partage', { timeout: 8000 }); await photo('28-code');

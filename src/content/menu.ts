@@ -11,7 +11,7 @@ export const SITUATIONS: { id: Mode; nom: string; sous: string }[] = [
 ];
 
 /** Un bouton : une page (h) ou un geste immédiat (a). Le guide se nomme tout seul. */
-export interface Choix { p: Picto; n: string; h?: string; a?: string; v?: string; mots?: string }
+export interface Choix { p: Picto; n: string; h?: string; a?: string; v?: string; mots?: string; /** Ouvre une autre roue. */ t?: Theme }
 /** Une couleur par sujet, la même partout. */
 export type Ton = 'eau' | 'manger' | 'feu' | 'courant' | 'hygiene' | 'soins' | 'outil' | 'reserve' | 'route' | 'lien' | 'savoir' | 'papier';
 export interface Theme { id: string; nom: string; p: Picto; ton: Ton; h?: string; choix?: Choix[]; mots?: string }
@@ -48,80 +48,84 @@ const A_PIED: Choix = { p: 'tranquille', n: 'Trajet à pied', h: '#/route/pied',
 const VISEE: Choix = { p: 'visee', n: 'Situer un point', h: '#/outils/visee', mots: 'trianguler fumée tour' };
 const JE_SUIS: Choix = { p: 'envoyer-position', n: 'Envoyer où je suis', a: 'envoyer-position', mots: 'position gps coordonnées' };
 
-const TOUS: Record<Exclude<Mode, 'mission'>, Theme[]> = {
+const vers = (t: Theme): Choix => ({ p: t.p, n: t.nom, t });
+
+// ------------------------------------------------------------------ Les grandes roues
+// Demandé par Simon : peu de grandes catégories, les mêmes partout, et une roue de 3 à 7 choix. Une bulle ouvre un guide ou une roue plus précise.
+const EAU: Theme = { id: 'eau', nom: 'Eau', p: 'eau', ton: 'eau', choix: [...g('eau-trouver', 'eau-traiter', 'eau-pluie', 'puits', 'deshydratation'), { ...LIEUX, p: 'famille-carte', n: 'Eau proche' }] };
+const MANGER: Theme = { id: 'manger', nom: 'Manger', p: 'nourriture', ton: 'manger', choix: [...g('frigo', 'cuisiner', 'conserves', 'secher', 'legumes'), { p: 'journal', n: 'Repas du jour', h: '#/journal', mots: 'journal de panne quoi manger' }] };
+const CULTIVER: Theme = { id: 'cultiver', nom: 'Cultiver', p: 'i-pelle', ton: 'reserve', choix: g('potager', 'semis', 'semences') };
+const COURANT: Theme = { id: 'courant', nom: 'Courant, chaleur', p: 'energie', ton: 'courant', choix: g('couper-services', 'petit-moteur', 'electrisation', 'monoxyde', 'feu', 'tuyaux', 'hypothermie') };
+const TOILETTE: Theme = { id: 'hygiene', nom: 'Toilette', p: 'hygiene', ton: 'hygiene', choix: g('latrine', 'savon', 'biberons', 'gastro') };
+const REPERER: Theme = { id: 'reperer', nom: 'Me repérer', p: 'orientation', ton: 'savoir', choix: [{ p: 'perdu', n: 'Perdu', h: '#/guide/signaux', mots: 'égaré forêt' }, ...g('boussole', 'carte-papier', 'soleil-main'), TRAJET, VISEE, LIEUX] };
+const FORET: Theme = { id: 'foret', nom: 'Nourriture', p: 'nourriture', ton: 'manger', choix: g('plantes', 'peche', 'collet', 'cuisiner') };
+const SURVIE: Theme = { id: 'survie', nom: 'Survie', p: 'feu-abri', ton: 'feu', choix: [...g('abri', 'feu'), vers(EAU), vers(FORET), vers(REPERER), ...g('noeuds', 'abri-neige')] };
+
+/** Trop pour une roue : cette bulle ouvre la page Urgence, où tout est à un toucher. */
+const VIE: Theme = { id: 'vie', nom: 'Vie en jeu', p: 'urgence', ton: 'soins', h: '#/urgence', choix: g('rcr', 'hemorragie', 'etouffement', 'inconscient', 'crise-cardiaque', 'avc', 'allergie', 'asthme', 'choc', 'electrisation', 'surdose', 'monoxyde', 'debris') };
+const BLESSE: Theme = { id: 'blesse', nom: 'Blessé', p: 'blesse', ton: 'soins', choix: g('plaie', 'bandages', 'fracture', 'brulure', 'tete-dos', 'poitrine-ventre', 'membre-coupe') };
+const VISAGE: Theme = { id: 'visage', nom: 'Visage, peau', p: 'visage', ton: 'soins', choix: g('oeil', 'nez', 'dent', 'tique') };
+const FROID: Theme = { id: 'froid', nom: 'Froid, chaleur', p: 'gr-douleur', ton: 'soins', choix: g('hypothermie', 'engelure', 'eau-froide', 'coup-chaleur', 'deshydratation') };
+const MALADE: Theme = { id: 'malade', nom: 'Malade', p: 'etat-malade', ton: 'soins', choix: g('fievre', 'gastro', 'medicaments', 'diabete', 'convulsions', 'empoisonnement') };
+const SOIGNER: Theme = { id: 'soigner', nom: 'Soigner', p: 'soins', ton: 'soins', choix: [vers(VIE), vers(BLESSE), vers(MALADE), vers(FROID), vers(VISAGE), { p: 'doses', n: 'Carnet de doses', h: '#/famille', mots: 'dose médicament heure' }] };
+
+const MOTEURS: Theme = { id: 'moteurs', nom: 'Auto, moteurs', p: 'auto-theme', ton: 'outil', choix: g('auto', 'auto-panne', 'crevaison', 'petit-moteur', 'scie-chaine') };
+const BATIMENT: Theme = { id: 'batiment', nom: 'Maison', p: 'accueil', ton: 'outil', choix: g('toit', 'charpente', 'tuyaux', 'couper-services', 'digue', 'air-propre') };
+const REPARER: Theme = { id: 'reparer', nom: 'Entretenir, réparer', p: 'reparation', ton: 'outil', choix: [{ ...g('coudre')[0]!, n: 'Tissu' }, { ...g('affuter')[0]!, n: 'Lame' }, { ...MODES_EMPLOI, p: 'i-walkie', n: 'Électronique' }, vers(MOTEURS), vers(BATIMENT), ...g('fabriquer')] };
+const MAISON: Theme = { id: 'maison', nom: 'À la maison', p: 'accueil', ton: 'savoir', choix: [vers(EAU), vers(MANGER), vers(COURANT), vers(TOILETTE), vers(CULTIVER), { p: 'sinistres', n: 'Sinistres', h: '#/sinistres', mots: 'feu inondation tempête' }] };
+/** Les mêmes roues, mises à plat dans la page Chercher. */
+export const GROUPES: Theme[] = [SURVIE, SOIGNER, REPARER, MAISON];
+
+const MARCHER: Theme = { id: 'marcher', nom: 'Marcher', p: 'marcher', ton: 'reserve', choix: [
+  { p: 'marche', n: 'Combien de temps', h: '#/outils/marche', mots: 'durée à pied' }, { p: 'demi-tour', n: 'Avant la noirceur', h: '#/outils/demi-tour', mots: 'demi-tour coucher soleil' }, { p: 'pente', n: 'Pente', h: '#/outils/pente', mots: 'avalanche inclinaison' }, A_PIED, TRAJET] };
+const SIGNALER: Theme = { id: 'signaler', nom: 'À l’aide', p: 'sirene', ton: 'soins', choix: [
+  { p: 'lampe-sos', n: 'Lampe SOS', a: 'lampe', v: 'sos' }, { p: 'sifflet', n: 'Sifflet', a: 'sifflet' }, { p: 'lumiere', n: 'Lampe', a: 'lampe', v: 'fixe' }, JE_SUIS, ...g('signaux')] };
+const RESERVES: Theme = { id: 'inventaire', nom: 'Réserves', p: 'reserve', ton: 'reserve', h: '#/inventaire', mots: 'inventaire nourriture eau calories' };
+
+/** Survie, Soigner et Réparer restent au même endroit, sur le dernier rang. */
+export const THEMES: Record<Mode, Theme[]> = {
   preparation: [
-    { id: 'inventaire', nom: 'Réserves', p: 'reserve', ton: 'reserve', h: '#/inventaire', mots: 'inventaire nourriture eau calories' },
-    { id: 'sacs', nom: 'Mes sacs', p: 'sacs', ton: 'route', h: '#/sacs' },
+    RESERVES, { id: 'sacs', nom: 'Mes sacs', p: 'sacs', ton: 'route', h: '#/sacs' },
     { id: 'famille', nom: 'Famille', p: 'famille', ton: 'lien', choix: [
-      { p: 'qui-vit-ici', n: 'Qui vit ici', h: '#/famille', mots: 'ma famille enfants âges besoins' }, PLAN, { p: 'partager', n: 'Partager mon setup', h: '#/proches/envoyer', mots: 'qr messenger conjointe' },
+      { p: 'qui-vit-ici', n: 'Qui vit ici', h: '#/famille', mots: 'ma famille enfants âges besoins' }, PLAN, { p: 'papiers', n: 'Papiers', h: '#/coffre', mots: 'coffre passeport identité documents mot de passe' }, { p: 'partager', n: 'Partager mon setup', h: '#/proches/envoyer', mots: 'qr messenger conjointe' },
       { p: 'etat-ok', n: 'Mes nouvelles', h: '#/proches/etat', mots: 'mon état statut position auto partager ma position' }, { p: 'fiche', n: 'Ma fiche', h: '#/fiche', mots: 'fiche médicale groupe sanguin allergies' }, { p: 'appel', n: 'Faire l’appel', h: '#/proches/appel', mots: 'état de tout le monde comment vas-tu groupe' }] },
-    { id: 'papiers', nom: 'Papiers', p: 'papiers', ton: 'papier', h: '#/coffre', mots: 'coffre passeport identité documents mot de passe' },
     { id: 'cartes', nom: 'Cartes', p: 'carte', ton: 'eau', choix: [
       { p: 'zones', n: 'Télécharger', h: '#/carte/zones', mots: 'carte hors ligne zone' }, { p: 'ajouter', n: 'Ajouter un point', h: '#/carte/ajouter' }, ROUTE, LIEUX, TRAJET] },
     { id: 'radio', nom: 'Radio', p: 'radio', ton: 'lien', choix: [
       { p: 'communication', n: 'Jumeler ma radio', h: '#/messages', mots: 'meshcore companion' }, MODES_EMPLOI, { p: 'meteo', n: 'Postes et météo', h: '#/radio', mots: 'am fm fréquences prévisions' }, { ...PLAN, p: 'journal', n: 'Heures de radio', mots: 'rendez-vous radio canal' }] },
-    { id: 'apprendre', nom: 'Apprendre', p: 'apprendre', ton: 'savoir', h: '#/guides', mots: 'guides livres lire' },
-    { id: 'pratiquer', nom: 'Pratiquer', p: 'pratiquer', ton: 'soins', choix: g('rcr', 'hemorragie', 'feu', 'noeuds', 'boussole', 'fabriquer') },
-    { id: 'entretenir', nom: 'Entretenir', p: 'entretenir', ton: 'outil', choix: g('petit-moteur', 'scie-chaine', 'affuter', 'charpente', 'coudre') },
+    MAISON, SURVIE, SOIGNER, REPARER,
   ],
-  panne: [
-    { id: 'eau', nom: 'Eau', p: 'eau', ton: 'eau', choix: [...g('eau-trouver', 'eau-traiter', 'eau-pluie', 'deshydratation'), { p: 'mon-eau', n: 'Mon eau', h: '#/inventaire' }] },
-    { id: 'manger', nom: 'Manger', p: 'nourriture', ton: 'manger', choix: [...g('frigo', 'cuisiner', 'conserves', 'legumes'), { p: 'journal', n: 'Repas du jour', h: '#/journal', mots: 'journal de panne quoi manger' }] },
-    { id: 'chaleur', nom: 'Chaleur', p: 'chaleur', ton: 'feu', choix: g('feu', 'tuyaux', 'monoxyde', 'hypothermie') },
-    { id: 'courant', nom: 'Courant', p: 'energie', ton: 'courant', choix: [...g('couper-services', 'monoxyde', 'petit-moteur', 'electrisation'), MODES_EMPLOI] },
-    { id: 'hygiene', nom: 'Toilette', p: 'hygiene', ton: 'hygiene', choix: g('latrine', 'savon', 'biberons', 'gastro') },
-    { id: 'soigner', nom: 'Soigner', p: 'soins', ton: 'soins', choix: [...g('fievre', 'gastro', 'plaie', 'medicaments'), { p: 'doses', n: 'Carnet de doses', h: '#/famille', mots: 'dose médicament heure' }] },
-    { id: 'reparer', nom: 'Réparer', p: 'reparation', ton: 'outil', choix: g('toit', 'charpente', 'petit-moteur', 'auto-panne', 'scie-chaine', 'coudre') },
-    { id: 'reserves', nom: 'Réserves', p: 'reserve', ton: 'reserve', h: '#/inventaire' },
-    { id: 'nouvelles', nom: 'Météo, radio', p: 'radio', ton: 'lien', h: '#/radio' },
-  ],
+  panne: [EAU, MANGER, COURANT, TOILETTE, RESERVES, { id: 'nouvelles', nom: 'Météo, radio', p: 'radio', ton: 'lien', h: '#/radio' }, SURVIE, SOIGNER, REPARER],
   bugout: [
     { id: 'partir', nom: 'Partir', p: 'bugout', ton: 'route', choix: [{ p: 'liste', n: 'Quoi emporter', h: '#/listes/bugout', mots: 'liste départ checklist' }, SACS, ...g('couper-services'), PLAN, { p: 'papiers', n: 'Mes papiers', h: '#/coffre', mots: 'coffre' }, LIEUX] },
-    { id: 'reperer', nom: 'Me repérer', p: 'orientation', ton: 'savoir', choix: [{ p: 'perdu', n: 'Perdu', h: '#/guide/signaux', mots: 'égaré forêt' }, ...g('boussole', 'carte-papier'), TRAJET, VISEE, LIEUX] },
-    { id: 'marcher', nom: 'Marcher', p: 'marcher', ton: 'reserve', choix: [
-      { p: 'marche', n: 'Combien de temps', h: '#/outils/marche', mots: 'durée à pied' }, { p: 'demi-tour', n: 'Avant la noirceur', h: '#/outils/demi-tour', mots: 'demi-tour coucher soleil' }, { p: 'pente', n: 'Pente', h: '#/outils/pente', mots: 'avalanche inclinaison' }, A_PIED, TRAJET] },
-    { id: 'eau', nom: 'Eau', p: 'eau', ton: 'eau', choix: [...g('eau-trouver', 'eau-traiter', 'eau-pluie', 'deshydratation'), { ...LIEUX, p: 'famille-carte', n: 'Eau proche' }] },
-    { id: 'abri', nom: 'Feu, abri', p: 'feu-abri', ton: 'feu', choix: g('feu', 'abri', 'abri-neige', 'noeuds', 'hypothermie') },
-    { id: 'manger', nom: 'Manger', p: 'nourriture', ton: 'manger', choix: [{ ...SACS, n: 'Dans mes sacs' }, ...g('plantes', 'peche', 'collet', 'cuisiner')] },
-    { id: 'soigner', nom: 'Soigner', p: 'soins', ton: 'soins', choix: g('plaie', 'bandages', 'fracture', 'engelure', 'brulure', 'tique') },
-    { id: 'signaler', nom: 'À l’aide', p: 'sirene', ton: 'soins', choix: [
-      { p: 'lampe-sos', n: 'Lampe SOS', a: 'lampe', v: 'sos' }, { p: 'sifflet', n: 'Sifflet', a: 'sifflet' }, { p: 'lumiere', n: 'Lampe', a: 'lampe', v: 'fixe' }, JE_SUIS, ...g('signaux')] },
+    REPERER, MARCHER, EAU, SIGNALER,
     { id: 'auto', nom: 'Auto', p: 'auto-theme', ton: 'outil', choix: [ROUTE, VEHICULES, ...g('auto', 'crevaison', 'auto-panne'), { ...LIEUX, n: 'Essence, garage' }] },
+    SURVIE, SOIGNER, REPARER,
   ],
+  // En mission, l'écran porte déjà la direction, les autres et les dangers : six carreaux suffisent.
+  mission: [REPERER, MARCHER, SIGNALER, SURVIE, SOIGNER, EAU],
 };
-/** En mission, l'écran porte déjà la direction, les autres et les dangers : six carreaux suffisent. */
-export const THEMES: Record<Mode, Theme[]> = { ...TOUS, mission: [
-  { id: 'soigner', nom: 'Soigner', p: 'soins', ton: 'soins', choix: g('hemorragie', 'plaie', 'fracture', 'tete-dos', 'hypothermie', 'bandages') },
-  ...(['reperer', 'signaler', 'marcher', 'abri', 'eau'] as const).map((i) => TOUS.bugout.find((t) => t.id === i)!),
-] };
+/** Toutes les roues, celles du dedans comprises. */
+const dedans = (l: Theme[]): Theme[] => l.flatMap((t) => [t, ...dedans((t.choix ?? []).flatMap((c) => c.t ?? []))]);
 /** Dans la barre du bas, donc à portée dans les trois situations. */
 export const CONTACT: Theme = { id: 'contact', nom: 'Contact', p: 'communication', ton: 'lien', choix: [
   { p: 'meshcore', n: 'Au loin, MeshCore', h: '#/messages', mots: 'messages radio' }, { p: 'bluetooth', n: 'Tout près, bitchat', h: '#/messages/proches', mots: 'messages bluetooth' },
   JE_SUIS, PROCHES, { p: 'etat-ok', n: 'Mon état', h: '#/proches/etat', mots: 'statut malade blessé besoin d’aide nouvelles' }, { p: 'radio', n: 'Radio, météo', h: '#/radio' }] };
-export const leTheme = (m: Mode, id?: string) => (id === 'contact' ? CONTACT : THEMES[m].find((t) => t.id === id));
+export const leTheme = (m: Mode, id?: string) => (id === 'contact' ? CONTACT : [...dedans(THEMES[m]), ...dedans(GROUPES)].find((t) => t.id === id && !t.h));
+/** Ce qu'une bulle ouvre : une page, ou la roue du dessous dans la même situation. */
+export const lien = (c: Choix, m: Mode) => c.h ?? (c.t ? c.t.h ?? `#/${m}/${c.t.id}` : undefined);
 
 /** Outils du cell, sur leur page. */
-export const OUTILS: Choix[] = [...THEMES.bugout.find((t) => t.id === 'marcher')!.choix!, VISEE, { p: 'pluie', n: 'Pluie du toit', h: '#/outils/pluie', mots: 'eau de pluie litres calcul' }];
+export const OUTILS: Choix[] = [...MARCHER.choix!, VISEE, { p: 'pluie', n: 'Pluie du toit', h: '#/outils/pluie', mots: 'eau de pluie litres calcul' }];
 
 export const PICTO_CAT: Record<Categorie, [Picto, Ton]> = {
   soins: ['soins', 'soins'], sinistres: ['sinistres', 'feu'], eau: ['eau', 'eau'], nourriture: ['nourriture', 'manger'], chaleur: ['abri', 'feu'], energie: ['energie', 'courant'], reparation: ['reparation', 'outil'], hygiene: ['toilette', 'hygiene'], orientation: ['orientation', 'savoir'],
 };
-/** Trente-six soins d'un coup, c'est trop : on les range par ce qu'on voit. Ce qui n'est pas nommé suit sous « Autres ». */
-export const RANGS: Partial<Record<Categorie, [string, IdGuide[]][]>> = {
-  soins: [
-    ['La vie est en jeu', ['rcr', 'hemorragie', 'etouffement', 'inconscient', 'crise-cardiaque', 'avc', 'allergie', 'asthme', 'choc', 'electrisation', 'surdose', 'monoxyde']],
-    ['Blessé', ['plaie', 'bandages', 'fracture', 'brulure', 'tete-dos', 'poitrine-ventre', 'membre-coupe', 'debris']],
-    ['Visage et peau', ['oeil', 'nez', 'dent', 'tique']],
-    ['Froid, chaleur, soif', ['hypothermie', 'engelure', 'eau-froide', 'coup-chaleur', 'deshydratation']],
-    ['Malade', ['fievre', 'gastro', 'medicaments', 'diabete', 'convulsions', 'empoisonnement']],
-  ],
-  nourriture: [
-    ['Pendant la panne', ['frigo', 'cuisiner']], ['Garder longtemps', ['conserves', 'legumes', 'secher']], ['Cultiver', ['potager', 'semis', 'semences']], ['En forêt', ['plantes', 'peche', 'collet']],
-  ],
-  reparation: [
-    ['Maison', ['couper-services', 'tuyaux', 'toit', 'charpente', 'digue', 'air-propre']], ['Auto et moteurs', ['auto', 'auto-panne', 'crevaison', 'petit-moteur', 'scie-chaine']], ['Équipement', ['affuter', 'coudre', 'noeuds', 'fabriquer']],
-  ],
-};
+/** Une grande roue mise à plat : ses guides, puis ceux de chaque roue du dedans. Un guide n'y est qu'une fois. */
+export function rangsDe(t: Theme): [string, Choix[]][] {
+  const vus = new Set<string>(), guides = (x: Theme) => (x.choix ?? []).map((c) => (c.p === 'perdu' ? g('signaux')[0]! : c)).filter((c) => c.h?.startsWith('#/guide/') && !vus.has(c.h) && vus.add(c.h));
+  return ([['', guides(t)], ...(t.choix ?? []).flatMap((c) => (c.t ? [[c.t.nom, guides(c.t)] as [string, Choix[]]] : []))] as [string, Choix[]][]).filter((x) => x[1].length);
+}
 /** Pages de l'app que la recherche doit trouver, sans doublon. */
-export const PAGES: Choix[] = [...new Map((([...Object.values(THEMES).flat(), CONTACT].flatMap((t) => [...(t.h ? [{ p: t.p, n: t.nom, h: t.h, mots: t.mots }] : []), ...(t.choix ?? [])]).concat(OUTILS, { p: 'signal', n: 'Signal secret', h: '#/proches/signal', mots: 'compromis contrainte forcé mots convenus code' }, { p: 'mission', n: 'En mission', h: '#/mission', mots: 'eta point de contrôle demi-tour danger rentrer' }, { p: 'annoncer', n: 'Annoncer où je vais', h: '#/intention', mots: 'intention mission carte symbole fouiller occuper retour meshcore' })
+export const PAGES: Choix[] = [...new Map((([...dedans([...Object.values(THEMES).flat(), ...GROUPES]), CONTACT].flatMap((t) => [...(t.h ? [{ p: t.p, n: t.nom, h: t.h, mots: t.mots }] : []), ...(t.choix ?? [])]).concat(OUTILS, { p: 'signal', n: 'Signal secret', h: '#/proches/signal', mots: 'compromis contrainte forcé mots convenus code' }, { p: 'mission', n: 'En mission', h: '#/mission', mots: 'eta point de contrôle demi-tour danger rentrer' }, { p: 'annoncer', n: 'Annoncer où je vais', h: '#/intention', mots: 'intention mission carte symbole fouiller occuper retour meshcore' })
   .filter((c) => c.h && !c.h.startsWith('#/guide'))) as Choix[]).reverse().map((c) => [c.h!, c])).values()];

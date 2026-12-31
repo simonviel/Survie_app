@@ -393,9 +393,13 @@ input[type='time'] { width: 100%; min-height: 3rem; }
 .pastille-roue { display: grid; justify-items: center; gap: .3rem; width: 7rem; padding: 0; border: 0; background: none; color: var(--texte); text-align: center; text-decoration: none; font: 600 1.15rem/1.05 var(--condense); } .pastille-roue:active { background: none; }
 .pastille-roue i { position: relative; display: grid; place-items: center; width: 5.5rem; height: 5.5rem; border-radius: 50%; background: var(--pf); color: var(--sur, #fff); box-shadow: 0 0 0 5px var(--fond); } .pastille-roue .pastille { position: absolute; top: -.2rem; right: -.2rem; }
 .pastille-roue span { padding: 0 .25rem; background: var(--fond); border-radius: 4px; }
+/* Une bulle à double contour ouvre une autre roue. */
+.pastille-roue.mene i { box-shadow: 0 0 0 4px var(--fond), 0 0 0 7px var(--pf); }
+/* Sept choix : bulles un peu plus petites, roue un peu plus haute. */
+.n7 { --r: 10.8rem; height: 32rem; } .n7 .pastille-roue { width: 6rem; font-size: 1.05rem; } .n7 .pastille-roue i { width: 4.5rem; height: 4.5rem; } .n7 .pastille-roue .picto { width: 2.8rem; height: 2.8rem; } .n7.cercle { --rx: min(var(--r), 50vw - 3.2rem); }
 .pastille-roue[aria-pressed='true'] i { box-shadow: 0 0 0 5px var(--accent); }
 @media (prefers-reduced-motion: no-preference) { .cercle { animation: ouvrir .16s ease-out; } @keyframes ouvrir { from { transform: scale(.7); opacity: 0; } } }
-@media (max-height: 700px) { .cercle { --r: 7.4rem; height: 23rem; } .pastille-roue i { width: 4.2rem; height: 4.2rem; } .moyeu { width: 6rem; height: 6rem; } }
+@media (max-height: 700px) { .cercle { --r: 7.4rem; height: 23rem; } .pastille-roue i { width: 4.2rem; height: 4.2rem; } .moyeu { width: 6rem; height: 6rem; } .n7 { --r: 8.6rem; height: 25rem; } .n7 .pastille-roue i { width: 3.6rem; height: 3.6rem; } .n7 .pastille-roue .picto { width: 2.3rem; height: 2.3rem; } }
 .chrono-haut { display: flex; align-items: center; justify-content: space-between; gap: .75rem; } .chrono-haut button { flex: none; min-height: 2.75rem; padding: .3rem .8rem; font-size: 1rem; }
 .trois-jauges { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; } .trois-jauges li { display: block; } .trois-jauges span, .trois-jauges b { display: block; } .trois-jauges span { font-size: .9rem; color: var(--doux); } .trois-jauges i { display: block; margin-top: .3rem; height: 7px; }
 .chrono > .ligne { margin-top: .3rem !important; padding: .2rem 0; } #vue > .chrono + .suite { margin-top: .5rem; }
