@@ -123,6 +123,24 @@ export function degager(p: Pos, haut: number) {
   const r = carte.getContainer().getBoundingClientRect(), y = carte.project([p.lon, p.lat]).y, libre = haut - r.top;
   if (libre > 90 && y > libre - 30) { suivre = false; carte.panBy([0, y - libre / 2 - 20], { duration: 300 }); }
 }
+/** Épingle de l'endroit montré. Elle reste quand on ferme le menu; la toucher le rouvre. */
+let epingle: Marker | null = null;
+export function poserEpingle(p: Pos | null, svg = '', nom = '', f?: () => void) {
+  epingle?.remove(); epingle = null;
+  if (!carte || !p) return;
+  const b = document.createElement('button');
+  b.className = 'epingle'; b.setAttribute('aria-label', nom || 'Endroit choisi'); b.innerHTML = `<svg viewBox="0 0 48 62" aria-hidden="true"><path d="M24 60C20 48 4 38 4 23a20 20 0 0 1 40 0C44 38 28 48 24 60z"/></svg><i>${svg}</i>`;
+  b.addEventListener('click', (e) => { e.stopPropagation(); f?.(); });
+  epingle = new Marker({ element: b, anchor: 'bottom' }).setLngLat([p.lon, p.lat]).addTo(carte);
+}
+/** Montre l'endroit et la personne ensemble, dans ce qui reste au-dessus d'un menu qui commence à `haut` (pixels de l'écran). */
+export function cadrerLieu(p: Pos, haut: number) {
+  if (!carte) return;
+  suivre = false; cadre = null;
+  const f = gps.fix, r = carte.getContainer().getBoundingClientRect(), bas = Math.max(0, r.bottom - haut), libre = r.height - bas;
+  if (f && libre > 170) carte.fitBounds(new LngLatBounds([Math.min(p.lon, f.lon), Math.min(p.lat, f.lat)], [Math.max(p.lon, f.lon), Math.max(p.lat, f.lat)]), { padding: { top: 84, left: 40, right: 84, bottom: bas + 28 }, maxZoom: 16, bearing: 0, animate: false });
+  else carte.jumpTo({ center: [p.lon, p.lat], zoom: 14 });
+}
 export function allerA(p: Pos) { suivre = false; carte?.jumpTo({ center: [p.lon, p.lat], zoom: Math.max(13, carte.getZoom()) }); }
 /** Resserre la vue jusqu'à ce que la zone visible entre dans la limite avec tout le détail. */
 export function rapprocher() { while (carte && planifier(visible()).zoom < ZOOM_MAX) carte.jumpTo({ zoom: carte.getZoom() + 0.25 }); }

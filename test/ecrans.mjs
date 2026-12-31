@@ -180,7 +180,7 @@ try {
   await va('#/proches/etat'); await clic('[data-a="position-stop"]'); await att(1500);
   // Intentions : la mienne part, Alex la voit, puis la sienne arrive sur ma carte.
   await va('#/intention'); verifier('intention : l’endroit d’abord', /À quel endroit/.test(await texte()));
-  await p.evaluate(() => { location.hash = '#/carte/voir/45.51000,-73.57000'; }); await att(900); await clic('#feuille a[href*="intention"]'); await att(300);
+  await p.evaluate(() => { location.hash = '#/carte/voir/45.51000,-73.57000'; }); await att(900); await clic('#feuille summary'); await clic('#feuille a[href*="intention"]'); await att(300);
   await p.$eval('.mission input[value=fouiller]', (e) => e.click()); await p.type('#intention [name=nom]', 'École');
   await p.$eval('#intention', (f) => { const d = new Date(Date.now() + 864e5), z = (n) => String(n).padStart(2, '0'); f.jour.value = `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; f.debut.value = '17:00'; f.fin.value = '19:00'; f.retour.value = '21:00'; f.nom.dispatchEvent(new Event('input', { bubbles: true })); });
   const demain = await p.evaluate(() => new Date(Date.now() + 864e5).getDate()), /* le jour de l’écran, pas celui de la machine d’essai */ attendu = `🎯 Fouiller : École, 45.51000, -73.57000, le ${demain} entre 17 h et 19 h, retour le ${demain} à 21 h #`;
@@ -280,7 +280,10 @@ try {
   await clic('[data-a="partager-app"]'); await att(300); await photo('22-partage'); await clic('[data-a="partager-lien"]'); await att(200);
   verifier('lien de l’app partagé', /Survie_app\/raw\/apk\/survie\.apk\n/.test(await p.evaluate(() => window.partage))); await clic('[data-a="fermer"]');
   await va('#/lieux'); await att(700); verifier('lieux utiles tirés de la carte', /Hôpital et CLSC\s*Hôpital\s*(6|7)\d0 m au nord-ouest/.test(await texte())); await photo('14-lieux');
-  await clic('#lieux a[href*="voir"]'); await att(1200); verifier('lieu ouvert sur la carte', (await p.$eval('#point input[name=nom]', (e) => e.value)) === 'Hôpital'); await photo('14b-lieu');
+  await clic('#lieux a[href*="voir"]'); await att(1200); verifier('lieu ouvert sur la carte', (await p.$eval('#feuille h2', (e) => e.textContent)) === 'Hôpital'); await photo('14b-lieu');
+  { const v = await p.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), f = r('#feuille'), e = r('.epingle'), m = r('.moi'); return { h: f.height, e: e.bottom <= f.top && e.top >= 50, m: m.bottom <= f.top && m.top >= 50, x: [e.left, e.right, m.left, m.right] }; }); verifier('lieu : épingle et moi visibles au-dessus d’un petit menu', v.h < 340 && v.e && v.m && v.x.every((x) => x >= 0 && x <= 390), JSON.stringify(v)); }
+  await clic('[data-a="fermer"]'); verifier('menu fermé : l’épingle reste', !!(await p.$('.epingle'))); await clic('.epingle'); verifier('épingle touchée : le menu revient', /Y aller[\s\S]*Enregistrer/.test(await p.$eval('#feuille', (e) => e.innerText)));
+  await clic('[data-a="lieu-garder"]'); await att(300); verifier('lieu enregistré : le nom remplace l’épingle', !(await p.$('.epingle')) && await p.evaluate(() => [...document.querySelectorAll('.marque')].some((m) => m.textContent === 'Hôpital'))); await clic('#feuille summary'); await clic('[data-a="effacer-point"]'); await clic('[data-a="effacer-point"]'); await att(200);
   // Marche de 330 m vers le nord, puis retour demandé.
   await va('#/trajet'); await clic('[data-a="trajet-debut"]');
   for (let i = 1; i <= 6; i++) { await p.setGeolocation({ latitude: 45.5017 + i * 0.0005, longitude: -73.5673, accuracy: 8 }); await att(350); }
@@ -513,7 +516,7 @@ try {
   await va('#/bugout'); await va('#/carte'); await att(1500); await photo('9-carte-jour'); await clic('[data-a="zones"]'); await photo('9a-zones'); await clic('[data-a="fermer"]'); await p.evaluate(() => { location.hash = '#/carte/voir/45.53,-73.60'; }); await att(1500); await photo('9b-detail'); await va('#/bugout'); await photo('10-bugout');
   await va('#/inventaire/maison'); verifier('inventaire gardé après redémarrage', /Chili <b>/.test(await texte()) && /8,5/.test(await texte())); await photo('12-inventaire-jour'); await va('#/bugout');
   verifier('destination affichée', /Chalet/.test(await texte()));
-  await p.evaluate(() => { location.hash = '#/carte/voir/45.53,-73.60'; }); await att(900); await p.type('#point input[name=nom]', 'Est'); await p.$eval('#point button.principal', (e) => e.click()); await att(400);
+  await p.evaluate(() => { location.hash = '#/carte/voir/45.53,-73.60'; }); await att(900); await clic('[data-a="lieu-nommer"]'); await p.type('#point input[name=nom]', 'Est'); await p.$eval('#point button.principal', (e) => e.click()); await att(400);
   await va('#/carte'); await p.evaluate(() => [...document.querySelectorAll('.marque')].find((m) => m.textContent === 'Est').click()); await clic('[data-a="destination"]'); await va('#/bugout');
   const tourner = (a) => p.evaluate((x) => { const e = new Event('deviceorientationabsolute'); Object.defineProperty(e, 'alpha', { value: x }); dispatchEvent(e); }, a);
   await p.evaluate(() => { window.__b = document.querySelector('.ici button'); });

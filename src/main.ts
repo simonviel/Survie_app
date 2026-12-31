@@ -550,7 +550,7 @@ async function chercherLieux() {
 }
 function listeLieux(t: Trouves, c: Pos, fini: boolean): Brut {
   return html`<p class="note">Autour de ${gps.fix ? (estRecent(gps.fix) ? 'toi' : `ta position ${ilYA(gps.fix.temps)}`) : 'ta destination'}, d’après tes cartes téléchargées. Un lieu peut être fermé ou avoir déménagé.${fini ? '' : ' Recherche…'}</p>
-    ${GENRES_LIEUX.map((g) => { const l = t.get(g.id)!; return html`<section class="phase"><h2>${g.nom}</h2>${g.note ? html`<p class="note">${g.note}</p>` : ''}${l.length ? html`<ul class="liste">${l.map((x) => html`<li><a class="ligne" href="#/carte/voir/${x.lat.toFixed(6)},${x.lon.toFixed(6)}/${encodeURIComponent((x.nom || g.nom).slice(0, 40))}/${x.genre === 'eau' ? 'eau' : 'autre'}"><span><b>${x.nom || 'Sans nom'}</b><small>${fmtDistance(x.metres)} au ${direction(cap(c, x))}</small></span>${ico('suite')}</a></li>`)}</ul>` : html`<p>${fini ? 'Rien dans tes cartes.' : '…'}</p>`}</section>`; })}`;
+    ${GENRES_LIEUX.map((g) => { const l = t.get(g.id)!; return html`<section class="phase"><h2>${g.nom}</h2>${g.note ? html`<p class="note">${g.note}</p>` : ''}${l.length ? html`<ul class="liste">${l.map((x) => html`<li><a class="ligne" href="#/carte/voir/${x.lat.toFixed(6)},${x.lon.toFixed(6)}/${encodeURIComponent((x.nom || g.nom).slice(0, 40))}/${x.genre}"><span><b>${x.nom || 'Sans nom'}</b><small>${fmtDistance(x.metres)} au ${direction(cap(c, x))}</small></span>${ico('suite')}</a></li>`)}</ul>` : html`<p>${fini ? 'Rien dans tes cartes.' : '…'}</p>`}</section>`; })}`;
 }
 
 // ------------------------------------------------------------------ Trajet
@@ -1238,13 +1238,13 @@ async function montrerCarte(sous?: string, arg?: string, nom?: string, genre?: s
   await ui.creerCarte($('#carte'), mode !== 'bugout', (p) => { if (route()[1] === 'annoncer') aller(`#/intention/${p.lat.toFixed(5)},${p.lon.toFixed(5)}`); else feuillePoint(p); }, majBarre);
   marquer();
   if (sous === 'route' || (guidageActif() && !sous)) { ouvrirRoute(ui, arg, nom); return; }
-  quitterRoute();
+  quitterRoute(); if (sous !== 'voir') ui.poserEpingle(null);
   if (sous === 'zones') feuilleZones();
   else if (sous === 'ajouter') avis('Garde le doigt appuyé sur la carte pour placer le point.');
   else if (sous === 'annoncer') avis('Garde le doigt appuyé à l’endroit où tu vas.');
   else if (sous === 'intention' && arg) { const v = lesIntentions().find((x) => x.cle === arg); if (v) ui.allerA(v.pos); feuilleIntention(arg); }
   else if (sous === 'danger' && arg) { const d = recus().find((x) => x.cle === arg); if (d) ui.allerA(d.pos); feuilleDanger(arg); }
-  else if (sous === 'voir' && arg) { const [lat, lon] = arg.split(',').map(Number); ui.allerA({ lat, lon }); feuillePoint({ lat, lon, ...(genre ? { nom, genre: genre as Genre } : {}) }); }
+  else if (sous === 'voir' && arg) { const [lat, lon] = arg.split(',').map(Number); montrerLieu({ lat, lon }, nom, genre); }
   else if (sous === 'trajet') { const t = (arg === 'cours' ? trace.points : trace.gardes.find((x) => x.id === arg)?.points) ?? []; ui.poserChemin(t); if (t.length) ui.cadrer([Math.min(...t.map((p) => p[2])), Math.min(...t.map((p) => p[1])), Math.max(...t.map((p) => p[2])), Math.max(...t.map((p) => p[1]))]); }
   $('#vue').innerHTML = html`<div class="outils"><button class="rond" data-a="centrer" aria-label="Me localiser">${ico('position')}</button><button class="rond" data-a="point-ici" aria-label="Ajouter un point à ma position">${ico('point')}</button><button class="rond" data-a="zones" aria-label="Cartes hors ligne">${ico('telecharger')}</button></div><div class="barre" id="barre"></div>`.s;
   majBarre();
@@ -1281,6 +1281,20 @@ function feuillePartage() {
     <svg class="qr" viewBox="0 0 ${QR.cote} ${QR.cote}" role="img" aria-label="Code QR du lien" shape-rendering="crispEdges"><path d="${QR.trace}"/></svg>
     <p class="note">Il lui faut du réseau pour télécharger, environ 50 Mo. L’adresse montre le nom du compte GitHub, simonviel. Le lien ne marche pas sur un iPhone.</p>`);
 }
+const PICTO_LIEU: Record<string, Picto> = { soins: 'soins', pharmacie: 'gr-pharmacie', eau: 'eau', epicerie: 'nourriture', essence: 'i-essence', refuge: 'refuge', secours: 'sirene', danger: 'gr-danger' };
+const hautFeuille = () => ($('#feuille').hidden ? innerHeight : $('#feuille').getBoundingClientRect().top);
+/** Un endroit venu d'une liste ou d'un message : épingle, toi et lui sur la même vue, et un petit menu. */
+function montrerLieu(p: Pos, nom = '', genre = '') {
+  const garde = points.find((x) => distance(x, p) < 2), ouvrir = () => { if (garde) feuillePoint(garde, garde.id); else feuilleLieu(p, nom, genre); };
+  if (garde) ui!.poserEpingle(null); else ui!.poserEpingle(p, picto(PICTO_LIEU[genre] ?? 'lieux').s, nom, ouvrir);
+  ouvrir(); ui!.cadrerLieu(p, hautFeuille());
+}
+function feuilleLieu(p: Pos, nom: string, genre: string) {
+  const f = gps.fix, g: Genre = genre === 'eau' || genre === 'danger' ? genre : 'autre', xy = `${p.lat.toFixed(5)},${p.lon.toFixed(5)}`;
+  feuille(html`<h2>${nom || 'Cet endroit'}</h2><p class="note">${f ? ou(f, p) : 'Localise-toi pour voir la distance.'}</p>
+    <div class="deux y-aller"><a class="bouton principal" href="${lienRoute(p, nom)}">${picto('petites-routes')}Y aller</a><button data-a="${nom ? 'lieu-garder' : 'lieu-nommer'}" data-v="${p.lat},${p.lon}" data-n="${nom}" data-g="${g}">${ico('point')}Enregistrer</button></div>
+    <details><summary>Plus</summary><p class="note">${fmtPos(p)}</p><a class="bouton large" href="#/intention/${xy}/${encodeURIComponent(nom)}">Annoncer que j’y vais</a><button class="large" data-a="danger-ici" data-v="${p.lat},${p.lon}">Signaler un danger ici</button><a class="bouton large" href="${lienItineraire(p, nom)}">${ico('fleche')}${iphone ? 'Plans' : 'CoMaps'}</a></details>`);
+}
 function feuillePoint(p: Pos & { nom?: string; genre?: Genre }, id?: string) {
   const f = gps.fix;
   const saisie = html`<form id="point" data-id="${id ?? ''}" data-lat="${p.lat}" data-lon="${p.lon}"><fieldset><legend>Type</legend>${Object.entries(GENRES).map(([k, t]) => html`<label class="puce"><input type="radio" name="genre" value="${k}" ${(p.genre ?? (points.some((x) => x.genre === 'ralliement') ? 'autre' : 'ralliement')) === k ? 'checked' : ''}><span>${t}</span></label>`)}</fieldset>
@@ -1288,6 +1302,7 @@ function feuillePoint(p: Pos & { nom?: string; genre?: Genre }, id?: string) {
   // Un point déjà noté s'ouvre court, pour laisser voir la carte.
   feuille(html`<h2>${id ? p.nom : 'Nouveau point'}</h2><p class="note">${fmtPos(p)}${f ? ` : ${ou(f, p)}` : ''}</p>${id ? boutonItineraire(p, p.nom) : saisie}
     <a class="bouton large" href="#/intention/${p.lat.toFixed(5)},${p.lon.toFixed(5)}/${encodeURIComponent(p.nom ?? '')}">Annoncer que j’y vais</a>${id ? suiteDanger(id) : html`<button class="large" data-a="danger-ici" data-v="${p.lat},${p.lon}">Signaler un danger ici</button>`}${!id && p.nom ? boutonItineraire(p, p.nom) : ''}${id ? html`<button class="large" data-a="destination" data-v="${id}">En faire ma destination</button><details><summary>Modifier ou effacer</summary>${saisie}<button class="large" data-a="effacer-point" data-v="${id}">Effacer le point</button></details>` : ''}`);
+  if (!id) ui?.poserEpingle(p, picto('lieux').s, 'Nouveau point', () => feuillePoint(p));
   degager(p);
 }
 function feuilleContact(cle: string) {
@@ -1496,7 +1511,9 @@ const ACTIONS: Record<string, Action> = {
   'point-ici': () => { if (gps.fix) feuillePoint(gps.fix); else avis('Localise-toi d’abord, ou garde le doigt appuyé sur la carte.'); },
   zones: () => feuilleZones(),
   rapprocher: () => { ui?.rapprocher(); feuilleZones(); },
-  fermer: () => fermer(),
+  fermer: () => { fermer(); if (route()[1] !== 'voir') ui?.poserEpingle(null); },
+  'lieu-nommer': (v) => { const [lat, lon] = v.split(',').map(Number); feuillePoint({ lat, lon }); },
+  'lieu-garder': async (v, e) => { const [lat, lon] = v.split(',').map(Number), id = crypto.randomUUID(), genre = e.dataset.g as Genre; await garderPoint({ id, genre, nom: e.dataset.n || GENRES[genre], lat, lon, temps: Date.now() }); ui?.poserEpingle(null); marquer(); majBarre(); feuillePoint(points.find((x) => x.id === id)!, id); avis('Gardé sur ta carte.'); },
   'stop-dl': () => dl?.stop.abort(),
   'voir-zone': (v) => { const z = listeZones.find((q) => q.id === v); if (z) { fermer(); ui?.cadrer(z.bbox); } },
   trou: (v) => { comblerTrou(+v); $('#feuille').scrollTop = 0; },
@@ -1798,7 +1815,7 @@ document.addEventListener('submit', async (ev) => {
   else if (f.id === 'point') {
     const genre = d.genre as Genre, id = f.dataset.id || crypto.randomUUID();
     await garderPoint({ id, genre, nom: d.nom.trim() || GENRES[genre], lat: +f.dataset.lat!, lon: +f.dataset.lon!, temps: Date.now() });
-    fermer(); marquer(); majBarre();
+    ui?.poserEpingle(null); fermer(); marquer(); majBarre();
   } else if (f.id === 'composer') {
     const t = d.t.trim();
     if (!t || (onglet === 'loin' && octets(t) > radio.limite(fil))) return;
