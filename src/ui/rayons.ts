@@ -2,7 +2,7 @@ import { ALIMENTS } from '../content/aliments';
 import { USAGES } from '../content/usages';
 import { chose } from '../content/choses';
 import { MATERIEL } from '../content/materiel';
-import { GRANDS, RAYONS, rayonDe, type Rayon } from '../content/rayons';
+import { CATEGORIES, GRANDS, RAYONS, rayonDe, type Rayon } from '../content/rayons';
 import { inventaire, type Bilan, type Ligne } from '../lib/inventaire';
 import { mesureDe, totalDe } from '../lib/mesures';
 import { normaliser, presque } from '../lib/recherche';
@@ -30,6 +30,9 @@ const cases = (dans?: string) => { const l = dispo().filter((r) => !dans || r.da
 /** Tous les groupes, et ce qui manque dans chacun. `seulement` : ceux où il manque quelque chose. */
 export const grilleRayons = (b?: Bilan, seulement = false, dans?: string): Brut => grille(cases(dans).map((r) => ({ r, n: b?.manquants.filter((l) => { const x = rayonDe(l.e.id); return x.id === r.id || x.dans === r.id; }).length ?? 0 })).filter((x) => x.n || !seulement)
   .map(({ r, n }) => ({ p: r.p, n: r.nom, a: 'ajout-rayon', v: r.id, ton: r.ton, ...(n ? { info: n > 1 ? `${n} manquent` : '1 manque', alerte: true } : {}) })), 'outil');
+
+/** Les cases d'une catégorie qui servent à cette famille, et combien de choses y manquent. */
+export const casesDe = (cat: string, b?: Bilan) => { const c = CATEGORIES.find((x) => x.id === cat)!; return cases().filter((r) => c.r.includes(r.id)).map((r) => ({ r, n: b?.manquants.filter((l) => { const x = rayonDe(l.e.id); return (x.dans ?? x.id) === r.id; }).length ?? 0 })); };
 
 const accueil = (b?: Bilan) => html`${grilleRayons(b)}<button class="large" data-a="ajout-libre">Autre chose</button>`;
 

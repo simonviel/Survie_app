@@ -29,7 +29,7 @@ export const aChoisir = (m: Moyen) => choix().filter((o) => !suit(o, m) && !(m =
 const fixes = (): Objet[] => inventaire.articles.filter((a) => a.qte > 0 && a.emporte === 0).map((a) => ({ a }));
 /** Chaque chose dans une seule case. Rangée dans un sac, elle suit le sac, sauf si elle part de plus de façons que lui. */
 export const dansCase = (c: Case): Objet[] => (c === 'reste' ? [...choix(), ...fixes()].filter((o) => caseObjet(o) === 'reste' && !(o.a && inventaire.sacDe(endroit(o.a)))) : aPrendre(c).filter((o) => caseObjet(o) === c));
-export const trouver = (id: string) => [...choix(), ...fixes()].find((x) => idDe(x) === id);
+export const trouver = (id: string): Objet | undefined => { const n = id.slice(2), a = inventaire.articles.find((x) => x.id === n), sac = inventaire.contenant(n); return id.startsWith('a:') ? a && { a } : sac && { sac }; };
 
 /** Mettre une chose fixe dans une case qui part, c'est dire qu'elle se transporte. */
 const garder = (o: Objet, depart: Moyen[]) => { if (o.sac) inventaire.garderContenant({ ...o.sac, depart }, o.sac.id); else inventaire.enregistrer({ ...o.a, depart, emporte: depart.length && !o.a.emporte ? undefined : o.a.emporte }, o.a.id); };

@@ -22,7 +22,7 @@ const clic = async (s) => { await p.$eval(s, (e) => { e.scrollIntoView({ block: 
 /** Sans faire défiler : la barre du guide reste collée en haut. */
 const toucher = async (s) => { await p.$eval(s, (e) => e.click()); await att(900); };
 const ajouter = async (q, type, nom) => { await page('#/inventaire/maison'); await clic('[data-a="article"]'); await p.type('#cherche-ajout', q); await clic(`#feuille [data-v="${type}"]`); await p.$eval('#article [name=nom]', (e) => { e.value = ''; }); await p.type('#article [name=nom]', nom); await p.$eval('#article [name=qte]', (e) => { e.value = '2'; }); };
-const ouvrir = async (nom) => { await page('#/inventaire/maison'); await p.evaluate((n) => [...document.querySelectorAll('#vue [data-a=article]')].find((x) => x.innerText.includes(n)).click(), nom); await att(300); };
+const ouvrir = async (nom) => { await page('#/inventaire/maison'); await p.evaluate((n) => [...document.querySelectorAll('#vue [data-a=depart-ou]')].find((x) => x.innerText.includes(n)).click(), nom); await att(300); await clic('#feuille .bouton-fiche'); };
 const dessinee = (n) => p.$eval(`#notice .page[data-page="${n}"]`, (e) => { const c = e.querySelector('canvas'), h = e.getBoundingClientRect(); if (!c) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let k = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 90 && d[i + 3] > 0) k++; return k > 50 && h.top < innerHeight && h.bottom > 0; });
 try {
   await p.goto('http://localhost:4187/#/inventaire'); await att(800);

@@ -28,5 +28,18 @@ export const RAYONS: Rayon[] = [
   { id: 'papiers', nom: 'Papiers, argent', p: 'gr-papiers', ton: 'papier', l: [['papiers', 'Copies des papiers', 'i-papiers'], ['argent', 'Argent comptant', 'i-argent'], ['x-cles', 'Clés de rechange', 'i-cles'], ['x-lunettes', 'Lunettes de rechange', 'i-lunettes'], ['x-cadenas', 'Cadenas', 'i-cadenas'], ['x-cartes', 'Cartes papier', 'i-cartes'], ['x-crayon', 'Papier, crayon', 'i-crayon']] },
   { id: 'bebe', nom: 'Bébé', p: 'gr-bebe', ton: 'savoir', si: ['lait', 'couches'], l: [['lait', 'Lait maternisé', 'i-lait'], ['couches', 'Couches', 'i-couches'], ['x-biberon', 'Biberon, suce', 'i-biberon']] },
 ];
+/** Les sept catégories de la roue de l'inventaire (demandé par Simon : regrouper par catégorie). `r` : groupes, ou grande case. */
+export const CATEGORIES: { id: string; nom: string; p: Picto; ton: Ton; r: string[] }[] = [
+  { id: 'provisions', nom: 'Eau, nourriture', p: 'inv-provisions', ton: 'manger', r: ['eau', 'manger'] },
+  { id: 'soigner', nom: 'Soins, hygiène', p: 'gr-soins', ton: 'soins', r: ['sante', 'hygiene'] },
+  { id: 'eclairer', nom: 'Lumière, piles', p: 'gr-lumiere', ton: 'courant', r: ['lumiere'] },
+  { id: 'chaleur', nom: 'Feu, abri, vêtements', p: 'gr-feu', ton: 'feu', r: ['feu', 'abri'] },
+  { id: 'bricoler', nom: 'Outils, auto', p: 'gr-outils', ton: 'outil', r: ['outils', 'auto'] },
+  { id: 'joindre', nom: 'Radio, signaux', p: 'gr-signaux', ton: 'lien', r: ['signaux'] },
+  { id: 'garder', nom: 'Papiers, bébé', p: 'gr-papiers', ton: 'papier', r: ['papiers', 'bebe'] },
+];
+/** La grande case d'un type : « sante » pour tous les soins. */
+export const caseDuType = (type: string) => { const r = rayonDe(type); return r.dans ?? r.id; };
+export const categorieDe = (type: string) => CATEGORIES.find((c) => c.r.includes(caseDuType(type)))!;
 /** Le groupe d'un type. Les besoins particuliers de la famille n'ont pas d'image à eux; « autre-plaies » est une chose à soi, rangée dans ce groupe. */
 export const rayonDe = (type: string): Rayon => RAYONS.find((r) => r.l.some((x) => x[0] === type)) ?? RAYONS.find((r) => type === 'autre-' + r.id) ?? RAYONS.find((r) => r.id === ANCIENS[type]) ?? RAYONS.find((r) => r.id === (type.startsWith('repas-') ? 'manger' : type.startsWith('med') ? 'medicaments' : 'soins'))!;

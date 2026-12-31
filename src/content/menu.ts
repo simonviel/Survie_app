@@ -11,7 +11,7 @@ export const SITUATIONS: { id: Mode; nom: string; sous: string }[] = [
 ];
 
 /** Un bouton : une page (h) ou un geste immédiat (a). Le guide se nomme tout seul. */
-export interface Choix { p: Picto; n: string; h?: string; a?: string; v?: string; mots?: string; /** Ouvre une autre roue. */ t?: Theme }
+export interface Choix { p: Picto; n: string; h?: string; a?: string; v?: string; mots?: string; /** Sa propre couleur, si la roue en a plusieurs. */ ton?: Ton; /** Ouvre une autre roue. */ t?: Theme }
 /** Une couleur par sujet, la même partout. */
 export type Ton = 'eau' | 'manger' | 'feu' | 'courant' | 'hygiene' | 'soins' | 'outil' | 'reserve' | 'route' | 'lien' | 'savoir' | 'papier';
 export interface Theme { id: string; nom: string; p: Picto; ton: Ton; h?: string; choix?: Choix[]; mots?: string }
@@ -74,7 +74,7 @@ const MARCHER: Theme = { id: 'marcher', nom: 'Marcher', p: 'marcher', ton: 'rese
   { p: 'marche', n: 'Combien de temps', h: '#/outils/marche', mots: 'durée à pied' }, { p: 'demi-tour', n: 'Avant la noirceur', h: '#/outils/demi-tour', mots: 'demi-tour coucher soleil' }, { p: 'pente', n: 'Pente', h: '#/outils/pente', mots: 'avalanche inclinaison' }, A_PIED, TRAJET] };
 const SIGNALER: Theme = { id: 'signaler', nom: 'À l’aide', p: 'sirene', ton: 'soins', choix: [
   { p: 'lampe-sos', n: 'Lampe SOS', a: 'lampe', v: 'sos' }, { p: 'sifflet', n: 'Sifflet', a: 'sifflet' }, { p: 'lumiere', n: 'Lampe', a: 'lampe', v: 'fixe' }, JE_SUIS, ...g('signaux')] };
-const RESERVES: Theme = { id: 'inventaire', nom: 'Réserves', p: 'reserve', ton: 'reserve', h: '#/inventaire', mots: 'inventaire nourriture eau calories' };
+const RESERVES: Theme = { id: 'inventaire', nom: 'Inventaire', p: 'reserve', ton: 'reserve', h: '#/inventaire', mots: 'réserves nourriture eau calories' };
 
 /** Manger, Soigner et Entretenir restent au même endroit, sur le dernier rang. */
 export const THEMES: Record<Mode, Theme[]> = {

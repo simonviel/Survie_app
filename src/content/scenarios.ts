@@ -22,7 +22,7 @@ export const PHASES: Record<Crise, Phase[]> = {
     ] },
     { nom: 'Si ça dure', taches: [
       { id: 'p13', t: 'Protéger les tuyaux du gel', guide: 'tuyaux' },
-      { id: 'p14', t: 'Compter l’eau et la nourriture, rationner', lien: '#/inventaire' },
+      { id: 'p14', t: 'Compter l’eau et la nourriture, rationner', lien: '#/inventaire/tenir' },
       { id: 'p15', t: 'Traiter toute eau de source inconnue', guide: 'eau-traiter' },
       { id: 'p16', t: 'Organiser la toilette et les déchets', guide: 'latrine' },
       { id: 'p17', t: 'Décider à quel moment tu pars, et où' },

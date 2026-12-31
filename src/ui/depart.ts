@@ -1,13 +1,13 @@
 import type { Picto } from '../content/pictos';
 import type { Ton } from '../content/menu';
-import { rayonDe } from '../content/rayons';
+import { CATEGORIES, categorieDe, rayonDe } from '../content/rayons';
 import { aChoisir, aPrendre, CASES, caseObjet, dansCase, depart, idDe, part, trouver, type Case, type Moyen, type Objet } from '../lib/depart';
-import { endroit, inventaire, type Contenant } from '../lib/inventaire';
+import { endroit, inventaire, type Article, type Contenant } from '../lib/inventaire';
 import { entete, html, nb, type Brut } from './html';
 import { picto } from './menu';
 
 /** Partir : à pied ou en voiture, puis quoi prendre et où. Rien n'empêche de partir tout de suite. */
-interface Lien { redessiner: () => void; aller: (h: string) => void; modeBugout: () => void; ouEst: (c: Contenant) => string; feuille: (c: Brut) => void; fermer: () => void }
+interface Lien { redessiner: () => void; aller: (h: string) => void; modeBugout: () => void; ouEst: (c: Contenant) => string; feuille: (c: Brut) => void; fermer: () => void; info: (a: Article) => { t: string; alerte?: boolean }; detail: (a: Article) => Brut }
 let l: Lien;
 export const brancherDepart = (x: Lien) => { l = x; };
 
@@ -17,12 +17,16 @@ const CASE: Record<Case, [string, Picto, string]> = {
 };
 /** Les trois cases, en haut de l'inventaire et de chaque case. */
 export const cases = (ici?: Case) => html`<nav class="carreaux cases" aria-label="Ce que j’apporte">${CASES.map((c) => { const n = dansCase(c).length; return html`<a class="carreau s-${c}" href="#/depart/ranger/${c}" ${c === ici ? 'aria-current="page"' : ''}>${picto(CASE[c][1])}<b>${CASE[c][0]}</b><small>${n} ${n > 1 ? 'choses' : 'chose'}</small></a>`; })}</nav>`;
-const parSorte = (x: Objet[]) => groupes(x, (o) => (o.sac ? 'Sacs' : rayonDe(o.a.type).nom));
+/** Les mêmes catégories que la roue de l'inventaire, dans le même ordre. */
+const parSorte = (x: Objet[]) => [...(x.some((o) => o.sac) ? [['Sacs', x.filter((o) => o.sac)] as [string, Objet[]]] : []), ...CATEGORIES.map((c) => [c.nom, x.filter((o) => o.a && categorieDe(o.a.type) === c)] as [string, Objet[]]).filter((g) => g[1].length)];
+/** Une chose en image : la toucher ouvre sa petite feuille. */
+export const tuile = (o: Objet, avecEndroit = true, avecMarque = true) => { const i = image(o), n = o.a && l.info(o.a); return html`<button class="carreau ton-${i.ton}" data-a="depart-ou" data-v="${idDe(o)}">${avecMarque ? marque(o) : ''}${picto(i.p)}<b>${i.n}</b>${n && n.t ? html`<small class="${n.alerte ? 'manque' : ''}">${n.t}</small>` : ''}${avecEndroit ? html`<small>${o.sac ? l.ouEst(o.sac) || 'Endroit à noter' : inventaire.contenant(endroit(o.a))?.nom ?? ''}</small>` : ''}</button>`; };
+export const tuilesChoses = (x: Article[]) => parSorte(x.map((a) => ({ a }))).map(([n, y]) => html`<h2>${n}</h2><div class="carreaux">${y.map((o) => tuile(o, false))}</div>`);
 function vueRanger(c: Case): Brut {
   const x = dansCase(c);
   return html`${entete('Ce que j’apporte', true)}${cases(c)}<p class="note">${CASE[c][2]}</p>
     ${c === 'reste' ? '' : html`<a class="bouton principal" href="#/depart/${c}/choisir">Ajouter des choses ici</a>`}
-    ${x.length ? groupes(x, ou).map(([n, y]) => html`<h2>${n}</h2><div class="carreaux">${y.map((o) => { const i = image(o); return html`<button class="carreau ton-${i.ton}" data-a="depart-ou" data-v="${idDe(o)}">${picto(i.p)}<b>${i.n}</b>${o.a && o.a.qte > 1 ? html`<small>× ${nb(o.a.qte)}</small>` : ''}</button>`; })}</div>`) : html`<p class="vide">Rien ici.</p>`}`;
+    ${x.length ? parSorte(x).map(([n, y]) => html`<h2>${n}</h2><div class="carreaux">${y.map((o) => tuile(o, true, false))}</div>`) : html`<p class="vide">Rien ici.</p>`}`;
 }
 /** La marque à côté d'un sac ou d'une chose, là où elle est rangée. Rien si elle reste. */
 export const marque = (o: Objet) => { const c = caseObjet(o); return c === 'reste' || (o.a && inventaire.sacDe(endroit(o.a)) && !o.a.depart?.length) ? '' : html`<i class="apporte s-${c}" role="img" aria-label="${CASE[c][0]}">${picto(CASE[c][1])}</i>`; };
@@ -30,10 +34,10 @@ export const marque = (o: Objet) => { const c = caseObjet(o); return c === 'rest
 export const caseDuSac = (sac: Contenant) => { const c = caseObjet({ sac }); return html`<button class="large" data-a="depart-ou" data-v="c:${sac.id}">${picto(CASE[c][1])}En bugout : ${CASE[c][0].toLocaleLowerCase('fr')}</button>`; };
 /** Une chose touchée : où elle est rangée, et les trois cases. */
 function feuilleOu(id: string) {
-  const o = trouver(id); if (!o) return;
-  const la = caseObjet(o);
-  l.feuille(html`<h2>${image(o).n}</h2><p class="note">Rangé : ${ou(o)}</p><div class="carreaux cases">${CASES.map((c) => html`<button class="carreau s-${c} a-prendre" data-a="depart-mettre" data-v="${id}" data-c="${c}" aria-pressed="${c === la}">${picto(CASE[c][1])}<b>${CASE[c][0]}</b></button>`)}</div>
-    ${o.sac ? html`<a class="bouton large" href="#/inventaire/${o.sac.id}">Ouvrir le sac</a>` : html`<button class="large" data-a="article" data-v="${o.a.id}">Ouvrir la fiche</button>`}`);
+  const o = trouver(id); if (!o) { l.fermer(); return; }
+  const la = caseObjet(o), dansSac = o.a && inventaire.sacDe(endroit(o.a));
+  l.feuille(html`<h2 id="chose" data-v="${id}">${image(o).n}</h2>${o.a ? l.detail(o.a) : ''}<div class="reglage"><span>Rangé : ${ou(o)}</span>${o.a && inventaire.contenants.length > 1 ? html`<button data-a="deplacer" data-v="${o.a.id}">Déplacer</button>` : ''}</div>${dansSac ? html`<p class="note">Part avec ${dansSac.nom}.</p>` : ''}<div class="carreaux cases" ${dansSac ? 'hidden' : ''}>${CASES.map((c) => html`<button class="carreau s-${c} a-prendre" data-a="depart-mettre" data-v="${id}" data-c="${c}" aria-pressed="${c === la}">${picto(CASE[c][1])}<b>${CASE[c][0]}</b></button>`)}</div>
+    ${o.sac ? html`<a class="bouton large" href="#/inventaire/${o.sac.id}">Ouvrir le sac</a>` : html`<button class="large bouton-fiche" data-a="article" data-v="${o.a.id}">Ouvrir la fiche</button>`}`);
 }
 const estMoyen = (m?: string): m is Moyen => m === 'pied' || m === 'auto';
 const image = (o: Objet): { p: Picto; ton: Ton; n: string } => {
@@ -65,6 +69,8 @@ export function vueDepart(m?: string, quoi?: string): Brut {
     <div class="deux"><a class="bouton" href="#/depart/ranger/${m}">Changer la liste</a><a class="bouton" href="#/listes/bugout">Avant de sortir</a></div>
     <div class="partir"><button class="principal large" data-a="depart-partir">Partir maintenant</button></div>`;
 }
+/** La quantité vient de changer : la petite feuille le montre. */
+export const majFeuilleOu = () => { const c = document.querySelector<HTMLElement>('#feuille:not([hidden]) #chose'); if (c) feuilleOu(c.dataset.v!); };
 export const ACTIONS_DEPART: Record<string, (v: string, e: HTMLElement) => unknown> = {
   'depart-pris': (v) => { depart.prendre(v); l.redessiner(); },
   'depart-choisir': (v, e) => { depart.choisir(v, e.dataset.m as Moyen); l.redessiner(); },
