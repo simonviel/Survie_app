@@ -43,3 +43,10 @@ test('soins par problème, dans une seule grande case', () => {
   expect([...vueAjout('sante', 'maison').s.matchAll(/data-a="ajout-rayon" data-v="(\w+)"/g)].map((m) => m[1])).toEqual(['saignement', 'plaies', 'entorse', 'douleur', 'ventre', 'danger', 'medicaments', 'soins']);
   expect(trouverAjout('saignement', 'maison').s).toContain('data-v="mat-garrot"'); expect(trouverAjout('entorse', 'maison').s).toContain('data-v="x-tensor"');
 });
+test('seringue pour rincer : trouvée, et celle notée sous « Autre chose » est rangée, pas celle d’un médicament', () => {
+  for (const q of ['seringue', 'seringe', 'Seringue pour rincer', 'seringue sans aiguille']) expect(trouverAjout(q, 'maison').s, q).toContain('data-v="x-seringue"');
+  expect([rayonDe('x-seringue').id, rayonDe('x-ruban-medical').id]).toEqual(['plaies', 'saignement']);
+  const a = (nom: string, type: string) => reclasser({ id: '1', nom, type, qte: 2, dans: 's' });
+  expect(a('Seringue pour rincer', 'autre-plaies')).toEqual({ id: '1', nom: 'Seringue pour rincer', type: 'x-seringue', qte: 2, dans: 's' });
+  expect(['Seringue', 'Seringues 60 ml sans aiguille', 'Seringue à insuline', 'Seringue de dosage pour sirop', 'Seringue à graisse'].map((n) => a(n, 'autre-soins').type)).toEqual(['x-seringue', 'x-seringue', 'autre-soins', 'autre-soins', 'autre-soins']);
+});

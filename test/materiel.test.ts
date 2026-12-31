@@ -36,7 +36,7 @@ it('une trousse dans un sac : le chemin complet, l’endroit et la personne du s
 /** Quelle chose de soins sert dans quelle fiche, relu à la main d'après les étapes. Un lien ajouté ou perdu fait échouer l'essai. */
 const JUSTE: Record<string, string[]> = {
   'mat-garrot': ['hemorragie', 'membre-coupe'], 'x-hemostatique': ['hemorragie'], 'x-pression': ['hemorragie'], 'x-gaze': ['bandages', 'brulure', 'dent', 'engelure', 'hemorragie', 'membre-coupe', 'poitrine-ventre'], 'mat-gants': ['collet', 'plaie'],
-  'mat-pansement': ['plaie'], 'x-steri': ['plaie'], 'x-onguent': ['plaie'], 'x-serum': ['plaie'], 'mat-pince': ['tique'], 'x-antiseptique': [], 'x-ruban-medical': [], 'x-brulure': [], 'x-ampoule': [],
+  'mat-pansement': ['plaie'], 'x-steri': ['plaie'], 'x-onguent': ['plaie'], 'x-serum': ['plaie'], 'x-seringue': ['plaie'], 'mat-pince': ['tique'], 'x-antiseptique': [], 'x-ruban-medical': [], 'x-brulure': [], 'x-ampoule': [],
   'x-tensor': ['fracture'], 'mat-bandage': ['bandages', 'fracture'], 'mat-attelle': ['fracture'], 'x-froid': ['fracture'], 'x-ciseaux': ['bandages'],
   'mat-thermometre': ['fievre', 'frigo', 'rhume'], 'x-acetaminophene': ['fievre'], 'x-ibuprofene': ['fievre'], 'mat-aspirine': ['crise-cardiaque'], 'x-rhume': [],
   'x-nausee': [], 'x-diarrhee': [], 'x-estomac': [], 'mat-rehydratation': ['deshydratation', 'gastro'], 'x-allergie': [],

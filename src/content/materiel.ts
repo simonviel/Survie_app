@@ -10,6 +10,8 @@ export interface Materiel {
   /** Déjà un type de l'inventaire : pas besoin de l'offrir une deuxième fois. */ connu?: string;
 }
 /** Coussinet abdominal : une grande compresse épaisse. Un coussinet chauffant n'en est pas une. */
+/** Pour rincer une plaie, sans aiguille. Pas celle d'un médicament : insuline, sirop, auto-injecteur. */
+export const SERINGUE = /^seringues?\b(?!.*(insuline|avec aiguille|dos(e|age)|medicament|sirop|inject|epi|adrenaline|glucagon|naloxone|graisse))/;
 export const COUSSINET = /(cous+inet|pansement|tampon|compresse)s? (sterile?s? )?(abdo|absorbant)|\babd pads?\b|cous+inets? steriles?/;
 export const STERI = /steri ?strip|bandelettes? (de|adhesive)/;
 export const MATERIEL: Materiel[] = [
@@ -20,6 +22,7 @@ export const MATERIEL: Materiel[] = [
   { id: 'pression', nom: 'Bandage compressif', inv: /compressif|israelien/, types: ['x-pression'], geste: /serre un bandage/, connu: 'x-pression' },
   { id: 'pansement', nom: 'Petits pansements', inv: /pansements?\b(?! (compressif|hemostat|israel|pour|anti|gel|de gel|brul|ampoule|gastri))|plasteur|band ?aid/, geste: /pansement/, trousse: true },
   { id: 'onguent', nom: 'Onguent antibiotique', inv: /polysporin|onguent antibio/, types: ['x-onguent'], geste: /onguent/, trousse: true, connu: 'x-onguent' },
+  { id: 'seringue', nom: 'Seringue pour rincer', inv: SERINGUE, types: ['x-seringue'], geste: /seringue sans aiguille/, connu: 'x-seringue' },
   { id: 'serum', nom: 'Sérum physiologique', inv: /serum phys|saline/, types: ['x-serum'], geste: /serum physiologique/, connu: 'x-serum' },
   { id: 'tensor', nom: 'Bandage élastique', inv: /tensor|(bandage|bande) elastique/, types: ['x-tensor'], geste: /bandage elastique/, trousse: true, connu: 'x-tensor' },
   { id: 'froid', nom: 'Sac de froid', inv: /sac (de )?froid|ice ?pack|compresses? froide/, types: ['x-froid'], geste: /^froid|froid enveloppe/, connu: 'x-froid' },
@@ -75,7 +78,7 @@ export const materiel = (id: string) => MATERIEL.find((m) => m.id === id)!;
 
 /** Choisi à la main : un mot présent dans le texte ne suffit pas pour dire que l'objet sert. */
 export const MATERIEL_GUIDES: Partial<Record<IdGuide, string[]>> = {
-  rcr: ['dea'], hemorragie: ['hemostatique', 'compresse', 'pression', 'garrot', 'couverture'], inconscient: ['couverture'], 'crise-cardiaque': ['aspirine'], allergie: ['epinephrine'], plaie: ['gants', 'serum', 'steri', 'onguent', 'pansement'], bandages: ['ciseaux', 'bandage', 'compresse'],
+  rcr: ['dea'], hemorragie: ['hemostatique', 'compresse', 'pression', 'garrot', 'couverture'], inconscient: ['couverture'], 'crise-cardiaque': ['aspirine'], allergie: ['epinephrine'], plaie: ['gants', 'seringue', 'serum', 'steri', 'onguent', 'pansement'], bandages: ['ciseaux', 'bandage', 'compresse'],
   brulure: ['compresse'], hypothermie: ['couverture', 'bache', 'sacs-ordures'], engelure: ['compresse'], 'eau-froide': ['corde'], deshydratation: ['rehydratation'], fracture: ['attelle', 'bandage', 'froid', 'tensor'], 'tete-dos': ['couverture'],
   diabete: ['glucose'], surdose: ['naloxone'], asthme: ['pompe'], choc: ['couverture'], 'poitrine-ventre': ['compresse'], 'membre-coupe': ['garrot', 'compresse'], dent: ['compresse'], tique: ['pince', 'savon'], fievre: ['thermometre', 'fievre'], gastro: ['rehydratation', 'savon'], rhume: ['masque', 'thermometre'],
   'eau-traiter': ['rechaud', 'traitement'], 'eau-pluie': ['bache', 'traitement'], frigo: ['thermometre'], collet: ['gants'], cuisiner: ['rechaud', 'couverture'], reserves: ['ouvre-boite'], conserves: ['autoclave'],

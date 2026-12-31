@@ -148,7 +148,7 @@ export const GUIDES: Guide[] = [
     etapes: [
       'Lave tes mains. Mets des gants si tu en as.',
       'Appuie jusqu’à ce que le saignement arrête.',
-      'Rince abondamment à l’eau potable ou au sérum physiologique, plusieurs minutes. Enlève la saleté visible.',
+      'Rince abondamment à l’eau potable ou au sérum physiologique, plusieurs minutes. Une seringue sans aiguille donne un bon jet. Enlève la saleté visible.',
       'Petite coupure droite, propre et qui ne saigne plus? Assèche la peau, rapproche les bords et colle des bandelettes en travers, à 3 mm l’une de l’autre. Commence par le milieu.',
       'Mets une mince couche d’onguent antibiotique ou de vaseline si tu en as, puis couvre d’un pansement propre. Change-le chaque jour et dès qu’il est mouillé ou sale.',
       'Vérifie chaque jour : rougeur qui s’étend, chaleur, enflure, pus, douleur qui augmente ou fièvre sont des signes d’infection.',

@@ -258,6 +258,7 @@ i-onguent = m:lotion-plus
 i-antiseptique = m:spray-bottle+m:plus-thick
 i-brulure = h:burn
 i-ciseaux = g:scissors
+i-seringue = h:syringe+m:water
 i-serum = m:bottle-tonic-plus+m:water
 i-froid = m:snowflake+m:bandage
 i-acetaminophene = m:pill+m:thermometer

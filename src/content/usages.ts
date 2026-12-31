@@ -12,6 +12,7 @@ export const USAGES: Record<string, Usage> = {
   'x-onguent': { sert: 'Garder humide une petite plaie nettoyée, en couche mince.', pas: 'Une brûlure fraîche. Arrête si la peau rougit ou pique.', source: `${MAYO}, ${NHS}` },
   'x-antiseptique': { sert: 'Désinfecter une aiguille ou une pince avant de s’en servir.', pas: 'Dans la plaie : le peroxyde, l’iode et l’alcool l’irritent. Rince plutôt à l’eau.', source: `${MAYO}, ${CR}` },
   'x-serum': { sert: 'Rincer une plaie quand l’eau potable manque. L’eau du robinet fait aussi bien.', pas: 'Attendre d’en trouver pour un produit dans l’œil : rince tout de suite à l’eau du robinet, 20 minutes.', source: `Cochrane, ${MAYO}` },
+  'x-seringue': { sert: 'Chasser la saleté d’une plaie avec un jet d’eau potable, sans aiguille, une fois que ça ne saigne plus.', pas: 'Le fond d’un trou, comme un clou : rince seulement la surface. N’utilise pas la même pour deux personnes.', source: 'Manuel Merck, DAN' },
   'x-brulure': { sert: 'Couvrir une petite brûlure, après l’avoir refroidie à l’eau.', pas: 'Remplacer l’eau fraîche. Des centres de brûlés déconseillent les gels : ils refroidissent moins bien.', source: `${CR}, Réseau des brûlés de Londres` },
   'x-ampoule': { sert: 'Protéger une ampoule au pied sans la percer.', pas: 'Les cloques d’une brûlure ou d’une engelure.', source: `${MAYO}, ${CR}` },
   'mat-pince': { sert: 'Enlever une tique, une écharde ou une saleté, avec une pince désinfectée.', pas: 'Un objet planté profond : laisse-le et immobilise-le.', source: `${CR}, ${MAYO}` },

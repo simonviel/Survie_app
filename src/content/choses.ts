@@ -12,6 +12,7 @@ export const CHOSES: Chose[] = [
   { id: 'x-ampoule', nom: 'Pansements pour ampoules', mots: 'compeed moleskin hydrocolloide second skin pied', date: true },
   { id: 'x-tensor', nom: 'Bandage élastique (Tensor)', mots: 'tenseur foulure cheville genou' },
   { id: 'x-ciseaux', nom: 'Ciseaux de secours', mots: 'ciseau couper vetements shears' },
+  { id: 'x-seringue', nom: 'Seringue pour rincer', mots: 'sans aiguille irrigation irriguer nettoyer plaie syringe jet eau' },
   { id: 'x-serum', nom: 'Sérum physiologique', mots: 'saline eau saline rincer yeux plaie solution hydrasense', date: true },
   { id: 'x-froid', nom: 'Sacs de froid instantané', mots: 'glace ice pack cold compresse froide entorse' },
   { id: 'x-acetaminophene', nom: 'Acétaminophène', mots: 'tylenol tempra paracetamol atasol fievre douleur mal de tete', pilules: true, date: true },
