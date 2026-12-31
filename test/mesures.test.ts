@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { RAYONS } from '../src/content/rayons';
-import { deplacer, type Article } from '../src/lib/inventaire';
-import { argent, mesureDe, recharges, totalDe } from '../src/lib/mesures';
+import { deplacer, lireQuantite, type Article } from '../src/lib/inventaire';
+import { argent, reperesPile, enMah, enWh, mesureDe, recharges, totalDe } from '../src/lib/mesures';
 
 const art = (type: string, qte: number, plus: Partial<Article> = {}): Article => ({ id: type + qte + JSON.stringify(plus), type, nom: type, qte, ...plus });
 
@@ -26,6 +26,14 @@ test('déplacer une partie de l’argent garde le total', () => {
   const a = art('argent', 1, { id: 'x', montant: 200 }), l = deplacer([a], 'x', 'sac', 60, () => 'y');
   expect(l.map((x) => [x.id, x.dans, x.montant, x.qte])).toEqual([['x', undefined, 140, 1], ['y', 'sac', 60, 1]]);
   expect(deplacer(l, 'x', 'sac', 999)).toMatchObject([{ id: 'y', dans: 'sac', montant: 200 }]);
+});
+test('Wh et mAh : aller et retour, avec les deux piles de Simon', () => {
+  expect(enWh(26800)).toBe(99.2); expect(enMah(1229)).toBe(332162); expect(enWh(enMah(1229))).toBe(1229); expect(enWh(enMah(99.2))).toBe(99.2);
+});
+test('un nombre affiché avec des espaces se relit pareil', () => { expect(lireQuantite('332\u00a0162')).toBe(332162); expect(lireQuantite('26 800')).toBe(26800); expect(lireQuantite(' ')).toBeNull(); expect(lireQuantite('1,5')).toBe(1.5); });
+test('ce qu’une pile couvre : pas de frigo sur une pile de poche', () => {
+  expect(reperesPile(26800).map((r) => `${r.n} ${r.v}`)).toEqual(['Cell 3 recharges', 'Portable 1 recharge']);
+  expect(reperesPile(enMah(1229)).map((r) => `${r.n} ${r.v}`)).toEqual(['Cell 47 recharges', 'Portable 14 recharges', 'Modem 35 h', 'Frigo 15 h', 'Chaufferette 40 min']); expect(reperesPile(0)).toEqual([]);
 });
 test('une pile externe de 20 000 mAh : environ 2 recharges', () => { expect(recharges(20000)).toBe(2); });
 test('les mesures visent des sortes qui existent', () => {

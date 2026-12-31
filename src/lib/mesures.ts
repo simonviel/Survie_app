@@ -45,6 +45,21 @@ export const argent = {
 export const unitePiles = (a: Pick<Article, 'sorte'>) => (a.sorte ? 'piles' : 'jeux');
 /** Une pile externe perd environ le tiers en chemin, et un cell a environ 4 500 mAh. */
 export const recharges = (mah: number) => Math.floor((mah * 0.65) / 4500);
+/** Les mAh d'une étiquette sont ceux des cellules, à 3,7 V. L'inventaire garde les mAh; les Wh s'en déduisent au dixième. */
+const VOLTS = 3.7;
+export const enWh = (mah: number) => rond((mah * VOLTS) / 1000);
+export const enMah = (wh: number) => Math.round((wh * 1000) / VOLTS);
+const duree = (h: number) => (h < 1 ? `${Math.max(5, Math.round((h * 60) / 5) * 5)} min` : h < 48 ? `${Math.round(h)} h` : `${Math.floor(h / 24)} jours`);
+/** Repères approximatifs. Portable : 55 Wh. Une station (300 Wh et plus) a des prises : son onduleur perd 15 % et brûle environ 20 W, ce qui retombe sur les 18 h de frigo et 19 h de purificateur mesurées par Trusted Reviews sur une SOLIX F1200. */
+export function reperesPile(mah: number, qte = 1): { p: 'pile-cell' | 'pile-portable' | 'pile-modem' | 'pile-frigo' | 'pile-chauffage'; n: string; v: string }[] {
+  const wh = (mah * VOLTS) / 1000, fois = (n: number) => `${n} ${n > 1 ? 'recharges' : 'recharge'}`, prise = (w: number) => duree((wh * qte * 0.85) / (w + 20));
+  const cell = recharges(mah * qte), portable = Math.floor((wh * qte * 0.65) / 55);
+  const r: ReturnType<typeof reperesPile> = [];
+  if (cell) r.push({ p: 'pile-cell', n: 'Cell', v: fois(cell) });
+  if (portable) r.push({ p: 'pile-portable', n: 'Portable', v: fois(portable) });
+  if (wh >= 300) r.push({ p: 'pile-modem', n: 'Modem', v: prise(10) }, { p: 'pile-frigo', n: 'Frigo', v: prise(50) }, { p: 'pile-chauffage', n: 'Chaufferette', v: prise(1500) });
+  return r;
+}
 
 /** Ce qu'on a d'une sorte, dans sa propre mesure : « 25 L », « 8 AA », « 30 jours ». */
 export function totalDe(type: string, articles: Article[]): string | null {

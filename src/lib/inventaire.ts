@@ -263,9 +263,10 @@ export function deplacer(l: Article[], id: string, vers: string, qte: number, ne
 }
 
 /** « 1,5 » ou « 1.5 »; null si ce n'est pas une quantité. */
+/** « 26 800 » se relit comme l'app l'écrit, avec ses espaces insécables. */
 export function lireQuantite(t: string): number | null {
-  const n = Number(t.trim().replace(',', '.'));
-  return t.trim() && Number.isFinite(n) && n >= 0 && n < 1e6 ? Math.round(n * 100) / 100 : null;
+  t = t.replace(/\s/g, ''); const n = Number(t.replace(',', '.'));
+  return t && Number.isFinite(n) && n >= 0 && n < 1e7 ? Math.round(n * 100) / 100 : null;
 }
 
 /** Le nom dit mieux que la case où ranger : du plus précis au plus général. Seul le classement change, jamais le nom ni la quantité. */
@@ -321,7 +322,9 @@ export const inventaire = {
   conseils: () => conseils(aLaMaison(), inventaire.foyer(), undefined, { froid: froidDehors(), ecoule: ecoule() }),
   froid: froidDehors,
   tenirAvecSacs: () => tenirAvecSacs(inventaire.articles.filter((a) => inventaire.contenant(endroit(a))?.genre === 'sac'), inventaire.foyer(), undefined, froidDehors()),
-  tenirEnAuto: () => tenirEnAuto(aLaMaison(), inventaire.foyer(), undefined, froidDehors()),
+  /** Il a dit quelque part ce qui part : on ne compte plus que ça, et les sacs. */
+  depart: () => inventaire.articles.some((a) => a.depart?.length),
+  tenirEnAuto: () => { const choisi = inventaire.depart(); return tenirEnAuto(aLaMaison().filter((a) => { const s = inventaire.sacDe(endroit(a)); return !choisi || a.depart?.length || (s && s.depart?.length !== 0); }), inventaire.foyer(), undefined, froidDehors()); },
   cuisson: () => cuisson(aLaMaison().filter((a) => !a.gel), inventaire.foyer()),
   aRemplacer: () => bilan(inventaire.articles, inventaire.foyer()).bientot,
   /** Une trousse se vérifie avec le sac qui la contient. */

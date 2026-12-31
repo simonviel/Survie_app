@@ -2,7 +2,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 const boite = new Map<string, string>();
 vi.stubGlobal('localStorage', { getItem: (k: string) => boite.get(k) ?? null, setItem: (k: string, v: string) => boite.set(k, v) }); vi.stubGlobal('window', new EventTarget());
 const { inventaire } = await import('../src/lib/inventaire');
-const { aPrendre, aChoisir, depart, idDe } = await import('../src/lib/depart');
+const { aPrendre, aChoisir, dansCase, depart, idDe } = await import('../src/lib/depart');
 const ids = (m: 'pied' | 'auto') => aPrendre(m).map(idDe);
 beforeEach(() => {
   boite.clear();
@@ -14,6 +14,13 @@ test('le bidon part en voiture seulement', () => { depart.choisir('a:b', 'auto')
 test('un sac enlevé à pied reste en voiture, et ses choses peuvent être choisies seules', () => {
   depart.choisir('c:s', 'pied'); expect(ids('pied')).toEqual([]); expect(ids('auto')).toEqual(['c:s']);
   expect(aChoisir('pied').map(idDe)).toContain('a:e'); expect(aChoisir('auto').map(idDe)).not.toContain('a:e');
+});
+test('trois cases : chaque chose dans une seule', () => {
+  depart.mettre('a:b', 'auto'); const l = (c: 'pied' | 'auto' | 'reste') => dansCase(c).map(idDe);
+  expect([l('pied'), l('auto'), l('reste')]).toEqual([['c:s'], ['a:b'], ['c:l', 'a:c']]);
+  depart.mettre('a:b', 'pied'); expect(l('pied')).toEqual(['c:s', 'a:b']); expect(ids('auto')).toEqual(['c:s', 'a:b']); expect(l('auto')).toEqual([]);
+  depart.choisir('a:b', 'pied'); expect(l('auto')).toEqual(['a:b']);
+  depart.mettre('a:c', 'auto'); expect(l('auto')).toContain('a:c'); depart.mettre('a:b', 'reste'); expect(l('reste')).toContain('a:b');
 });
 test('ni chauffe-eau, ni chose épuisée dans les choix', () => { const l = aChoisir('auto').map(idDe); expect(l).not.toContain('a:c'); expect(l).not.toContain('a:v'); });
 test('modifier l’article ou le sac garde le choix', () => {

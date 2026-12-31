@@ -305,6 +305,7 @@ form .case, .case { display: flex; align-items: center; gap: .75rem; min-height:
 /* Ajout d'un aliment */
 .trois { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; align-items: end; }
 #aliment fieldset { border: 0; padding: 0; margin: .25rem 0; } #aliment legend { font: 600 1.15rem/1.2 var(--condense); padding: 0; }
+.couvre { list-style: none; margin: .5rem 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem .5rem; text-align: center; } .couvre svg { margin: 0 auto .2rem; width: 2.4rem; height: 2.4rem; } .total .couvre b { font-size: 1.2rem; }
 .total { min-height: 3.4rem; line-height: 1.35; } .total b { display: block; font: 600 1.6rem/1.15 var(--condense); }
 #lecture img { display: block; width: 100%; max-height: 40vh; object-fit: contain; margin-top: .6rem; border-radius: .5rem; background: #000; } #lecture p { margin: .5rem 0; }
 .photo-guide { display: block; width: 100%; height: auto; border-radius: 12px; background: #fff; }
@@ -369,6 +370,11 @@ input[type='time'] { width: 100%; min-height: 3rem; }
 .s-preparation { --pf: #2f6b45; } .s-panne { --pf: #f2c14e; --sur: #1b1a10; } .s-bugout { --pf: #c2450f; } .s-mission { --pf: #24527f; }
 .situation:active, .carreau:active { background: var(--pf); filter: brightness(1.15); }
 
+#pars { gap: .4rem; } #pars .puce span { padding: .55rem .7rem; }
+#combien { display: grid; gap: 1rem; } #combien[hidden] { display: none; }
+button.large > .picto { width: 1.8rem; height: 1.8rem; display: inline-block; vertical-align: middle; margin-right: .5rem; --pf: transparent; }
+.apporte { display: inline-block; box-sizing: border-box; padding: .22rem; width: 1.6rem; height: 1.6rem; margin-left: .45rem; border-radius: 50%; background: var(--pf); color: #fff; vertical-align: middle; } .apporte .picto { width: 1.15rem; height: 1.15rem; }
+.s-reste { --pf: #7a4a2b; } .cases .carreau { background: var(--pf); color: #fff; } .cases [aria-current] { box-shadow: 0 0 0 1px var(--fond), 0 0 0 4px var(--accent); }
 /* Départ : à pied ou en voiture, ce qu'on prend */
 .s-pied { --pf: #4a6f2f; } .s-auto { --pf: #51606e; } .situations.depart { flex: none; grid-template-columns: 1fr; grid-template-rows: repeat(2, 10rem); margin: 1rem 0; } .situations.depart .situation { display: flex; align-items: center; text-decoration: none; }
 .a-prendre { position: relative; } .a-prendre[aria-pressed='true'] { box-shadow: 0 0 0 1px var(--fond), 0 0 0 4px var(--accent); }
