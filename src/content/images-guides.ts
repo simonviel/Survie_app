@@ -93,8 +93,7 @@ export const IMAGES: Record<string, { avant?: ImageLibre; etapes: Record<number,
   },
   abri: {
     etapes: {
-      1: { src: 'guides/abri-bache.webp', alt: 'Bâche attachée entre deux arbres, en pente, le dos au vent.' },
-      2: { src: 'guides/abri-debris.webp', alt: '1 : une grosse branche appuyée sur une souche, avec des branches de chaque côté. 2 : le tout couvert d’une couche épaisse de feuilles.' },
+      5: { src: 'guides/abri-debris.webp', alt: '1 : une grosse branche appuyée sur une souche, avec des branches de chaque côté. 2 : le tout couvert d’une couche épaisse de feuilles.' },
     },
     plus: [
       { src: 'guides/abri-appentis.webp', alt: 'Toit en pente fait de branches entre deux arbres, avec un petit mur de bûches devant, de l’autre côté du feu.', legende: 'Appentis : le mur de bûches renvoie la chaleur du feu vers toi' },

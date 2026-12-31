@@ -22,7 +22,8 @@ describe('contenu', () => {
     }
     // CC BY 4.0 : nom, lien et licence là où l'image est montrée.
     for (const id of ['inconscient', 'crise-cardiaque', 'brulure', 'plaie']) expect(IMAGES[id].credit).toMatch(/Servier Medical Art \(https:\/\/smart\.servier\.com\), CC BY 4\.0 \(https:/);
-    for (const [id, d] of Object.entries(DESSINS)) expect(d.length, id).toBe(guide(id)!.etapes.length);
+    // Une affiche montre les premières étapes, les dessins montrent le reste.
+    for (const [id, d] of Object.entries(DESSINS)) expect(d.length + (PLANCHES[id]?.blocs.flatMap((b) => b.cases).length ?? 0), id).toBe(guide(id)!.etapes.length);
   });
   it('résume chaque dessin sans perdre une étape, et a chaque image de planche', () => {
     const la = Object.keys((import.meta as unknown as { glob(p: string): object }).glob('../public/guides/**/*.webp'));

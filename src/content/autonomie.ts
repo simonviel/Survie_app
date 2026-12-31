@@ -35,7 +35,7 @@ export const GUIDES_AUTONOMIE: Guide[] = [
       'Prends l’eau d’un toit de tôle ou d’une bâche propre. Un toit de bardeaux convient pour la toilette et le lavage.',
       'Laisse couler le début de la pluie, le premier millimètre au moins : il lave la poussière et les fientes.',
       'Dévie la descente de la gouttière vers un baril ou un bac propre, avec une moustiquaire ou un linge par-dessus.',
-      'Pas de gouttière : tends une bâche en pente, attachée aux quatre coins, avec un chaudron au point le plus bas.',
+      'Pas de gouttière : tends une bâche en pente, attachée aux quatre coins, avec un chaudron au point le plus bas. 10 mm de pluie sur une bâche de 3 m sur 3 m donnent jusqu’à 90 litres.',
       'Traite toujours avant de boire : filtre, puis bouillir 1 minute, ou eau de Javel.',
       'Couvre les barils, et vide au moins tous les 10 jours l’eau qui ne sert pas : les moustiques s’y installent.',
     ],

@@ -25,7 +25,7 @@ export const NOMS = {
   fievre: 'Fièvre, grippe', gastro: 'Gastro', medicaments: 'Médicaments',
   'eau-traiter': 'Rendre potable', 'eau-trouver': 'Trouver de l’eau', 'eau-pluie': 'Eau de pluie',
   frigo: 'Frigo, congélo', cuisiner: 'Cuire sans gaz', plantes: 'Plantes', peche: 'Pêcher', collet: 'Collet', potager: 'Potager', semis: 'Quoi semer', semences: 'Semences', conserves: 'Conserves',
- feu: 'Faire un feu', abri: 'Abri', bache: 'Bâche', 'soleil-main': 'Lumière restante', 'abri-neige': 'Abri de neige',
+ feu: 'Faire un feu', abri: 'Abri', 'soleil-main': 'Lumière restante', 'abri-neige': 'Abri de neige',
  
   'couper-services': 'Tout couper', tuyaux: 'Tuyaux gelés', toit: 'Toit percé', auto: 'Survolter', crevaison: 'Crevaison', 'auto-panne': 'Auto en panne', 'petit-moteur': 'Petit moteur', 'scie-chaine': 'Scie à chaîne',
   affuter: 'Affûter', charpente: 'Bois brisé', noeuds: 'Nœuds', fabriquer: 'Fabriquer',
@@ -81,7 +81,7 @@ const TOUS: Record<Exclude<Mode, 'mission'>, Theme[]> = {
     { id: 'marcher', nom: 'Marcher', p: 'marcher', ton: 'reserve', choix: [
       { p: 'marche', n: 'Combien de temps', h: '#/outils/marche', mots: 'durée à pied' }, { p: 'demi-tour', n: 'Avant la noirceur', h: '#/outils/demi-tour', mots: 'demi-tour coucher soleil' }, { p: 'pente', n: 'Pente', h: '#/outils/pente', mots: 'avalanche inclinaison' }, A_PIED, TRAJET] },
     { id: 'eau', nom: 'Eau', p: 'eau', ton: 'eau', choix: [...g('eau-trouver', 'eau-traiter', 'eau-pluie', 'deshydratation'), { ...LIEUX, p: 'famille-carte', n: 'Eau proche' }] },
-    { id: 'abri', nom: 'Feu, abri', p: 'feu-abri', ton: 'feu', choix: g('feu', 'bache', 'abri', 'abri-neige', 'noeuds', 'hypothermie') },
+    { id: 'abri', nom: 'Feu, abri', p: 'feu-abri', ton: 'feu', choix: g('feu', 'abri', 'abri-neige', 'noeuds', 'hypothermie') },
     { id: 'manger', nom: 'Manger', p: 'nourriture', ton: 'manger', choix: [{ ...SACS, n: 'Dans mes sacs' }, ...g('plantes', 'peche', 'collet', 'cuisiner')] },
     { id: 'soigner', nom: 'Soigner', p: 'soins', ton: 'soins', choix: g('plaie', 'bandages', 'fracture', 'engelure', 'brulure', 'tique') },
     { id: 'signaler', nom: 'À l’aide', p: 'sirene', ton: 'soins', choix: [

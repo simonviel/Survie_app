@@ -322,12 +322,15 @@ const vuePlanche = (p: Planche) => html`<p class="sous-planche">${gras(p.sous)}<
 function vueGuide(id: string): Brut {
   const g = guide(id), mat = g ? materielDe(g) : [];
   const libres = IMAGES[id];
+  // Un guide peut avoir une affiche, puis des étapes dessinées : l'affiche montre les premières étapes.
+  const debut = g && DESSINS[id] ? g.etapes.length - DESSINS[id].length : 0;
   if (!g) return html`${entete('Guide introuvable', true)}<a class="bouton" href="#/guides">Voir tous les guides</a>`;
   return html`<article class="guide">${entete(g.titre, true)}${blocSinistre(id)}
     ${g.quand ? html`<p class="quand">${g.quand}</p>` : ''}${g.appel ? html`<p class="appel">${g.appel}</p>` : ''}
     ${g.outil === 'doses' ? html`<a class="bouton principal" href="#/famille">Noter une dose dans le carnet</a><p class="note">Choisis la personne. Le carnet est dans le coffre chiffré.</p>` : g.outil === 'pluie' ? html`<a class="bouton principal" href="#/outils/pluie">Calculer ce que mon toit donne</a>` : g.outil === 'signaux' ? boutonsSignaux() : g.outil ? html`<button class="principal metronome" data-a="metronome" aria-pressed="${!!metronome}">${metronome ? 'Arrêter le rythme' : 'Donner le rythme (110 par minute)'}</button>` : ''}
     ${libres?.avant ? html`<figure class="reconnaitre">${imageLibre(libres.avant)}<figcaption>${libres.avant.legende ?? ''}</figcaption></figure>` : ''}
-    ${PLANCHES[g.id] ? vuePlanche(PLANCHES[g.id]) : DESSINS[g.id] ? html`${new Brut(DEFS)}<ol class="etapes-dessin planche col-2">${pleines(g.etapes.map((_, i) => !!libres?.etapes[i])).map((plein, i) => html`<li class="${plein ? 'plein' : ''}">${libres?.etapes[i] ? imageLibre(libres.etapes[i]) : html`<svg class="dessin" viewBox="0 0 320 240" aria-hidden="true">${new Brut(DESSINS[g.id][i].svg)}</svg>`}<div><h3>${DESSINS[g.id][i].bref}</h3>${COURT[g.id][i] ? html`<p>${gras(COURT[g.id][i])}</p>` : ''}${ouPrendre(mat, i)}</div></li>`)}</ol>` : html`<ol>${g.etapes.map((e, i) => html`<li><div>${e}${libres?.etapes[i] ? imageLibre(libres.etapes[i]) : ''}${ouPrendre(mat, i)}</div></li>`)}</ol>`}
+    ${PLANCHES[g.id] ? html`${vuePlanche(PLANCHES[g.id])}${g.etapes.slice(0, debut).map((_, i) => ouPrendre(mat, i))}` : ''}
+    ${DESSINS[g.id] ? html`${new Brut(DEFS)}${debut ? html`<h2>Avec ou sans bâche</h2>` : ''}<ol class="etapes-dessin planche col-2">${pleines(DESSINS[g.id].map((_, i) => !!libres?.etapes[i + debut])).map((plein, i) => html`<li class="${plein ? 'plein' : ''}">${libres?.etapes[i + debut] ? imageLibre(libres.etapes[i + debut]) : html`<svg class="dessin" viewBox="0 0 320 240" aria-hidden="true">${new Brut(DESSINS[g.id][i].svg)}</svg>`}<div><h3>${DESSINS[g.id][i].bref}</h3>${COURT[g.id][i] ? html`<p>${gras(COURT[g.id][i])}</p>` : ''}${ouPrendre(mat, i + debut)}</div></li>`)}</ol>` : PLANCHES[g.id] ? '' : html`<ol>${g.etapes.map((e, i) => html`<li><div>${e}${libres?.etapes[i] ? imageLibre(libres.etapes[i]) : ''}${ouPrendre(mat, i)}</div></li>`)}</ol>`}
     ${libres?.plus?.map((i) => html`<figure class="plus">${imageLibre(i)}<figcaption>${i.legende ?? ''}</figcaption></figure>`) ?? ''}
     <div id="mes-images" data-guide="${g.id}"></div>
     ${g.eviter ? html`<h2>À éviter</h2><ul class="eviter">${g.eviter.map((e) => html`<li>${e}</li>`)}</ul>` : ''}
