@@ -1,7 +1,7 @@
 import type { Picto } from '../content/pictos';
 import type { Ton } from '../content/menu';
 import { CATEGORIES, categorieDe, rayonDe } from '../content/rayons';
-import { aChoisir, aPrendre, CASES, caseObjet, dansCase, depart, idDe, part, trouver, type Case, type Moyen, type Objet } from '../lib/depart';
+import { aChoisir, aPrendre, CASES, choisi, dansCase, depart, estCase, idDe, part, trouver, type Case, type Moyen, type Objet } from '../lib/depart';
 import { endroit, inventaire, type Article, type Contenant } from '../lib/inventaire';
 import { entete, html, nb, type Brut } from './html';
 import { picto } from './menu';
@@ -13,7 +13,7 @@ export const brancherDepart = (x: Lien) => { l = x; };
 
 const NOMS: Record<Moyen, [string, Picto]> = { pied: ['À pied', 'a-pied'], auto: ['En voiture', 'en-auto'] };
 const CASE: Record<Case, [string, Picto, string]> = {
-  pied: ['À pied', 'a-pied', 'Sur ton dos. Ça vient aussi si tu pars en voiture.'], auto: ['En voiture', 'en-auto', 'En plus de tout ce qui part à pied.'], reste: ['Reste à la maison', 'a-la-maison', 'Touche une chose pour l’emporter.'],
+  pied: ['À pied', 'a-pied', 'Ce que tu portes sur ton dos.'], auto: ['En voiture', 'en-auto', 'Tout ce qui monte dans la voiture, tes sacs compris.'], reste: ['Reste à la maison', 'a-la-maison', 'Touche une chose pour l’emporter.'],
 };
 /** Les trois cases, en haut de l'inventaire et de chaque case. */
 export const cases = (ici?: Case) => html`<nav class="carreaux cases" aria-label="Ce que j’apporte">${CASES.map((c) => { const n = dansCase(c).length; return html`<a class="carreau s-${c}" href="#/depart/ranger/${c}" ${c === ici ? 'aria-current="page"' : ''}>${picto(CASE[c][1])}<b>${CASE[c][0]}</b><small>${n} ${n > 1 ? 'choses' : 'chose'}</small></a>`; })}</nav>`;
@@ -29,14 +29,14 @@ function vueRanger(c: Case): Brut {
     ${x.length ? parSorte(x).map(([n, y]) => html`<h2>${n}</h2><div class="carreaux">${y.map((o) => tuile(o, true, false))}</div>`) : html`<p class="vide">Rien ici.</p>`}`;
 }
 /** La marque à côté d'un sac ou d'une chose, là où elle est rangée. Rien si elle reste. */
-export const marque = (o: Objet) => { const c = caseObjet(o); return c === 'reste' || (o.a && inventaire.sacDe(endroit(o.a)) && !o.a.depart?.length) ? '' : html`<i class="apporte s-${c}" role="img" aria-label="${CASE[c][0]}">${picto(CASE[c][1])}</i>`; };
+export const marque = (o: Objet) => (o.a && inventaire.sacDe(endroit(o.a)) && !o.a.depart?.length ? '' : choisi(o).length ? html`<span class="apportes">${choisi(o).map((c) => html`<i class="apporte s-${c}" role="img" aria-label="${CASE[c][0]}">${picto(CASE[c][1])}</i>`)}</span>` : '');
 /** Sur la page d'un sac : sa case, à changer d'un toucher. */
-export const caseDuSac = (sac: Contenant) => { const c = caseObjet({ sac }); return html`<button class="large" data-a="depart-ou" data-v="c:${sac.id}">${picto(CASE[c][1])}En bugout : ${CASE[c][0].toLocaleLowerCase('fr')}</button>`; };
+export const caseDuSac = (sac: Contenant) => { const c = choisi({ sac }); return html`<button class="large" data-a="depart-ou" data-v="c:${sac.id}">${(c.length ? c : (['reste'] as const)).map((x) => picto(CASE[x][1]))}En bugout : ${c.length ? c.map((x) => CASE[x][0].toLocaleLowerCase('fr')).join(' et ') : 'reste à la maison'}</button>`; };
 /** Une chose touchée : où elle est rangée, et les trois cases. */
 function feuilleOu(id: string) {
   const o = trouver(id); if (!o) { l.fermer(); return; }
-  const la = caseObjet(o), dansSac = o.a && inventaire.sacDe(endroit(o.a));
-  l.feuille(html`<h2 id="chose" data-v="${id}">${image(o).n}</h2>${o.a ? l.detail(o.a) : ''}<div class="reglage"><span>Rangé : ${ou(o)}</span>${o.a && inventaire.contenants.length > 1 ? html`<button data-a="deplacer" data-v="${o.a.id}">Déplacer</button>` : ''}</div>${dansSac ? html`<p class="note">Part avec ${dansSac.nom}.</p>` : ''}<div class="carreaux cases" ${dansSac ? 'hidden' : ''}>${CASES.map((c) => html`<button class="carreau s-${c} a-prendre" data-a="depart-mettre" data-v="${id}" data-c="${c}" aria-pressed="${c === la}">${picto(CASE[c][1])}<b>${CASE[c][0]}</b></button>`)}</div>
+  const dansSac = o.a && inventaire.sacDe(endroit(o.a));
+  l.feuille(html`<h2 id="chose" data-v="${id}">${image(o).n}</h2>${o.a ? l.detail(o.a) : ''}<div class="reglage"><span>Rangé : ${ou(o)}</span>${o.a && inventaire.contenants.length > 1 ? html`<button data-a="deplacer" data-v="${o.a.id}">Déplacer</button>` : ''}</div>${dansSac ? html`<p class="note">Part avec ${dansSac.nom}.</p>` : ''}<div class="carreaux cases" ${dansSac ? 'hidden' : ''}>${CASES.map((c) => html`<button class="carreau s-${c} a-prendre" data-a="depart-mettre" data-v="${id}" data-c="${c}" aria-pressed="${estCase(o, c)}">${picto(CASE[c][1])}<b>${CASE[c][0]}</b></button>`)}</div>
     ${o.sac ? html`<a class="bouton large" href="#/inventaire/${o.sac.id}">Ouvrir le sac</a>` : html`<button class="large bouton-fiche" data-a="article" data-v="${o.a.id}">Ouvrir la fiche</button>`}`);
 }
 const estMoyen = (m?: string): m is Moyen => m === 'pied' || m === 'auto';
@@ -57,7 +57,7 @@ export function vueDepart(m?: string, quoi?: string): Brut {
   const nom = NOMS[m][0].toLocaleLowerCase('fr');
   if (quoi === 'choisir') {
     const x = aChoisir(m);
-    return html`${entete(`Ce que j’apporte ${nom}`, true)}<p>Touche ce qui part avec toi. Ce qui est dans un sac choisi part avec le sac${m === 'auto' ? ', et ce qui part à pied vient déjà' : ''}.</p>
+    return html`${entete(`Ce que j’apporte ${nom}`, true)}<p>Touche ce qui part avec toi. Ce qui est dans un sac choisi part avec le sac.</p>
       ${parSorte(x).map(([n, y]) => html`<h2>${n}</h2><div class="carreaux">${y.map((o) => carreau(o, 'depart-choisir', m, part(o, m)))}</div>`)}
       ${x.some((o) => o.sac) ? '' : html`<a class="bouton" href="#/sacs">Créer mes sacs</a>`}${x.some((o) => o.a) ? '' : html`<a class="bouton" href="#/inventaire">Noter ce que j’ai</a>`}`;
   }
@@ -73,8 +73,8 @@ export function vueDepart(m?: string, quoi?: string): Brut {
 export const majFeuilleOu = () => { const c = document.querySelector<HTMLElement>('#feuille:not([hidden]) #chose'); if (c) feuilleOu(c.dataset.v!); };
 export const ACTIONS_DEPART: Record<string, (v: string, e: HTMLElement) => unknown> = {
   'depart-pris': (v) => { depart.prendre(v); l.redessiner(); },
-  'depart-choisir': (v, e) => { depart.choisir(v, e.dataset.m as Moyen); l.redessiner(); },
+  'depart-choisir': (v, e) => { depart.toucher(v, e.dataset.m as Moyen); l.redessiner(); },
   'depart-ou': (v) => feuilleOu(v),
-  'depart-mettre': (v, e) => { depart.mettre(v, e.dataset.c as Case); l.fermer(); l.redessiner(); },
+  'depart-mettre': (v, e) => { depart.toucher(v, e.dataset.c as Case); l.redessiner(); majFeuilleOu(); },
   'depart-partir': () => { depart.partir(); l.modeBugout(); l.aller('#/bugout'); },
 };

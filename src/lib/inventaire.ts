@@ -324,7 +324,7 @@ export const inventaire = {
   tenirAvecSacs: () => tenirAvecSacs(inventaire.articles.filter((a) => inventaire.contenant(endroit(a))?.genre === 'sac'), inventaire.foyer(), undefined, froidDehors()),
   /** Il a dit quelque part ce qui part : on ne compte plus que ça, et les sacs. */
   depart: () => inventaire.articles.some((a) => a.depart?.length),
-  tenirEnAuto: () => { const choisi = inventaire.depart(); return tenirEnAuto(aLaMaison().filter((a) => { const s = inventaire.sacDe(endroit(a)); return !choisi || a.depart?.length || (s && s.depart?.length !== 0); }), inventaire.foyer(), undefined, froidDehors()); },
+  tenirEnAuto: () => { const choisi = inventaire.depart(); return tenirEnAuto(aLaMaison().filter((a) => { const s = inventaire.sacDe(endroit(a)); return !choisi || a.depart?.includes('auto') || (s && (!s.depart || s.depart.includes('auto'))); }), inventaire.foyer(), undefined, froidDehors()); },
   cuisson: () => cuisson(aLaMaison().filter((a) => !a.gel), inventaire.foyer()),
   aRemplacer: () => bilan(inventaire.articles, inventaire.foyer()).bientot,
   /** Une trousse se vérifie avec le sac qui la contient. */

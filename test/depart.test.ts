@@ -2,7 +2,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 const boite = new Map<string, string>();
 vi.stubGlobal('localStorage', { getItem: (k: string) => boite.get(k) ?? null, setItem: (k: string, v: string) => boite.set(k, v) }); vi.stubGlobal('window', new EventTarget());
 const { inventaire } = await import('../src/lib/inventaire');
-const { aPrendre, aChoisir, dansCase, depart, idDe } = await import('../src/lib/depart');
+const { aPrendre, aChoisir, dansCase, depart, idDe, lesDeux } = await import('../src/lib/depart');
 const ids = (m: 'pied' | 'auto') => aPrendre(m).map(idDe);
 beforeEach(() => {
   boite.clear();
@@ -10,21 +10,23 @@ beforeEach(() => {
   inventaire.articles = [{ id: 'b', type: 'essence', nom: 'Bidon', qte: 1, format: 25, dans: 'cab' }, { id: 'e', type: 'eau', nom: 'Eau', qte: 3, dans: 's' }, { id: 'c', type: 'eau', nom: 'Chauffe-eau', qte: 1, format: 182, emporte: 0 }, { id: 'v', type: 'batterie', nom: 'Vide', qte: 0 }];
 });
 test('sans rien choisir : les sacs de la maison, dans les deux cas', () => { expect(ids('pied')).toEqual(['c:s']); expect(ids('auto')).toEqual(['c:s']); });
-test('le bidon part en voiture seulement', () => { depart.choisir('a:b', 'auto'); expect(ids('auto')).toEqual(['c:s', 'a:b']); expect(ids('pied')).toEqual(['c:s']); });
+test('le bidon part en voiture seulement', () => { depart.toucher('a:b', 'auto'); expect(ids('auto')).toEqual(['c:s', 'a:b']); expect(ids('pied')).toEqual(['c:s']); });
 test('un sac enlevé à pied reste en voiture, et ses choses peuvent être choisies seules', () => {
-  depart.choisir('c:s', 'pied'); expect(ids('pied')).toEqual([]); expect(ids('auto')).toEqual(['c:s']);
+  depart.toucher('c:s', 'pied'); expect(ids('pied')).toEqual([]); expect(ids('auto')).toEqual(['c:s']);
   expect(aChoisir('pied').map(idDe)).toContain('a:e'); expect(aChoisir('auto').map(idDe)).not.toContain('a:e');
 });
-test('trois cases : chaque chose dans une seule', () => {
-  depart.mettre('a:b', 'auto'); const l = (c: 'pied' | 'auto' | 'reste') => dansCase(c).map(idDe);
-  expect([l('pied'), l('auto'), l('reste')]).toEqual([['c:s'], ['a:b'], ['c:l', 'a:c']]);
-  depart.mettre('a:b', 'pied'); expect(l('pied')).toEqual(['c:s', 'a:b']); expect(ids('auto')).toEqual(['c:s', 'a:b']); expect(l('auto')).toEqual([]);
-  depart.choisir('a:b', 'pied'); expect(l('auto')).toEqual(['a:b']);
-  depart.mettre('a:c', 'auto'); expect(l('auto')).toContain('a:c'); depart.mettre('a:b', 'reste'); expect(l('reste')).toContain('a:b');
+test('à pied et en voiture en même temps, ou l’un sans l’autre', () => {
+  const l = (c: 'pied' | 'auto' | 'reste') => dansCase(c).map(idDe);
+  depart.toucher('a:b', 'auto'); expect([l('pied'), l('auto'), l('reste')]).toEqual([['c:s'], ['c:s', 'a:b'], ['c:l', 'a:c']]);
+  depart.toucher('a:b', 'pied'); expect(l('pied')).toEqual(['c:s', 'a:b']); expect(l('auto')).toEqual(['c:s', 'a:b']);
+  depart.toucher('a:b', 'auto'); expect(l('pied')).toContain('a:b'); expect(l('auto')).toEqual(['c:s']);
+  depart.toucher('a:b', 'auto'); expect(l('pied')).toContain('a:b'); expect(l('auto')).toContain('a:b');
+  depart.toucher('a:b', 'reste'); expect(l('reste')).toContain('a:b'); depart.toucher('a:c', 'pied'); expect(l('auto')).toContain('a:c');
 });
+test('l’ancien « À pied » devient les deux, le reste ne bouge pas', () => { expect(lesDeux({ depart: ['pied'] }).depart).toEqual(['pied', 'auto']); expect(lesDeux({ depart: ['auto'] }).depart).toEqual(['auto']); expect(lesDeux({ depart: [] }).depart).toEqual([]); });
 test('ni chauffe-eau, ni chose épuisée dans les choix', () => { const l = aChoisir('auto').map(idDe); expect(l).not.toContain('a:c'); expect(l).not.toContain('a:v'); });
 test('modifier l’article ou le sac garde le choix', () => {
-  depart.choisir('a:b', 'auto'); depart.choisir('c:s', 'pied');
+  depart.toucher('a:b', 'auto'); depart.toucher('c:s', 'pied');
   inventaire.enregistrer({ type: 'essence', nom: 'Bidon rouge', qte: 1, format: 20, dans: 'cab' }, 'b'); inventaire.garderContenant({ genre: 'sac', nom: 'Sac bleu', verifie: 0 }, 's');
   expect(ids('auto')).toEqual(['c:s', 'a:b']); expect(ids('pied')).toEqual([]);
 });

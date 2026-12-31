@@ -71,7 +71,7 @@ import { ecrireHeures, lireHeures, prochainRdv } from './lib/rdv-radio';
 import { signaux } from './lib/signaux';
 import { CATEGORIES, caseDuType, categorieDe } from './content/rayons';
 import { ACTIONS_DEPART, brancherDepart, caseDuSac, majFeuilleOu, marque, tuile, tuilesChoses, vueDepart } from './ui/depart';
-import { caseDe, depart, enCase, type Case } from './lib/depart';
+import { depart, MOYENS, toucher, type Case } from './lib/depart';
 import { ACTIONS_OUTILS, boutonsSignaux, brancherOutils, majOutils, quitterOutils, saisieOutils, vueOutils } from './ui/outils';
 import { ACTIONS_ROUTES, brancherRoutes, guidageActif, lienRoute, ouvrirRoute, quitterRoute, vueRoute } from './ui/routes';
 import { ACTIONS_VEHICULES, brancherVehicules, resumeVehicules, saisieVehicule, vueVehicules } from './ui/vehicules';
@@ -824,16 +824,19 @@ function feuillePersonne(p?: Personne) {
 const champEmporte = (a: Partial<Article>, dans: string) => {
   if (inventaire.contenant(a.id ? endroit(a as Article) : dans)?.genre === 'sac') return '';
   const choix = a.emporte === undefined ? 'tout' : a.emporte ? 'part' : 'rien';
-  return html`<div id="combien" ${caseDe(a.depart) === 'reste' ? 'hidden' : ''}><label>Combien j’en apporte<select name="emporte" ${a.id ? 'data-touche="1"' : ''}>${[['tout', 'Tout'], ['part', 'Une partie'], ['rien', 'Rien']].map(([v, t]) => html`<option value="${v}" ${v === choix ? 'selected' : ''}>${t}</option>`)}</select></label>
+  return html`<div id="combien" ${a.depart?.length ? '' : 'hidden'}><label>Combien j’en apporte<select name="emporte" ${a.id ? 'data-touche="1"' : ''}>${[['tout', 'Tout'], ['part', 'Une partie'], ['rien', 'Rien']].map(([v, t]) => html`<option value="${v}" ${v === choix ? 'selected' : ''}>${t}</option>`)}</select></label>
     <label id="part" ${choix === 'part' ? '' : 'hidden'}>Combien, sur la quantité notée plus haut<input name="part" inputmode="decimal" autocomplete="off" value="${a.emporte ? nb(a.emporte) : ''}"></label></div>`;
 };
 /** Où c'est rangé : choisi à l'ajout, puis changé par « Déplacer », qui peut n'en déplacer qu'une partie. */
 const champOu = (a: Partial<Article>, dans: string) => (a.id ? html`<div class="reglage"><span>Rangé : ${inventaire.chemin(endroit(a as Article))}</span>${inventaire.contenants.length > 1 ? html`<button type="button" data-a="deplacer" data-v="${a.id}">Déplacer</button>` : ''}</div>` : html`<label>Où<select name="dans">${choixContenant(dans)}</select></label>`);
 /** Relié aux trois cases (depart.ts). Dans un sac, la chose suit le sac. */
-const champDepart = (a: Partial<Article>, dans: string) => { const la = caseDe(a.depart); return estSac(a.id ? endroit(a as Article) : dans) ? '' : html`<fieldset id="pars"><legend>En bugout</legend>${([['pied', 'À pied'], ['auto', 'En voiture'], ['reste', 'Reste à la maison']] as const).map(([c, t]) => html`<label class="puce"><input type="radio" name="case" value="${c}" ${c === la ? 'checked' : ''}><span>${t}</span></label>`)}</fieldset>`; };
-const lireDepart = (d: Record<string, string>, avant?: Article) => (d.case ? { depart: enCase(d.case as Case, avant?.depart) } : {});
+const champDepart = (a: Partial<Article>, dans: string) => (estSac(a.id ? endroit(a as Article) : dans) ? '' : html`<fieldset id="pars"><legend>En bugout, je l’apporte</legend><input type="hidden" name="cases" value="1">${([['pied', 'À pied'], ['auto', 'En voiture'], ['reste', 'Reste à la maison']] as const).map(([c, t]) => html`<label class="puce"><input type="checkbox" name="case" value="${c}" ${c === 'reste' ? (a.depart?.length ? '' : 'checked') : a.depart?.includes(c) ? 'checked' : ''}><span>${t}</span></label>`)}</fieldset>`);
+const casesCochees = (f: HTMLFormElement) => MOYENS.filter((m) => f.querySelector<HTMLInputElement>(`[name=case][value=${m}]`)?.checked);
+const lireDepart = (d: Record<string, string>, f: HTMLFormElement) => (d.cases ? { depart: casesCochees(f) } : {});
 /** Une chose qui part se transporte, même lourde : on demande combien. */
-function choisirCase(c: string) {
+function choisirCase(e: HTMLInputElement) {
+  const f = e.form!, avant = MOYENS.filter((m) => (m === e.value ? !e.checked : casesCochees(f).includes(m))), l = toucher(e.value as Case, avant), c = l.length ? 'part' : 'reste';
+  for (const x of f.querySelectorAll<HTMLInputElement>('[name=case]')) x.checked = x.value === 'reste' ? !l.length : l.includes(x.value as 'pied');
   const s = $<HTMLSelectElement>('#feuille [name=emporte]'); if (!s) return;
   $('#combien').hidden = c === 'reste'; if (c !== 'reste') { if (s.value === 'rien') s.value = 'tout'; s.dataset.touche = '1'; } $('#part').hidden = s.value !== 'part';
 }
@@ -1710,7 +1713,7 @@ document.addEventListener('input', (ev) => {
   saisieOutils(e);
   if (e.form && ['article', 'aliment', 'renouveler'].includes(e.form.id) && lierExpire(e)) return;
   if (e.name === 'nom' && e.form?.id === 'article' && $('#modeles-appareil')) $('#modeles-appareil').innerHTML = pucesAppareil(e.value, (e.form.elements.namedItem('type') as HTMLInputElement).value).s;
-  if (e.name === 'case') { choisirCase(e.value); return; }
+  if (e.name === 'case') { choisirCase(e); return; }
   if (e.name === 'emporte') { e.dataset.touche = '1'; proposerFixe(0); return; }
   if (e.id === 'cherche-ajout') { $('#rayons').innerHTML = trouverAjout(e.value, ajout.dans, bilanDe(ajout.dans), !!ajout.a).s; return; }
   if (e.id === 'cherche') { cherche = e.value; $('#trouvailles').innerHTML = trouvailles().s; }
@@ -1736,7 +1739,7 @@ document.addEventListener('submit', async (ev) => {
     const posologie = aPosologie(d.type) ? lirePosologie(d, lireQuantite) : undefined; if (typeof posologie === 'string') { avis(posologie); return; }
     const avant = inventaire.articles.find((a) => a.id === f.dataset.id);
     if (d.emporte === undefined && avant?.type === d.type) d.emporteAvant = '1';
-    inventaire.enregistrer({ ...particulier, ...(posologie ? { posologie } : {}), ...(v ? { volume: v, format: enLitres(v) } : {}), eau: d.type === 'eau' && d.eau !== 'boire' ? (d.eau as UsageEau) : undefined, emporte: d.emporteAvant ? avant!.emporte : emporte, ...lireDepart(d, avant), type: d.type, nom: d.nom.trim() || inventaire.essentiel(d.type)?.nom || 'Sans nom', qte, expire: d.expire || undefined, duree: d.expire ? lireDuree(d.duree) : undefined, dans: avant ? avant.dans : d.dans ?? f.dataset.dans }, f.dataset.id);
+    inventaire.enregistrer({ ...particulier, ...(posologie ? { posologie } : {}), ...(v ? { volume: v, format: enLitres(v) } : {}), eau: d.type === 'eau' && d.eau !== 'boire' ? (d.eau as UsageEau) : undefined, emporte: d.emporteAvant ? avant!.emporte : emporte, ...lireDepart(d, f), type: d.type, nom: d.nom.trim() || inventaire.essentiel(d.type)?.nom || 'Sans nom', qte, expire: d.expire || undefined, duree: d.expire ? lireDuree(d.duree) : undefined, dans: avant ? avant.dans : d.dans ?? f.dataset.dans }, f.dataset.id);
     if (mesure.montant) argent.visible = true; // Tout juste écrit : le cacher aussitôt n'aiderait personne.
     fermer(); dessiner(true); void permettreRappels(d);
     if ((ev as SubmitEvent).submitter?.getAttribute('name') === 'suite') feuilleArticle({}, d.dans ?? f.dataset.dans);
@@ -1758,7 +1761,7 @@ document.addEventListener('submit', async (ev) => {
     if ((e.pour && !e.poids && !f.dataset.sur)) { f.dataset.sur = '1'; champ('poids').focus(); avis('Écris le contenu de l’emballage, sinon je compte une seule portion. Enregistre encore pour laisser comme ça.'); return; }
     const emporte = lireEmporte(d, qte); if (emporte === null) { avis('Écris combien d’emballages tu peux emporter.'); return; }
     const avant = inventaire.articles.find((a) => a.id === f.dataset.id);
-    inventaire.enregistrer({ type: d.type ?? (avant?.type || 'nourriture'), nom: d.nom.trim(), qte, kcal: kcalEmballage(e), etiquette: e, cuire: !!d.cuire || undefined, gel: !!d.gel || undefined, emporte, ...lireDepart(d, avant), expire: d.expire || undefined, duree: d.expire ? lireDuree(d.duree) : undefined, dans: avant ? avant.dans : d.dans ?? f.dataset.dans }, f.dataset.id);
+    inventaire.enregistrer({ type: d.type ?? (avant?.type || 'nourriture'), nom: d.nom.trim(), qte, kcal: kcalEmballage(e), etiquette: e, cuire: !!d.cuire || undefined, gel: !!d.gel || undefined, emporte, ...lireDepart(d, f), expire: d.expire || undefined, duree: d.expire ? lireDuree(d.duree) : undefined, dans: avant ? avant.dans : d.dans ?? f.dataset.dans }, f.dataset.id);
     fermer(); dessiner(true); void permettreRappels(d);
     if ((ev as SubmitEvent).submitter?.getAttribute('name') === 'suite') feuilleArticle({}, d.dans ?? f.dataset.dans);
   }

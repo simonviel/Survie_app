@@ -8,27 +8,25 @@ export type Objet = { sac: Contenant; a?: undefined } | { a: Article; sac?: unde
 interface Etat { /** Quand il est parti. */ parti?: number; /** Début des coches. */ t?: number; pris?: string[] }
 const HEURE = 36e5;
 
-/** Trois cases. Ce qui part à pied part aussi en voiture; le reste reste. */
+/** À pied et en voiture se marquent séparément, et ensemble si on veut (demandé par Simon). Aucun des deux : ça reste. */
 export type Case = Moyen | 'reste';
 export const CASES: Case[] = ['pied', 'auto', 'reste'];
-export const caseDe = (d?: Moyen[]): Case => (d?.includes('pied') ? 'pied' : d?.includes('auto') ? 'auto' : 'reste');
-/** `auto` est gardé sous `pied` : enlevée du sac à dos, la chose retourne dans la voiture. */
-export const enCase = (c: Case, d?: Moyen[]): Moyen[] => (c === 'reste' ? [] : c === 'auto' ? ['auto'] : d?.includes('auto') ? ['pied', 'auto'] : ['pied']);
-/** Sans choix fait, chaque sac rangé à la maison part à pied, et rien d'autre ne part. */
-const choisi = (o: Objet): Moyen[] => (o.sac ? o.sac.depart ?? (inventaire.auLoin(o.sac.id) ? [] : ['pied', 'auto']) : o.a.depart ?? []);
-export const caseObjet = (o: Objet) => caseDe(choisi(o));
-export const part = (o: Objet, m: Moyen) => (m === 'pied' ? caseObjet(o) === 'pied' : caseObjet(o) !== 'reste');
+/** Toucher un bouton. Ce qu'on porte à pied, on l'aurait aussi dans la voiture : « À pied » allume les deux, et la voiture s'éteint à part. */
+export const toucher = (c: Case, d: Moyen[] = []): Moyen[] => (c === 'reste' ? [] : d.includes(c) ? d.filter((x) => x !== c) : c === 'pied' ? ['pied', 'auto'] : MOYENS.filter((x) => x === c || d.includes(x)));
+/** Sans choix fait, chaque sac rangé à la maison part des deux façons, et rien d'autre ne part. */
+export const choisi = (o: Objet): Moyen[] => (o.sac ? o.sac.depart ?? (inventaire.auLoin(o.sac.id) ? [] : ['pied', 'auto']) : o.a.depart ?? []);
+export const estCase = (o: Objet, c: Case) => (c === 'reste' ? !choisi(o).length : choisi(o).includes(c));
+export const part = (o: Objet, m: Moyen) => estCase(o, m);
 export const idDe = (o: Objet) => (o.sac ? `c:${o.sac.id}` : `a:${o.a.id}`);
 /** Tout ce qu'on peut choisir : les sacs, puis les choses qui se transportent. */
 export const choix = (): Objet[] => [...inventaire.grandsSacs().map((sac) => ({ sac })), ...inventaire.articles.filter((a) => a.qte > 0 && a.emporte !== 0).map((a) => ({ a }))];
 /** Une chose rangée dans un sac qui part n'est pas nommée deux fois. */
 const suit = (o: Objet, m: Moyen) => { const s = o.a && inventaire.sacDe(endroit(o.a)); return !!s && part({ sac: s }, m); };
 export const aPrendre = (m: Moyen) => choix().filter((o) => part(o, m) && !suit(o, m));
-/** Ce qui part à pied vient déjà en voiture : pas à choisir une deuxième fois. */
-export const aChoisir = (m: Moyen) => choix().filter((o) => !suit(o, m) && !(m === 'auto' && caseObjet(o) === 'pied'));
+export const aChoisir = (m: Moyen) => choix().filter((o) => !suit(o, m));
 const fixes = (): Objet[] => inventaire.articles.filter((a) => a.qte > 0 && a.emporte === 0).map((a) => ({ a }));
-/** Chaque chose dans une seule case. Rangée dans un sac, elle suit le sac, sauf si elle part de plus de façons que lui. */
-export const dansCase = (c: Case): Objet[] => (c === 'reste' ? [...choix(), ...fixes()].filter((o) => caseObjet(o) === 'reste' && !(o.a && inventaire.sacDe(endroit(o.a)))) : aPrendre(c).filter((o) => caseObjet(o) === c));
+/** Une chose peut être dans deux cases. Rangée dans un sac, elle suit le sac. */
+export const dansCase = (c: Case): Objet[] => (c === 'reste' ? [...choix(), ...fixes()].filter((o) => estCase(o, 'reste') && !(o.a && inventaire.sacDe(endroit(o.a)))) : aPrendre(c));
 export const trouver = (id: string): Objet | undefined => { const n = id.slice(2), a = inventaire.articles.find((x) => x.id === n), sac = inventaire.contenant(n); return id.startsWith('a:') ? a && { a } : sac && { sac }; };
 
 /** Mettre une chose fixe dans une case qui part, c'est dire qu'elle se transporte. */
@@ -44,9 +42,12 @@ export const depart = {
     const s = depart.pris(), e = lire(); if (!s.delete(id)) s.add(id);
     setPref('depart', { ...e, t: s.size > 1 && e.t ? e.t : Date.now(), pris: [...s] } satisfies Etat);
   },
-  choisir(id: string, m: Moyen) {
-    const o = trouver(id); if (!o) return;
-    garder(o, !part(o, m) ? enCase(m, choisi(o)) : m === 'pied' ? choisi(o).filter((x) => x === 'auto') : []);
-  },
-  mettre(id: string, c: Case) { const o = trouver(id); if (o) garder(o, enCase(c, choisi(o))); },
+  toucher(id: string, c: Case) { const o = trouver(id); if (o) garder(o, toucher(c, choisi(o))); },
 };
+/** Jusqu'à la 0.67, « À pied » seul voulait dire les deux. */
+export const lesDeux = <T extends { depart?: Moyen[] }>(x: T): T => (x.depart?.length === 1 && x.depart[0] === 'pied' ? { ...x, depart: ['pied', 'auto'] } : x);
+if (!pref('departDeux', false)) {
+  if (inventaire.articles.some((a) => lesDeux(a) !== a)) { inventaire.articles = inventaire.articles.map(lesDeux); setPref('inventaire', inventaire.articles); }
+  if (inventaire.contenants.some((c) => lesDeux(c) !== c)) { inventaire.contenants = inventaire.contenants.map(lesDeux); setPref('contenants', inventaire.contenants); }
+  setPref('departDeux', true);
+}
