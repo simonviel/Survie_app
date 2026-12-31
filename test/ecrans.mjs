@@ -109,13 +109,13 @@ try {
   });
   for (const [m, vus] of Object.entries(prof)) {
     const guides = Object.keys(vus).filter((h) => h.startsWith('#/guide/'));
-    verifier(`${m} : ${guides.length} guides à 3 touchers au plus`, guides.length === 84 && Object.values(vus).every((n) => n <= 3));
+    verifier(`${m} : ${guides.length} guides à 3 touchers au plus`, guides.length === 64 && Object.values(vus).every((n) => n <= 3));
     verifier(`${m} : pages à 3 touchers au plus`, ['#/lieux', '#/plan', '#/coffre', '#/sinistres', '#/outils', '#/inventaire', '#/sacs', '#/proches', '#/messages', '#/radio', '#/trajet', '#/carte'].filter((h) => !(vus[h] <= 3)).map((h) => (console.log('   loin :', h), h)).length === 0);
   }
   // Ouverture, roues, barre du bas.
-  const GRANDES = ['survie', 'foret', 'soigner', 'blesse', 'visage', 'froid', 'malade', 'reparer', 'moteurs', 'batiment'];
+  const GRANDES = ['abriter', 'nourrir', 'soigner', 'blesse', 'visage', 'froid', 'malade', 'reparer', 'maison'];
   await va('#/'); verifier('ouverture : quatre situations', (await p.$$('.situation')).length === 4 && await p.$eval('#tete', (e) => e.hidden)); await photo('34-ouverture');
-  for (const [m, roues] of [['preparation', ['famille', 'cartes', 'radio', 'maison', 'cultiver', ...GRANDES]], ['panne', ['eau', 'manger', 'courant', 'hygiene', ...GRANDES]], ['bugout', ['partir', 'reperer', 'marcher', 'eau', 'signaler', 'auto', ...GRANDES]], ['mission', ['soigner', 'reperer', 'signaler', 'marcher', 'survie', 'eau']]]) {
+  for (const [m, roues] of [['preparation', ['famille', 'cartes', 'reperer', ...GRANDES]], ['panne', GRANDES], ['bugout', ['partir', 'reperer', 'marcher', 'signaler', 'auto', ...GRANDES]], ['mission', ['soigner', 'reperer', 'signaler', 'marcher', 'abriter', 'nourrir']]]) {
     await va('#/'); await clic(`[data-v="${m}"]`); await photo('34-' + m);
     verifier(`${m} : carreaux, barre de cinq`, (await p.$$('.carreaux .carreau')).length === (m === 'mission' ? 6 : 9) && (await p.$$('#nav > *')).length === 5 && await p.evaluate((x) => document.documentElement.dataset.mode === x, m));
     for (const r of [...roues, 'contact']) {
@@ -125,10 +125,10 @@ try {
     }
   }
   verifier('roues : 3 à 7 choix, rien ne se touche', true);
-  await va('#/bugout'); await clic('a[href="#/bugout/eau"]'); await clic('#roue a[href="#/guide/eau-trouver"]'); await clic('[data-a="retour"]'); verifier('retour du guide à la roue', !(await p.$eval('#roue', (e) => e.hidden)));
+  await va('#/bugout'); await clic('a[href="#/bugout/nourrir"]'); await clic('#roue a[href="#/guide/eau-trouver"]'); await clic('[data-a="retour"]'); verifier('retour du guide à la roue', !(await p.$eval('#roue', (e) => e.hidden)));
   await clic('.moyeu'); verifier('le centre ferme la roue', await p.$eval('#roue', (e) => e.hidden) && /#\/bugout$/.test(p.url()));
-  await va('#/bugout'); await clic('a[href="#/bugout/survie"]'); await clic('#roue a[href="#/bugout/foret"]'); await clic('.moyeu'); verifier('le centre d’une petite roue ramène à la grande', !(await p.$eval('#roue', (e) => e.hidden)) && /#\/bugout\/survie$/.test(p.url()));
-  await va('#/bugout'); await va('#/bugout/eau'); await p.mouse.click(195, 300); await att(250); verifier('entre deux bulles : la roue reste', !(await p.$eval('#roue', (e) => e.hidden)));
+  await va('#/bugout'); await clic('a[href="#/bugout/soigner"]'); await clic('#roue a[href="#/bugout/malade"]'); await clic('.moyeu'); verifier('le centre d’une petite roue ramène à la grande', !(await p.$eval('#roue', (e) => e.hidden)) && /#\/bugout\/soigner$/.test(p.url()));
+  await va('#/bugout'); await va('#/bugout/nourrir'); await p.mouse.click(195, 300); await att(250); verifier('entre deux bulles : la roue reste', !(await p.$eval('#roue', (e) => e.hidden)));
   await p.mouse.click(30, 80); await att(300); verifier('à côté de la roue : retour au menu', await p.$eval('#roue', (e) => e.hidden) && /#\/bugout$/.test(p.url()));
   await va('#/guide/feu'); await va('#/bugout/contact'); await p.mouse.click(30, 700); await att(300); verifier('roue Contact : retour à la page d’avant', /#\/guide\/feu$/.test(p.url()));
   await clic('.urgence'); await p.mouse.click(200, 90); await att(250); verifier('à côté d’Urgence : elle se ferme, sans rien ouvrir', await p.$eval('#feuille', (e) => e.hidden) && /#\/guide\/feu$/.test(p.url()));
@@ -149,9 +149,9 @@ try {
   await va('#/outils/visee'); if (await p.$('[data-a="outils-gps"]')) { await clic('[data-a="outils-gps"]'); await att(800); } await incliner(0, 0); await att(700); await incliner(0, 0); await clic('[data-a="visee-noter"]'); await photo('32-visee');
   await p.setGeolocation({ latitude: 45.5017, longitude: -73.5545, accuracy: 8 }); await att(900); await incliner(27, 0); await att(700); await incliner(27, 0); await clic('[data-a="visee-noter"]'); await photo('32-visee-2'); verifier('deux visées : endroit trouvé', /L’endroit est à peu près ici[\s\S]*km au nord-ouest/.test(await texte())); await clic('[data-a="visee-mode"]');
   await p.setGeolocation({ latitude: 45.5017, longitude: -73.5673, accuracy: 8 }); await att(900);
-  await va('#/sinistres'); verifier('neuf sinistres, le feu en premier', (await p.$$('.sinistres a')).length === 9 && /^Feu de maison/.test(await p.$eval('.sinistres b', (e) => e.textContent))); await photo('29-sinistres');
+  await va('#/sinistres'); verifier('sept sinistres, le feu en premier', (await p.$$('.sinistres a')).length === 7 && /^Feu de maison/.test(await p.$eval('.sinistres b', (e) => e.textContent))); await photo('29-sinistres');
   await va('#/guide/incendie'); verifier('incendie : partir et point de rencontre', /Sors tout de suite[\s\S]*Aucun point de rencontre/.test(await texte())); await photo('29-incendie');
-  for (const x of ['feu-foret', 'deversement', 'tornade', 'seisme', 'orage', 'tempete', 'glissement']) { await va('#/guide/' + x); await photo('29-' + x); }
+  for (const x of ['feu-foret', 'deversement', 'tornade', 'seisme', 'tempete']) { await va('#/guide/' + x); await photo('29-' + x); }
   await va('#/guide/inondation'); await photo('29-inondation'); await clic('[data-a="je-pars"]'); verifier('je pars : mode bugout et liste de départ', /Dans le sac/.test(await texte()) && await p.evaluate(() => document.documentElement.dataset.mode === 'bugout')); await va('#/panne'); await va('#/guide/deshydratation');
   await clic('.urgence'); await photo('29-urgence'); await clic('.bulles-urgence a:last-child'); verifier('feuille fermée même si on y est déjà', await p.$eval('#feuille', (e) => e.hidden));
   await va('#/carte'); await clic('[data-a="centrer"]'); await att(2500);
@@ -300,10 +300,10 @@ try {
   verifier('plan affiché, numéros à toucher', /Érable du voisin <b>/.test(await texte()) && (await p.$$('a[href="tel:4505550101"], a[href="tel:4185550100"]')).length === 2); await photo('16-plan');
   await clic('[data-a="plan-aller"]'); verifier('rendez-vous devenu destination', /Chalet/.test(await texte()));
   // Images de la personne : ajoutées à un guide, réduites, retrouvées après relance, retirables.
-  await va('#/guide/crevaison'); verifier('crevaison en dessins', (await p.$$('.dessin')).length === 6); await photo('27-crevaison');
+  await va('#/guide/auto-panne'); verifier('auto en panne et survoltage en dessins', (await p.$$('.dessin')).length === 9); await photo('27-auto');
   for (const id of ['scie-chaine', 'petit-moteur', 'affuter', 'auto-panne']) { await va('#/guide/' + id); verifier(`${id} lisible, sans débordement`, (await p.$$('ol li')).length >= 6 && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); }
   // Images des manuels dans les guides sans dessin, et bulles selon la saison.
-  for (const [id, n] of [['bandages', 6], ['fracture', 4], ['noeuds', 19], ['abri', 6], ['soleil-main', 3], ['charpente', 3], ['abri-neige', 4], ['fabriquer', 5], ['hemorragie', 2]]) {
+  for (const [id, n] of [['bandages', 6], ['fracture', 4], ['noeuds', 19], ['abri', 6], ['soleil-main', 3], ['abri-neige', 4], ['hemorragie', 2]]) {
     await va('#/guide/' + id); await p.waitForFunction(() => [...document.querySelectorAll('.photo-guide')].every((i) => i.complete));
     verifier(`${id} : ${n} images chargées`, await p.$$eval('.photo-guide', (l, k) => l.length === k && l.every((i) => i.naturalWidth > 300), n));
     await photo('g-' + id);

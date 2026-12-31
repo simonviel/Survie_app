@@ -2,7 +2,7 @@
  * Dessins des étapes, faits pour l'app dans l'esprit des cartes de sécurité d'avion.
  * Bleu : la personne qui aide. Clair : la victime. Orange : le geste à faire.
  */
-import { CARTE, COLLET, DIGUE, EPI, GARROT, NALOXONE, PECHE, PLANTES, POTAGER } from './gestes';
+import { COLLET, EPI, GARROT, NALOXONE, PECHE, PLANTES } from './gestes';
 import { boire, corps, couche, sol, surCote, type P } from './silhouette';
 import { SOINS } from './dessins-soins';
 import { SINISTRES_ET_EAU } from './dessins-sinistres';
@@ -37,7 +37,6 @@ export const debout = (x: number, c: 'aide' | 'vic' = 'vic', e = 1) => `<g trans
 const roue = (x: number, y: number, r: number, mou = false) => `<circle cx="${x}" cy="${y}" r="${r}" class="horloge" style="stroke-width:${r * .3}"/><circle cx="${x}" cy="${y}" r="${r * .5}" class="tissu"/>${mou ? `<path d="M${x - r} ${y + r}H${x + r}" class="horloge" style="stroke-width:9"/>` : ''}`;
 export const auto = (dy = 0, mou = false) => `<g transform="rotate(${dy ? -4 : 0} 80 190)"><path d="M24 176V136L74 126L108 84H212L250 126L292 136V176z" class="tissu"/><path d="M116 92H156V126H88zM166 92H206L236 126H166z" class="eau"/>${roue(80, 178, 25)}${roue(238, 178, 25, mou)}</g>`;
 /** Écrous d'une roue, numérotés dans l'ordre de serrage. */
-const ecrous = (n: string[], r = 30) => n.map((t, i) => { const a = (i * 72 - 90) * Math.PI / 180, x = Math.round(150 + 56 * Math.cos(a)), y = Math.round(120 + 56 * Math.sin(a)); return `<circle cx="${x}" cy="${y}" r="15" class="plein rouge"/>${t ? `<text x="${x}" y="${y + 8}" font-size="${r - 6}" class="mot" style="fill:#fff">${t}</text>` : ''}`; }).join('');
 /** Chaudron, coin bas gauche en (x, y). */
 const chaudron = (x: number, y: number, e = 1) => `<g transform="translate(${x} ${y}) scale(${e})"><path d="M-14 -48H114" class="horloge"/><path d="M0 -58H100V-8Q100 0 90 0H10Q0 0 0 -8z" class="plein fonte"/><path d="M-4 -60Q50 -84 104 -60z" class="plein fonte"/><path d="M42 -80H58" class="horloge"/></g>`;
 const flamme = (x: number, y: number, e = 1) => `<g transform="translate(${x} ${y}) scale(${e})"><path d="M0 0C-22 -8 -14 -30 -2 -44C2 -32 18 -24 14 -8Q12 0 0 0z" class="feu"/><path d="M0 0C-9 -4 -5 -14 0 -22C6 -14 8 -4 0 0z" class="feu2"/></g>`;
@@ -45,10 +44,16 @@ const flammes = (x: number, y: number) => [0, 26, 52].map((d) => flamme(x + d, y
 const montre = (x: number, y: number, t: string) => `<circle cx="${x}" cy="${y}" r="26" class="horloge"/><path d="M${x} ${y}V${y - 16}M${x} ${y}L${x + 12} ${y + 6}" class="horloge"/>${mot(x, y + 52, t, 22, 'petit')}`;
 const pileAuto = (x: number, c: string) => `<rect x="${x}" y="96" width="112" height="66" rx="6" class="${c}"/><rect x="${x + 12}" y="84" width="20" height="13" class="plein rouge"/><rect x="${x + 80}" y="84" width="20" height="13" class="plein fonte"/><text x="${x + 22}" y="124" font-size="30" class="encre">+</text><text x="${x + 90}" y="124" font-size="30" class="encre">−</text>`;
 const rond = (x: number, y: number, n: number) => `<circle cx="${x}" cy="${y}" r="14" class="pastille"/><text x="${x}" y="${y + 8}" font-size="22" class="encre">${n}</text>`;
+/** Le survoltage, après la première étape de la panne d'auto. */
+const SURVOLTER = [
+    { bref: 'Dans l’ordre : 1, 2, 3, 4', svg: `${pileAuto(14, 'pile-morte')}${pileAuto(194, 'tissu')}<path d="M36 84C36 24 216 24 216 84" class="cable-rouge"/><path d="M284 84C300 20 160 10 150 100C146 150 150 180 152 194" class="cable-noir"/><path d="M96 196H206L196 226H106z" class="metal"/>${rond(36, 70, 1)}${rond(216, 70, 2)}${rond(284, 70, 3)}${rond(152, 186, 4)}${mot(70, 152, 'morte', 22, 'encre')}${mot(250, 152, 'bonne', 22, 'encre')}${mot(262, 218, 'métal nu', 20, 'petit')}` },
+    { bref: 'La bonne d’abord. 5 min', svg: `${sol()}<g transform="translate(4 102) scale(.5)">${auto()}</g><g transform="translate(160 102) scale(.5)">${auto()}</g>${rond(76, 120, 1)}${rond(232, 120, 2)}${montre(156, 40, '')}${mot(232, 50, '5 min', 34)}${mot(76, 228, 'bonne', 20, 'petit')}${mot(232, 228, 'en panne', 20, 'petit')}` },
+  ];
 export const DESSINS: Record<string, { bref: string; svg: string }[]> = {
   ...SOINS,
   ...SINISTRES_ET_EAU,
   ...MAISON,
+  'auto-panne': [MAISON['auto-panne'][0], ...SURVOLTER, ...MAISON['auto-panne'].slice(1)],
   rcr: [
     { bref: 'Sur le dos, sur du dur', svg: `${sol()}${couche()}<path d="M20 217l12-12M60 217l12-12M100 217l12-12M140 217l12-12M180 217l12-12M220 217l12-12M260 217l12-12" class="sol"/>${fleche([], 'M120 95C130 120 130 135 128 158')}` },
     { bref: 'Mains au centre de la poitrine', svg: `<circle cx="160" cy="34" r="27" class="plein vic"/><path d="M160 60V78" class="vic" stroke-width="24"/><path d="M118 96H202" class="vic" stroke-width="44"/><path d="M136 110V230M184 110V230" class="vic" stroke-width="54"/><path d="M160 110V230" class="vic" stroke-width="50"/><path d="M92 100L78 225M228 100L242 225" class="vic" stroke-width="24"/><path d="M160 88V200M118 122H202" class="repere"/>${main(160, 150, -90, 'aide')}${main(162, 142, -70, 'aide')}<circle cx="162" cy="142" r="48" class="cible"/>` },
@@ -103,22 +108,6 @@ export const DESSINS: Record<string, { bref: string; svg: string }[]> = {
     { bref: '2 à 5 minutes, puis un neuf', svg: NALOXONE.deuxieme },
     { bref: 'Respire? Sur le côté', svg: surCote },
   ],
-  'carte-papier': [
-    { bref: 'Mesure la distance', svg: CARTE.echelle },
-    { bref: 'Lis la pente', svg: CARTE.courbes },
-    { bref: 'Mets la carte dans le bon sens', svg: CARTE.orienter },
-    { bref: 'Trouve où tu es', svg: CARTE.position },
-    { bref: 'Coche ce que tu croises', svg: CARTE.verifier },
-  ],
-  potager: [
-    { bref: 'Plein soleil', svg: POTAGER.soleil },
-    { bref: 'Nourris la terre', svg: POTAGER.compost },
-    { bref: 'Mai : les patates', svg: POTAGER.patates },
-    { bref: 'Remonte la terre', svg: POTAGER.butte },
-    { bref: 'Haricots, puis courges', svg: POTAGER.haricots },
-    { bref: 'Arrose au pied, couvre le sol', svg: POTAGER.eau },
-    { bref: 'Récolte quand c’est séché', svg: POTAGER.recolte },
-  ],
   plantes: [
     { bref: 'Plusieurs signes, jamais un seul', svg: PLANTES.regle },
     { bref: 'Quenouille : saucisse brune', svg: PLANTES.quenouille },
@@ -141,12 +130,6 @@ export const DESSINS: Record<string, { bref: string; svg: string }[]> = {
     { bref: 'Gants, puis regarde le foie', svg: COLLET.gants },
     { bref: 'Cuis à 74 °C', svg: COLLET.cuire },
   ],
-  digue: [
-    { bref: 'Ne les remplis pas au complet', svg: DIGUE.remplir },
-    { bref: 'Premier rang en travers', svg: DIGUE.base },
-    { bref: 'Tourne chaque rang', svg: DIGUE.rangees },
-    { bref: 'Toile en zigzag', svg: DIGUE.toile },
-  ],
   hypothermie: [
     { bref: 'À l’abri du vent, isolé du sol', svg: `${sol()}${tente}<rect x="34" y="196" width="262" height="10" rx="4" class="tissu"/><g transform="translate(24 24) scale(.86)">${couche()}</g><path d="M6 70H52M2 98H40M8 126H34" class="air"/>` },
     { bref: 'Enlève le mouillé, mets du sec', svg: `${chandail(28, 62, 'plein aide')}<path d="M50 184v14M74 180v22M98 184v14" class="air"/>${chandail(200, 62, 'couverture')}${fleche([[136, 116], [184, 116]])}${mot(74, 226, 'mouillé', 22, 'petit')}${mot(246, 226, 'sec', 22, 'petit')}` },
@@ -160,10 +143,6 @@ export const DESSINS: Record<string, { bref: string; svg: string }[]> = {
     { bref: 'Enveloppe, n’ouvre pas', svg: `${sol()}<path d="M24 204C14 150 26 74 60 60C96 42 146 46 172 64C202 84 206 160 196 204z" class="couverture"/>${chaudron(64, 180, .92)}${montre(256, 100, '30 à')}${mot(256, 178, '60 min', 22, 'petit')}` },
     { bref: 'Viande? Refais bouillir', svg: `${sol()}${chaudron(100, 160, 1.1)}${flammes(128, 204)}<path d="M126 62c-7-8 7-14 0-24M154 62c-7-8 7-14 0-24M182 62c-7-8 7-14 0-24" class="air"/>${fleche([], 'M58 160C20 120 40 60 84 56')}` },
   ],
-  auto: [
-    { bref: 'Dans l’ordre : 1, 2, 3, 4', svg: `${pileAuto(14, 'pile-morte')}${pileAuto(194, 'tissu')}<path d="M36 84C36 24 216 24 216 84" class="cable-rouge"/><path d="M284 84C300 20 160 10 150 100C146 150 150 180 152 194" class="cable-noir"/><path d="M96 196H206L196 226H106z" class="metal"/>${rond(36, 70, 1)}${rond(216, 70, 2)}${rond(284, 70, 3)}${rond(152, 186, 4)}${mot(70, 152, 'morte', 22, 'encre')}${mot(250, 152, 'bonne', 22, 'encre')}${mot(262, 218, 'métal nu', 20, 'petit')}` },
-    { bref: 'La bonne d’abord. 5 min', svg: `${sol()}<g transform="translate(4 102) scale(.5)">${auto()}</g><g transform="translate(160 102) scale(.5)">${auto()}</g>${rond(76, 120, 1)}${rond(232, 120, 2)}${montre(156, 40, '')}${mot(232, 50, '5 min', 34)}${mot(76, 228, 'bonne', 20, 'petit')}${mot(232, 228, 'en panne', 20, 'petit')}` },
-  ],
   monoxyde: [
     { bref: 'Tout le monde dehors, tout de suite', svg: `${sol()}${maison(4)}${nuage(42, 104, .9)}${debout(190)}${debout(238, 'aide')}${debout(284, 'vic', .7)}${fleche([[176, 44], [290, 44]])}` },
     { bref: 'Ne cherche pas d’où ça vient', svg: `${sol()}${maison(76)}${nuage(112, 116, 1.05)}<path d="M232 34L292 94M292 34L232 94" class="geste"/><circle cx="50" cy="66" r="24" class="horloge"/><path d="M34 84L14 106" class="horloge"/>` },
@@ -176,14 +155,6 @@ export const DESSINS: Record<string, { bref: string; svg: string }[]> = {
     { bref: 'Froid aux aisselles et poitrine', svg: `${sol()}${couche()}<rect x="84" y="156" width="26" height="22" rx="6" class="eau"/><rect x="116" y="150" width="42" height="24" rx="6" class="eau"/>${fleche([[98, 104], [98, 146]])}${fleche([[138, 98], [138, 140]])}${mot(118, 84, 'linge froid, glace enveloppée', 20, 'petit')}` },
     { bref: 'Bien éveillée? Petites gorgées', svg: `${boire}${mot(256, 84, 'confuse :', 24, 'petit')}${mot(256, 114, 'rien à boire', 24, 'petit')}` },
     { bref: 'Refroidis jusqu’aux secours', svg: `${sol()}${couche()}<path d="M88 172H172V198H88z" class="eau"/><rect x="216" y="52" width="70" height="70" rx="12" class="plein rouge"/><text x="251" y="98" font-size="34" class="mot" style="fill:#fff">911</text>${fleche([], 'M60 118C76 70 140 58 190 82')}` },
-  ],
-  crevaison: [
-    { bref: 'Frein à main, roue d’en face bloquée', svg: `${sol()}${auto(0, true)}<path d="M36 205l14-22 14 22zM98 205l14-22 14 22z" class="plein rouge"/>${mot(80, 42, 'cale', 24, 'petit')}${fleche([[80, 50], [56, 176]])}` },
-    { bref: 'Au sol, un quart de tour à gauche', svg: `<circle cx="150" cy="120" r="104" class="tissu"/><circle cx="150" cy="120" r="78" class="tissu"/>${ecrous(['', '', '', '', ''])}<path d="M150 64H286" class="horloge" style="stroke-width:12"/>${fleche([], 'M284 100C276 40 236 16 196 18')}` },
-    { bref: 'Cric au point de levage', svg: `${sol()}${auto(1)}<path d="M180 204H226L204 176zM204 176V166" class="plein rouge"/>${fleche([[204, 92], [204, 48]])}` },
-    { bref: 'Roue de secours, écrous à la main', svg: `<circle cx="150" cy="120" r="104" class="tissu"/><circle cx="150" cy="120" r="78" class="tissu"/>${ecrous(['', '', '', '', ''])}${fleche([], 'M122 40C140 24 172 24 190 52')}${mot(150, 130, 'à la main', 26, 'encre')}` },
-    { bref: 'Au sol, serre en étoile', svg: `<circle cx="150" cy="120" r="104" class="tissu"/><path d="M150 64L183 165L97 103H203L117 165z" class="geste" stroke-linejoin="round"/>${ecrous(['1', '4', '2', '5', '3'])}` },
-    { bref: 'Resserre après 50 km', svg: `<circle cx="92" cy="106" r="64" class="plein rouge"/><circle cx="92" cy="106" r="50" class="tissu"/><text x="92" y="122" font-size="44" class="encre">80</text>${mot(92, 210, 'km/h max', 24, 'petit')}${mot(238, 110, '50 km', 36)}${mot(238, 146, 'puis resserre', 22, 'petit')}` },
   ],
   deshydratation: [
     { bref: 'Bouche sèche? Urine foncée?', svg: `<circle cx="92" cy="104" r="62" class="plein vic"/><path d="M62 136Q92 122 122 136" class="trait2"/><path d="M80 130l3 8M92 127v9M104 130l-3 8" class="trait2" stroke-width="2"/><path d="M62 97l18-5M122 97l-18-5" class="trait2"/><path d="M190 60H290L280 176H200z" class="tissu"/><path d="M196 122H284L280 174H201z" class="urine"/>${mot(240, 212, 'urine foncée', 22, 'petit')}${mot(92, 212, 'bouche sèche', 22, 'petit')}` },

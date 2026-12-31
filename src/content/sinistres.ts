@@ -6,14 +6,12 @@ export interface Sinistre { id: string; nom: string; icone: string; tete: 'pars'
 
 export const SINISTRES: Sinistre[] = [
   { id: 'incendie', nom: 'Feu dans la maison', icone: 'flamme', tete: 'pars', mot: 'Sors tout de suite', pars: 'Toujours, dès que l’avertisseur sonne. Tu appelles le 911 une fois dehors.', reste: 'La porte est chaude et il n’y a pas d’autre sortie. Ferme-toi alors dans la pièce.', rdv: 0, liens: ['brulure', 'monoxyde'] },
-  { id: 'inondation', nom: 'Inondation', icone: 'vagues', tete: 'selon', mot: 'Pars avant que l’eau arrive', pars: 'On te le demande, ou l’eau menace ta sécurité. La route doit encore être sèche.', reste: 'L’eau est loin et personne ne t’a dit de partir. Prépare la maison et tes sacs.', rdv: 2, liens: ['digue', 'puits', 'couper-services', 'eau-traiter', 'monoxyde'] },
-  { id: 'feu-foret', nom: 'Feu de forêt', icone: 'arbre', tete: 'selon', mot: 'Pars au premier avis', pars: 'On te le demande, ou tu ne te sens plus en sécurité. N’attends pas de voir les flammes.', reste: 'Il n’y a que de la fumée : ferme tout et respire de l’air filtré.', rdv: 2, liens: ['air-propre', 'couper-services'], saisons: ['doux', 'chaud'] },
+  { id: 'inondation', nom: 'Inondation', icone: 'vagues', tete: 'selon', mot: 'Pars avant que l’eau arrive', pars: 'On te le demande, ou l’eau menace ta sécurité. La route doit encore être sèche.', reste: 'L’eau est loin et personne ne t’a dit de partir. Prépare la maison et tes sacs.', rdv: 2, liens: ['couper-services', 'eau-traiter', 'monoxyde'] },
+  { id: 'feu-foret', nom: 'Feu de forêt', icone: 'arbre', tete: 'selon', mot: 'Pars au premier avis', pars: 'On te le demande, ou tu ne te sens plus en sécurité. N’attends pas de voir les flammes.', reste: 'Il n’y a que de la fumée : ferme tout et respire de l’air filtré.', rdv: 2, liens: ['couper-services'], saisons: ['doux', 'chaud'] },
   { id: 'deversement', nom: 'Fuite toxique', icone: 'gaz', tete: 'reste', mot: 'Rentre et bouche tout', pars: 'Quand les autorités le demandent. Si tu es dehors près de la fuite, éloigne-toi d’abord.', reste: 'Partout ailleurs. Une maison fermée protège mieux qu’une auto dans un nuage.', liens: ['empoisonnement'] },
   { id: 'tornade', nom: 'Tornade, grand vent', icone: 'tornade', tete: 'reste', mot: 'Au sous-sol, loin des fenêtres', pars: 'D’une maison mobile, d’une roulotte, d’un cabanon ou d’une auto, vers un bâtiment solide.', reste: 'Dans une maison solide. Descends tout de suite.', liens: ['couper-services', 'toit'], saisons: ['chaud'] },
-  { id: 'seisme', nom: 'Tremblement de terre', icone: 'seisme', tete: 'reste', mot: 'Sous une table, tiens-toi', pars: 'Après les secousses, si la maison est endommagée ou si ça sent le gaz.', reste: 'Pendant les secousses. On se blesse surtout en courant dehors.', rdv: 0, liens: ['debris', 'couper-services', 'fracture', 'hemorragie'] },
-  { id: 'orage', nom: 'Orage et foudre', icone: 'eclair', tete: 'reste', mot: 'Rentre jusqu’à 30 minutes après', reste: 'Dans un bâtiment, ou dans une auto à toit dur, vitres fermées.', liens: ['rcr', 'brulure'], saisons: ['chaud'] },
+  { id: 'seisme', nom: 'Tremblement de terre', icone: 'seisme', tete: 'reste', mot: 'Sous une table, tiens-toi', pars: 'Après les secousses, si la maison est endommagée ou si ça sent le gaz.', reste: 'Pendant les secousses. On se blesse surtout en courant dehors.', rdv: 0, liens: ['couper-services', 'fracture', 'hemorragie'] },
   { id: 'tempete', nom: 'Tempête d’hiver', icone: 'froid', tete: 'reste', mot: 'Reste où tu es', pars: 'Si la maison devient trop froide et que la route est ouverte : va chez un proche ou dans un refuge.', reste: 'À la maison, ou dans ton auto si tu es pris sur la route.', liens: ['monoxyde', 'hypothermie', 'tuyaux'], saisons: ['froid'] },
-  { id: 'glissement', nom: 'Glissement de terrain', icone: 'pente', tete: 'pars', mot: 'Éloigne-toi du talus', pars: 'Si on te le demande, ou si tu vois des fissures, un bombement ou de l’eau qui sort d’un talus près de la maison.', reste: 'Le sol bouge déjà et tu es à l’intérieur. Va au bout de la maison opposé au talus.', rdv: 2, liens: ['couper-services', 'fracture'], saisons: ['doux'] },
 ];
 export const sinistre = (id: string) => SINISTRES.find((s) => s.id === id);
 /** Le feu dans la maison reste premier. Ensuite, ce que la saison rend probable. */
@@ -126,22 +124,6 @@ export const GUIDES_SINISTRES: Guide[] = [
     sources: [`${QS}, Tremblements de terre`],
   },
   {
-    id: 'orage', cat: 'sinistres', titre: 'Orage et foudre',
-    mots: 'orage foudre éclair tonnerre grêle foudroyé',
-    appel: 'Quelqu’un est frappé par la foudre : 911. Tu peux le toucher sans danger. S’il ne respire pas, commence la RCR.',
-    etapes: [
-      'Moins de 30 secondes entre l’éclair et le tonnerre : l’orage est à moins de 10 km. Mets-toi à l’abri tout de suite.',
-      'Entre dans un bâtiment, ou dans une auto à toit dur. Sors de l’eau.',
-      'À l’intérieur : reste loin des fenêtres, du bain, des éviers et des tuyaux. Débranche les appareils.',
-      'Dehors sans abri : va au point le plus bas, loin des arbres isolés, des clôtures et des fils.',
-      'Accroupis-toi, la tête sur les genoux, les bras par-dessus. Mets un sac ou une toile entre toi et le sol. Ne te couche pas.',
-      'Attends 30 minutes après le dernier coup de tonnerre avant de ressortir.',
-    ],
-    eviter: ['Ne reste pas sous un arbre isolé.', 'Lâche ce qui est en métal ou long : canne à pêche, parapluie, vélo.'],
-    savoir: ['En groupe, espacez-vous : la foudre peut passer d’une personne à l’autre.', 'Une personne foudroyée doit voir un médecin, même si elle semble bien.'],
-    sources: [`${QS}, Orages violents et foudre`],
-  },
-  {
     id: 'tempete', cat: 'sinistres', titre: 'Tempête d’hiver et verglas',
     mots: 'tempête neige verglas blizzard poudrerie hiver pris auto route glace',
     appel: 'Pris sur la route : appelle le 911 et reste dans l’auto.',
@@ -154,21 +136,5 @@ export const GUIDES_SINISTRES: Guide[] = [
     eviter: ['Jamais de BBQ, de réchaud de camping ni de génératrice à l’intérieur.', 'Ne pars pas l’auto dans le garage, même la porte ouverte.', 'Ne marche pas chercher de l’aide si tu ne vois pas où aller.'],
     savoir: ['Maison froide : tout le monde dans une petite pièce, avec une tente ou des couvertures montées au-dessus du lit. Vos corps réchauffent la tente, pas la pièce.', 'Pelleter : petites charges, plie les genoux, prends des pauses. Le froid et l’effort fatiguent le cœur.', 'Dans l’auto l’hiver : couverture, pelle, bougie et briquet, eau, collations, lampe.'],
     sources: [`${QS}, Consignes pendant une tempête hivernale ou de verglas`],
-  },
-  {
-    id: 'glissement', cat: 'sinistres', titre: 'Glissement de terrain',
-    mots: 'glissement terrain talus argile fissure éboulement coulée boue berge',
-    appel: 'Le sol a bougé ou une maison est touchée : éloigne-toi, puis 911.',
-    etapes: [
-      'Surveille le talus au printemps, en automne et après de fortes pluies : fissures, bombement, sol qui s’affaisse, eau qui sort.',
-      'Tu vois un de ces signes : éloigne-toi, avertis les voisins et la ville.',
-      'Dehors quand ça bouge : sors de la trajectoire, sur le côté. Reste loin des berges, des arbres et des poteaux.',
-      'À l’intérieur sans pouvoir sortir : va au bout de la maison le plus loin du talus, sous un meuble solide, et tiens-toi.',
-      'En auto : surveille la route, elle peut être effondrée ou couverte de boue.',
-      'Reste loin ensuite. Le terrain autour peut glisser à son tour.',
-    ],
-    eviter: ['Ne t’approche pas pour regarder ou prendre des photos.', 'Près d’un talus : pas de remblai ni de piscine en haut, pas de creusage en bas, pas d’eau dirigée dedans.'],
-    savoir: ['L’argile de la vallée du Saint-Laurent peut glisser loin et vite, même sur un terrain presque plat.'],
-    sources: [`${QS}, Glissement de terrain`],
   },
 ];

@@ -16,7 +16,5 @@ export const SCENES: Record<string, string> = {
   deversement: `${sol()}${maison(130, 1)}${toxique(6, 30, 1.05)}${toxique(38, 104, .85)}<path d="M168 116H214V156H168z" class="vitre"/><path d="M162 110L220 162M220 110L162 162" class="ruban"/>${debout(246, 'vic', .55)}`,
   tornade: `<path d="M206 14H312M216 36H302M226 58H292M236 80H282M244 100H274" class="tourbillon"/><path d="M0 122H320" class="sol"/><path d="M22 122V62L92 20L162 62V122" class="mur"/><path d="M22 122V206H162V122" class="mur"/>${accroupi(82, 24, .86)}${fleche([], 'M50 74V142')}`,
   seisme: `<path d="M10 205H310" class="sol"/><path d="M40 92H280M62 94V203M258 94V203" class="table"/>${accroupi(150)}<path d="M204 70l-14-26 24 6 6-24 12 22 22-6-10 28z" class="gravat"/><path d="M96 74l-10-20 20 2 10-14 8 32z" class="gravat"/>`,
-  orage: `${sol()}${maison(140, 1)}<path d="M66 14L30 92H58L44 156L104 66H74L92 14z" class="eclair"/>${debout(222, 'vic', .7)}`,
   tempete: `${auto()}<circle cx="194" cy="110" r="12" class="plein vic"/><circle cx="138" cy="110" r="12" class="plein vic"/><path d="M0 190q40-26 84-12t92 4 74-10 70 14V216H0z" class="neige"/>${flocon(30, 30)}${flocon(84, 58)}${flocon(142, 26)}${flocon(206, 50)}${flocon(268, 24)}${flocon(298, 70)}${flocon(18, 90)}`,
-  glissement: `<path d="M0 40H66L186 204H320V216H0z" class="terre"/><path d="M34 42l12 26-10 20M52 42l16 32" class="fente"/>${fleche([], 'M104 62L148 122')}${court(238, .8)}${fleche([], 'M262 92H308')}`,
 };

@@ -18,6 +18,8 @@ export const CATALOGUE: Offre[] = [
   { id: 'usda-2015_en', dossier: 'other', titre: 'Conserves maison, guide USDA', desc: 'En anglais, recettes vérifiées', mo: 19 },
   { id: 'ham.stackexchange.com_en_all', dossier: 'stack_exchange', titre: 'Radioamateur', desc: 'Questions et réponses, en anglais', mo: 74 },
   { id: 'outdoors.stackexchange.com_en_all', dossier: 'stack_exchange', titre: 'Plein air', desc: 'Questions et réponses, en anglais', mo: 135 },
+  { id: 'gardening.stackexchange.com_en_all', dossier: 'stack_exchange', titre: 'Jardin et potager', desc: 'Questions et réponses, en anglais', mo: 933 },
+  { id: 'diy.stackexchange.com_en_all', dossier: 'stack_exchange', titre: 'Réparer la maison', desc: 'Questions et réponses, en anglais', mo: 2086 },
   { id: 'mechanics.stackexchange.com_en_all', dossier: 'stack_exchange', titre: 'Mécanique auto', desc: 'Questions et réponses, en anglais', mo: 326 },
   { id: 'ifixit_fr_all', dossier: 'ifixit', titre: 'Réparations iFixit', desc: 'En français, avec photos', mo: 3480 },
 ];

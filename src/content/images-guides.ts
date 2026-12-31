@@ -136,28 +136,10 @@ export const IMAGES: Record<string, { avant?: ImageLibre; etapes: Record<number,
     etapes: {},
     credit: NOEUDS,
   },
-  fabriquer: {
-    etapes: {
-      0: { src: 'guides/raquette.webp', alt: 'Raquette vue de dessus : cinq perches liées à la pointe, écartées à l’arrière par des traverses.' },
-      1: { src: 'guides/raquette-attache.webp', alt: 'Botte attachée à la traverse avant par une corde qui passe derrière le talon.' },
-      2: { src: 'guides/lunettes-neige.webp', alt: 'Personne en capuchon avec des lunettes à fentes, et deux modèles : en écorce et en sangle.' },
-      3: { src: 'guides/corde-fibres.webp', alt: 'Trois temps : nouer un bout, tordre les deux brins à droite, les enrouler ensemble à gauche.' },
-      4: { src: 'guides/sac-fer-a-cheval.webp', alt: 'Quelqu’un roule une couverture au sol, puis la porte attachée en travers du dos.' },
-    },
-    credit: SURVIE,
-  },
   'eau-traiter': {
     etapes: {
       0: { src: 'guides/filtre-eau.webp', alt: 'Deux filtres : des tissus tendus sur un trépied, et une bouteille retournée remplie de couches de sable et de charbon.' },
     },
     credit: SURVIE,
-  },
-  charpente: {
-    etapes: {
-      1: { src: 'guides/epissure-planches.webp', alt: 'Deux pièces de bois mises bout à bout, prises entre deux planches plus longues que le joint.' },
-      2: { src: 'guides/epissure-moitie.webp', alt: 'Deux pièces de bois entaillées à la moitié de leur épaisseur et superposées.' },
-      3: { src: 'guides/mur-diagonales.webp', alt: 'Charpente de deux murs en coin : une pièce diagonale traverse les montants dans chaque sens.' },
-    },
-    credit: `Images : armée américaine, manuel TM 3-34.47, ${DP}`,
   },
 };

@@ -103,7 +103,7 @@ const resultatPluie = (): Brut => {
 };
 const vuePluie = () => { const t = monToit(); return html`${entete('Eau de pluie', true)}<form id="pluie"><div class="deux"><label>Toit vu d’en haut, en m²<input name="m2" inputmode="decimal" value="${nb(t.m2)}"></label><label>Pluie, en mm<input name="mm" inputmode="decimal" value="${nb(mm)}"></label></div>
     <label>Contenants vides, en litres<input name="place" inputmode="decimal" value="${t.place ? nb(t.place) : ''}" placeholder="Vide : assez pour tout"></label></form><div id="eau-toit">${resultatPluie()}</div>
-    <p class="note">Longueur par largeur de la maison, sans compter la pente. Une bonne averse donne 5 à 15 mm. J’enlève 20 % pour les pertes.</p><a class="bouton" href="#/guide/eau-pluie">Comment la ramasser et la traiter</a>`; };
+    <p class="note">Longueur par largeur de la maison, sans compter la pente. Une bonne averse donne 5 à 15 mm. J’enlève 20 % pour les pertes.</p><a class="bouton" href="#/guide/eau-traiter">La rendre potable</a>`; };
 function lirePluie(f: HTMLFormElement) {
   const d = new FormData(f), n = (k: string) => Math.min(1e5, Math.max(0, Number(String(d.get(k)).replace(/[\s\u00a0]/g, '').replace(',', '.')) || 0));
   mm = Math.min(500, n('mm')); setPref('toit', { m2: n('m2'), place: n('place') }); document.querySelector('#eau-toit')!.innerHTML = resultatPluie().s;

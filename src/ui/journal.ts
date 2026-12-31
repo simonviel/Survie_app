@@ -43,7 +43,7 @@ const historique = (n: Journee[], annulable: boolean) => (n.length ? html`<h2>D�
 
 export function vueJournal(): Brut {
   const d = debut();
-  if (!d) return html`${entete('Journal de panne', true)}<p>Il démarre avec le compteur du frigo, sur l’accueil en mode Panne. Chaque jour, il te propose quoi manger et boire en premier, puis tu notes ce que tu as vraiment pris.</p><a class="bouton" href="#/guide/conserves">Sauver la viande du congélateur</a>${historique(journal.dernier()?.notes ?? [], false)}`;
+  if (!d) return html`${entete('Journal de panne', true)}<p>Il démarre avec le compteur du frigo, sur l’accueil en mode Panne. Chaque jour, il te propose quoi manger et boire en premier, puis tu notes ce que tu as vraiment pris.</p><a class="bouton" href="#/guide/frigo">Frigo et congélateur</a>${historique(journal.dernier()?.notes ?? [], false)}`;
   const r = journal.reste(d), n = journal.aNoter(d), but = inventaire.reglages.jours, j = journal.lire(d), tient = Math.min(r.eau, r.nourriture);
   const tete = html`${entete(`Panne, jour ${numeroJour(d)}`, true)}<section class="chrono"><h2>Ce qu’il te reste</h2><ul class="jauges">${jaugeJours('Eau', r.eau, but)}${jaugeJours('Nourriture', r.nourriture, but)}</ul>
     <p class="note">${tient ? `Tu tiens jusqu’au ${jusquau(tient)}.` : 'Tu es au bout d’une réserve. Cherche de l’eau ou de l’aide maintenant.'}${r.estime ? ` Estimation : ${enJours(r.estime)} pas encore ${r.estime > 1 ? 'notés' : 'noté'}.` : ''}</p></section>${ligneRadio()}`;
@@ -52,7 +52,7 @@ export function vueJournal(): Brut {
   const autres = inventaire.articles.filter((a) => a.qte > 0 && !pris.has(a.id) && !a.gel && a.eau !== 'laver' && (estNourriture(a.type) || a.type === 'eau') && !inventaire.auLoin(endroit(a)));
   const liste = (t: string, x: Proposition[], vide: string) => html`<h2>${t}</h2>${x.length ? html`<ul class="liste">${x.map((y) => rangee(y.a, y.n, pourquoi(y)))}</ul>` : html`<p class="alerte">${vide}</p>`}`;
   return html`${tete}
-    ${p.aTrier.length ? html`<p class="alerte">Congelé depuis trop longtemps sans courant : ${p.aTrier.map((a) => a.nom).join(', ')}. Garde seulement ce qui est encore givré ou à 4 °C et moins. <a href="#/guide/frigo">Quoi jeter</a></p>` : p.nourriture.some((x) => x.raison === 'congele') ? html`<p><a href="#/guide/conserves">Trop de viande à dégeler? La sauver</a></p>` : ''}
+    ${p.aTrier.length ? html`<p class="alerte">Congelé depuis trop longtemps sans courant : ${p.aTrier.map((a) => a.nom).join(', ')}. Garde seulement ce qui est encore givré ou à 4 °C et moins. <a href="#/guide/frigo">Quoi jeter</a></p>` : p.nourriture.some((x) => x.raison === 'congele') ? html`<p><a href="#/guide/frigo">Ce qui se garde, ce qui se jette</a></p>` : ''}
     <p class="note">Proposition pour ${n > 1 ? `les ${n} derniers jours` : 'aujourd’hui'}. Vide le frigo d’abord, puis corrige les chiffres : seul ce que tu notes sort de l’inventaire.</p>
     <form id="journal">${liste('À manger en premier', p.nourriture, 'Aucune nourriture prête à manger n’est notée.')}${liste('À boire et pour cuisiner', p.eau, 'Aucune eau potable n’est notée.')}
       ${p.autres.length || autres.length ? html`<details ${aTraiter ? 'open' : ''}><summary>Gaz, pastilles, essence, autre chose</summary><ul class="liste">${p.autres.map((a) => rangee(a, a === traite && aTraiter ? aTraiter : '', reste(a)))}${autres.map((a) => rangee(a, '', reste(a)))}</ul></details>` : ''}
