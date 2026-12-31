@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { bulles, GUIDES, guidesUrgents, guide, horsSaison } from '../src/content/guides';
 import { IMAGES } from '../src/content/images-guides';
 import { DESSINS } from '../src/content/dessins';
+import { COURT, PLANCHES } from '../src/content/planches';
 import { saison } from '../src/lib/saison';
 import { PHASES } from '../src/content/scenarios';
 import { CATEGORIES } from '../src/content/types';
@@ -22,6 +23,12 @@ describe('contenu', () => {
     // CC BY 4.0 : nom, lien et licence là où l'image est montrée.
     for (const id of ['inconscient', 'crise-cardiaque', 'brulure', 'plaie']) expect(IMAGES[id].credit).toMatch(/Servier Medical Art \(https:\/\/smart\.servier\.com\), CC BY 4\.0 \(https:/);
     for (const [id, d] of Object.entries(DESSINS)) expect(d.length, id).toBe(guide(id)!.etapes.length);
+  });
+  it('résume chaque dessin sans perdre une étape, et a chaque image de planche', () => {
+    const la = Object.keys((import.meta as unknown as { glob(p: string): object }).glob('../public/guides/**/*.webp'));
+    expect(Object.keys(COURT).sort()).toEqual(Object.keys(DESSINS).sort());
+    for (const [id, l] of Object.entries(COURT)) { expect(l.length, id).toBe(DESSINS[id].length); for (const t of l) { expect(t.split('**').length % 2, t).toBe(1); expect(t.length, t).toBeLessThan(130); } }
+    for (const [id, p] of Object.entries(PLANCHES)) { expect(guide(id), id).toBeTruthy(); for (const c of p.blocs.flatMap((b) => b.cases)) { expect(la).toContain('../public/' + c.img); expect(c.alt.length).toBeGreaterThan(10); } }
   });
   it('range les urgences selon la saison sans en cacher', () => {
     const jour = (m: number) => new Date(2026, m - 1, 15, 12);

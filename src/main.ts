@@ -13,6 +13,7 @@ import { CONTACT, leTheme, NOMS, PAGES, PICTO_CAT, RANGS, SITUATIONS, THEMES, ty
 import type { Picto } from './content/pictos';
 import { DISPARUS, EMETTEURS, REGIONS, type Poste } from './content/radio';
 import { CATEGORIES, type Guide } from './content/types';
+import { COURT, PLANCHES, type Planche } from './content/planches';
 import { ConnexionBle } from './lib/ble';
 import { cap, direction, distance, extrairePosition, fmtDistance, fmtPos, textePosition, type Pos } from './lib/geo';
 import { detaillee, trous } from './lib/trous';
@@ -312,6 +313,12 @@ function pasNote(l: Trouve[]): Brut {
   const m = l.filter((t) => !t.places.length);
   return m.length ? html`<h2>Pas noté dans ton inventaire</h2><p class="note">L’app connaît seulement ce que tu y as écrit.</p><ul class="liste">${m.map((t) => html`<li><button class="ligne" data-a="materiel-ajouter" data-v="${t.m.id}"><span>${t.m.nom}</span><small>Ajouter</small></button></li>`)}</ul>` : html``;
 }
+const gras = (t: string) => t.split('**').map((m, i) => (i % 2 ? html`<b>${m}</b>` : m));
+/** Deux cases par rangée. Une image de manuel prend toute la largeur, comme la case qui resterait seule. */
+const pleines = (images: boolean[]) => { const r: boolean[] = []; for (let i = 0; i < images.length; i++) { if (images[i] || i + 1 >= images.length || images[i + 1]) r.push(true); else { r.push(false, false); i++; } } return r; };
+/** Une affiche : quelques mots sous chaque dessin. Le texte complet suit, replié. */
+const vuePlanche = (p: Planche) => html`<p class="sous-planche">${gras(p.sous)}</p>${p.blocs.map((b) => html`<section class="bloc-planche">${b.titre ? html`<h2>${b.titre}</h2>` : ''}${b.usage ? html`<p>${gras(b.usage)}</p>` : ''}
+    <div class="planche ${'col-' + b.colonnes}">${b.cases.map((c) => html`<figure>${imageLibre({ src: c.img, alt: c.alt })}${c.nom || c.mots ? html`<figcaption>${c.nom ? html`<h3>${c.nom}</h3>` : ''}${gras(c.mots)}</figcaption>` : ''}</figure>`)}</div>${b.alerte ? html`<p class="alerte-planche">${gras(b.alerte)}</p>` : ''}</section>`)}${p.pied ? html`<p class="pied-planche">${gras(p.pied)}</p>` : ''}`;
 function vueGuide(id: string): Brut {
   const g = guide(id), mat = g ? materielDe(g) : [];
   const libres = IMAGES[id];
@@ -320,10 +327,11 @@ function vueGuide(id: string): Brut {
     ${g.quand ? html`<p class="quand">${g.quand}</p>` : ''}${g.appel ? html`<p class="appel">${g.appel}</p>` : ''}
     ${g.outil === 'doses' ? html`<a class="bouton principal" href="#/famille">Noter une dose dans le carnet</a><p class="note">Choisis la personne. Le carnet est dans le coffre chiffré.</p>` : g.outil === 'pluie' ? html`<a class="bouton principal" href="#/outils/pluie">Calculer ce que mon toit donne</a>` : g.outil === 'signaux' ? boutonsSignaux() : g.outil ? html`<button class="principal metronome" data-a="metronome" aria-pressed="${!!metronome}">${metronome ? 'Arrêter le rythme' : 'Donner le rythme (110 par minute)'}</button>` : ''}
     ${libres?.avant ? html`<figure class="reconnaitre">${imageLibre(libres.avant)}<figcaption>${libres.avant.legende ?? ''}</figcaption></figure>` : ''}
-    ${DESSINS[g.id] ? html`${new Brut(DEFS)}<ol class="etapes-dessin">${g.etapes.map((e, i) => html`<li>${libres?.etapes[i] ? imageLibre(libres.etapes[i]) : html`<svg class="dessin" viewBox="0 0 320 240" aria-hidden="true">${new Brut(DESSINS[g.id][i].svg)}</svg>`}<h3>${DESSINS[g.id][i].bref}</h3><p>${e}</p>${ouPrendre(mat, i)}</li>`)}</ol>` : html`<ol>${g.etapes.map((e, i) => html`<li><div>${e}${libres?.etapes[i] ? imageLibre(libres.etapes[i]) : ''}${ouPrendre(mat, i)}</div></li>`)}</ol>`}
+    ${PLANCHES[g.id] ? vuePlanche(PLANCHES[g.id]) : DESSINS[g.id] ? html`${new Brut(DEFS)}<ol class="etapes-dessin planche col-2">${pleines(g.etapes.map((_, i) => !!libres?.etapes[i])).map((plein, i) => html`<li class="${plein ? 'plein' : ''}">${libres?.etapes[i] ? imageLibre(libres.etapes[i]) : html`<svg class="dessin" viewBox="0 0 320 240" aria-hidden="true">${new Brut(DESSINS[g.id][i].svg)}</svg>`}<div><h3>${DESSINS[g.id][i].bref}</h3>${COURT[g.id][i] ? html`<p>${gras(COURT[g.id][i])}</p>` : ''}${ouPrendre(mat, i)}</div></li>`)}</ol>` : html`<ol>${g.etapes.map((e, i) => html`<li><div>${e}${libres?.etapes[i] ? imageLibre(libres.etapes[i]) : ''}${ouPrendre(mat, i)}</div></li>`)}</ol>`}
     ${libres?.plus?.map((i) => html`<figure class="plus">${imageLibre(i)}<figcaption>${i.legende ?? ''}</figcaption></figure>`) ?? ''}
     <div id="mes-images" data-guide="${g.id}"></div>
     ${g.eviter ? html`<h2>À éviter</h2><ul class="eviter">${g.eviter.map((e) => html`<li>${e}</li>`)}</ul>` : ''}
+    ${PLANCHES[g.id] || DESSINS[g.id] ? html`<details class="tout-lire"><summary>Tout lire</summary><ol>${g.etapes.map((e) => html`<li><div>${e}</div></li>`)}</ol></details>` : ''}
     ${g.savoir ? html`<h2>Bon à savoir</h2><ul>${g.savoir.map((e) => html`<li>${e}</li>`)}</ul>` : ''}
     ${pasNote(mat)}${liensSinistre(id)}
     <p class="source">${g.sources.length ? `D’après : ${g.sources.join('; ')}. Résumé, ne remplace pas une formation.` : 'Connaissances générales, sans source officielle. Fais valider ou pratique avant d’en dépendre.'}${libres ? ` ${libres.credit}` : ''}</p>

@@ -736,6 +736,20 @@ export const GUIDES: Guide[] = [
     sources: [],
   },
   {
+    id: 'bache', cat: 'chaleur', titre: 'Une bâche, six montages',
+    mots: 'bâche tarp abri toile tente pluie appentis losange montage corde',
+    etapes: [
+      'Toit à deux pentes : corde à 90 cm du sol entre deux arbres, bâche pliée en deux dessus, bords piqués au sol face au vent. Abrite 2,4 m sur 3 m.',
+      'Appentis : un bord sur une corde à 1,5 m, l’autre au sol, dos au vent.',
+      'Losange : un coin attaché à un arbre à 1,5 m, les trois autres piqués au sol. La pointe basse face au vent.',
+      'Tente avec plancher : plie la bâche en trois bandes de 1 m. Une sert de plancher, les deux autres de murs, avec une corde à 87 cm. Pour une personne, bouts ouverts.',
+      'Récolte de pluie : bâche inclinée, le milieu du bord bas tiré vers un contenant. 10 mm de pluie sur 9 m² donnent jusqu’à 90 litres. Jette les premiers litres et traite le reste avant de boire.',
+      'Œillet déchiré : enveloppe un caillou rond dans la toile et serre un nœud de cabestan autour du cou.',
+    ],
+    eviter: ['Pas dans un creux ni sous un arbre mort.'],
+    sources: [],
+  },
+  {
     id: 'abri', cat: 'chaleur', titre: 'Abri de fortune',
     mots: 'abri bâche tente neige forêt dormir dehors tarp quinzy',
     etapes: [
@@ -968,6 +982,17 @@ export const GUIDES: Guide[] = [
     sources: ['Ressources naturelles Canada, cartes topographiques', 'USGS (États-Unis), carte et boussole'],
   },
   {
+    id: 'soleil-main', cat: 'orientation', titre: 'Combien de lumière reste-t-il?',
+    mots: 'soleil main doigts lumière noirceur coucher heure horizon daylight temps restant brunante',
+    etapes: [
+      'Tends complètement le bras vers le soleil, paume vers toi, doigts à plat et serrés.',
+      'Pose l’index juste sous le soleil et compte les doigts jusqu’à l’horizon. Un doigt : 15 minutes. Deux : 25. Trois : 35. Quatre : 45.',
+      'S’il reste de la place, mets l’autre main dessous et continue. Deux mains : 1 h 25.',
+    ],
+    savoir: ['Calculé pour le Québec, du sud jusqu’à Rimouski, avec des doigts minces. La règle connue, 15 minutes par doigt, donne trop en mars et en septembre.', 'La grosseur des doigts et la longueur du bras changent le résultat. Compare une fois avec l’outil « Avant la noirceur ».'],
+    sources: ['Calcul de la hauteur du soleil, de 45 à 48° nord'],
+  },
+  {
     id: 'noeuds', cat: 'reparation', titre: 'Les nœuds utiles',
     mots: 'noeud corde attacher chaise plat écoute cabestan demi-clé tendeur brelage bâche tarp perche remorquer',
     etapes: [
@@ -976,7 +1001,7 @@ export const GUIDES: Guide[] = [
       'Nœud de chaise, pour une boucle qui ne serre pas : petite boucle, le bout monte dedans, passe derrière la corde et redescend dans la boucle.',
       'Tour mort et deux demi-clés, pour attacher à un arbre ou un anneau : un tour complet, puis deux demi-clés. Se défait même sous tension.',
       'Nœud de cabestan, pour commencer sur un poteau ou une perche : deux boucles croisées. Il glisse si la tension change, ajoute deux demi-clés.',
-      'Nœud coulant de tension, pour raidir une bâche : deux tours du côté de la tension, puis une demi-clé de l’autre côté. Fais-le autour de la corde elle-même : il glisse à la main et tient quand ça tire.',
+      'Nœud tendeur, pour raidir une bâche : deux tours du côté de la tension, puis une demi-clé de l’autre côté. Fais-le autour de la corde elle-même : il glisse à la main et tient quand ça tire.',
       'Brelage, pour lier deux perches en croix : cabestan, 4 tours autour des deux, 2 ou 3 tours entre les perches pour serrer, cabestan.',
     ],
     eviter: ['Ne joins pas deux cordes avec un nœud plat pour porter du poids : il peut s’ouvrir d’un coup.', 'Aucun de ces nœuds n’est décrit ici pour l’escalade ou pour suspendre une personne.'],

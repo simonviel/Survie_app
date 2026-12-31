@@ -1,4 +1,4 @@
-"""Planches visuelles : python3 planches.py <dossier> écrit noeuds.html, bache.html, lumiere.html (1080 de large)."""
+"""Planches visuelles : python3 planches.py <dossier> écrit les trois affiches (1080 de large) et cases.html, d’où images.cjs tire public/guides/planches/*.webp."""
 import sys, os, math, base64
 sys.path.insert(0, os.path.dirname(__file__))
 from noeuds import *
@@ -139,5 +139,9 @@ LUMIERE = tete('Combien de<br>lumière reste-t-il ?', 'Sans montre et sans cell,
 <section><h2>Ce que ça ne dit pas</h2><p>Ce sont les temps <b>prudents pour le Québec</b>, ceux de mars et de septembre. En décembre et en juin, une main donne plutôt une heure.</p><div class="non">Une colline ou des arbres cachent le soleil plus tôt. Compte jusqu’à leur sommet, pas jusqu’au sol.</div></section>
 <div class="pied">Après le coucher, il reste <b>environ 30 minutes</b> pour voir où tu marches, moins sous les arbres. <b>Ne fixe pas le soleil</b> : regarde tes doigts.</div>'''
 if __name__ == '__main__':
-    d = sys.argv[1]
+    d = sys.argv[1]; NOMS = [f'{a}-{i}' for a in ('chaise', 'ecoute', 'plat', 'cabestan', 'tour', 'tendeur') for i in (1, 2, 3)] + ['toit', 'appentis', 'losange', 'plancher', 'pluie', 'caillou', 'soleil-1', 'soleil-2', 'soleil-3']
+    import re
+    L = [m for p in (NOEUDS, BACHE, LUMIERE) for m in re.findall(r'<div class="case">(<svg.*?</svg>)', p, re.S)]; assert len(L) == len(NOMS)
+    l = lambda s: 660 if '330 290' in s else 750 if '500 350' in s else 1008
+    open(f'{d}/cases.html', 'w').write(page(''.join(f'<div id="{n}" style="width:{l(s)}px;background:#fbf4e1">{s}</div>' for n, s in zip(NOMS, L))))
     for k, v in (('noeuds', NOEUDS), ('bache', BACHE), ('lumiere', LUMIERE)): open(f'{d}/{k}.html', 'w').write(page(v))

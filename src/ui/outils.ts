@@ -55,7 +55,7 @@ function resultatTour(t: Tour): Brut {
 }
 const vueDemiTour = () => { const t = leTour(); return html`${entete('Demi-tour', true)}<form id="demi-tour" class="deux"><label>Départ<input type="time" name="h" required value="${champHeure(t.depart)}"></label>
     <label>Marge<select name="marge">${[[0, 'Aucune'], [30, '30 minutes'], [60, '1 heure'], [90, '1 h 30']].map(([v, n]) => html`<option value="${v}" ${v === t.marge ? 'selected' : ''}>${n}</option>`)}</select></label></form><div id="tour">${resultatTour(t)}</div>
-    <p class="note">Le calcul suppose un retour aussi long que l’aller. En forêt, sous les nuages ou en montagne, il fait noir plus tôt.</p>`; };
+    <p class="note">Le calcul suppose un retour aussi long que l’aller. En forêt, sous les nuages ou en montagne, il fait noir plus tôt.</p><a class="bouton large" href="#/guide/soleil-main">Sans cell : compter avec la main</a>`; };
 function lireTour(): Tour {
   const f = new FormData(document.querySelector<HTMLFormElement>('#demi-tour')!), [h, m] = String(f.get('h')).split(':').map(Number), d = new Date(); d.setHours(h || 0, m || 0, 0, 0);
   return { depart: d.getTime(), marge: +f.get('marge')! };

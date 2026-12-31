@@ -3,23 +3,14 @@
  * Bleu : la personne qui aide. Clair : la victime. Orange : le geste à faire.
  */
 import { CARTE, COLLET, COUDRE, DIGUE, EPI, GARROT, NALOXONE, PECHE, PLANTES, POTAGER } from './gestes';
+import { boire, corps, couche, sol, surCote, type P } from './silhouette';
+import { SOINS } from './dessins-soins';
+export { corps, sol } from './silhouette';
 
-type P = [x: number, y: number];
-interface Corps { tete: P; cou: P; hanche: P; bras?: P[][]; jambes?: P[][]; r?: number; e?: number }
-const pts = (l: P[]) => l.map((p) => p.join(',')).join(' ');
-const membre = (l: P[], e: number, c: string) => `<polyline points="${pts(l)}" class="${c}" stroke-width="${e}"/>`;
-/** Silhouette à gros membres ronds. Le premier bras et la première jambe passent derrière le tronc. */
-export function corps(c: 'aide' | 'vic', { tete, cou, hanche, bras = [], jambes = [], r = 17, e = 15 }: Corps): string {
-  const loin = [bras[0], jambes[0]].filter(Boolean).map((l) => membre(l, e, c + ' loin')).join('');
-  const pres = [...jambes.slice(1)].map((l) => membre(l, e + 1, c)).join('');
-  return `<g>${loin}${pres}${membre([cou, hanche], e * 1.9, c)}<circle cx="${tete[0]}" cy="${tete[1]}" r="${r}" class="plein ${c}"/>${bras.slice(1).map((l) => membre(l, e + 6, 'bord') + membre(l, e, c)).join('')}</g>`;
-}
 export const fleche = (l: P[], courbe = '') => `<path d="${courbe || 'M' + l.map((p) => p.join(' ')).join('L')}" class="geste" marker-end="url(#pointe)"/>`;
 const mot = (x: number, y: number, t: string, taille = 30, c = 'mot') => `<text x="${x}" y="${y}" font-size="${taille}" class="${c}">${t}</text>`;
-export const sol = (y = 205) => `<path d="M10 ${y}H310" class="sol"/>`;
 const sang = (x: number, y: number) => `<path d="M${x} ${y - 11}c7 9 9 12 9 16a9 9 0 0 1-18 0c0-4 2-7 9-16z" class="sang"/>`;
 
-const couche = (o: Partial<Corps> = {}) => corps('vic', { tete: [52, 178], cou: [82, 187], hanche: [165, 187], bras: [[[92, 190], [130, 197], [160, 198]]], jambes: [[[165, 190], [225, 194], [285, 194]], [[165, 190], [225, 194], [285, 194]]], ...o });
 const aGenoux = (mains: P, penche = 0) => corps('aide', { tete: [118 + penche, 52], cou: [120 + penche, 82], hanche: [178, 128], bras: [[[122 + penche, 88], mains], [[124 + penche, 88], mains]], jambes: [[[178, 130], [160, 190], [212, 196]], [[178, 130], [164, 192], [216, 197]]] });
 const main = (x: number, y: number, a = 0, c = 'aide') => `<g transform="translate(${x} ${y}) rotate(${a})"><rect x="-19" y="-17" width="38" height="32" rx="12" class="plein ${c} bord2"/>${[-14, -5, 4, 13].map((d) => `<path d="M${d} -12V-32" class="${c}" stroke-width="8"/>`).join('')}<path d="M18 2L30 -10" class="${c}" stroke-width="9"/></g>`;
 /** Avant-bras vu de près, coude à gauche, main à droite. */
@@ -31,8 +22,6 @@ const sachet = (x: number, y: number, l: number, h: number) => `<rect x="${x}" y
 const bebe = (retourne: boolean) => `<g transform="rotate(18 160 130)"><path d="M250 ${retourne ? 158 : 160}H96" class="aide" stroke-width="28"/><path d="M196 134H138" class="vic" stroke-width="38"/><circle cx="106" cy="134" r="21" class="plein vic"/><path d="M196 140L232 134M192 128L228 118" class="vic" stroke-width="14"/><path d="M150 ${retourne ? '122L132 106' : '146L128 158'}" class="vic" stroke-width="11"/>${retourne ? '<circle cx="100" cy="124" r="2.500" class="trait"/><circle cx="110" cy="123" r="2.500" class="trait"/>' : ''}</g>`;
 const compression = `${sol()}${couche()}${aGenoux([120, 172])}`;
 
-/** Position latérale, vue d'en haut. */
-const surCote = `<path d="M96 112H190" class="vic" stroke-width="54"/><path d="M186 124L300 136" class="vic" stroke-width="24"/><path d="M186 104L236 62L272 104" class="bord" stroke-width="30"/><path d="M186 104L236 62L272 104" class="vic" stroke-width="24"/><path d="M104 128L108 190" class="vic" stroke-width="18"/><circle cx="50" cy="112" r="27" class="plein vic"/><path d="M106 98L80 154L48 152" class="bord" stroke-width="24"/><path d="M106 98L80 154L48 152" class="vic" stroke-width="18"/>`;
 
 /** Un dessin et une consigne courte par étape, dans l'ordre des étapes du guide. */
 /** Froid et monoxyde */
@@ -55,6 +44,7 @@ const montre = (x: number, y: number, t: string) => `<circle cx="${x}" cy="${y}"
 const pileAuto = (x: number, c: string) => `<rect x="${x}" y="96" width="112" height="66" rx="6" class="${c}"/><rect x="${x + 12}" y="84" width="20" height="13" class="plein rouge"/><rect x="${x + 80}" y="84" width="20" height="13" class="plein fonte"/><text x="${x + 22}" y="124" font-size="30" class="encre">+</text><text x="${x + 90}" y="124" font-size="30" class="encre">−</text>`;
 const rond = (x: number, y: number, n: number) => `<circle cx="${x}" cy="${y}" r="14" class="pastille"/><text x="${x}" y="${y + 8}" font-size="22" class="encre">${n}</text>`;
 export const DESSINS: Record<string, { bref: string; svg: string }[]> = {
+  ...SOINS,
   rcr: [
     { bref: 'Sur le dos, sur du dur', svg: `${sol()}${couche()}<path d="M20 217l12-12M60 217l12-12M100 217l12-12M140 217l12-12M180 217l12-12M220 217l12-12M260 217l12-12" class="sol"/>${fleche([], 'M120 95C130 120 130 135 128 158')}` },
     { bref: 'Mains au centre de la poitrine', svg: `<circle cx="160" cy="34" r="27" class="plein vic"/><path d="M160 60V78" class="vic" stroke-width="24"/><path d="M118 96H202" class="vic" stroke-width="44"/><path d="M136 110V230M184 110V230" class="vic" stroke-width="54"/><path d="M160 110V230" class="vic" stroke-width="50"/><path d="M92 100L78 225M228 100L242 225" class="vic" stroke-width="24"/><path d="M160 88V200M118 122H202" class="repere"/>${main(160, 150, -90, 'aide')}${main(162, 142, -70, 'aide')}<circle cx="162" cy="142" r="48" class="cible"/>` },
@@ -189,7 +179,7 @@ export const DESSINS: Record<string, { bref: string; svg: string }[]> = {
     { bref: 'À l’ombre, vêtements desserrés', svg: `${sol()}<circle cx="52" cy="46" r="22" class="soleil"/><path d="M52 8v8M52 76v8M14 46h8M82 46h8M25 19l6 6M79 19l-6 6M25 73l6-6" class="geste"/><path d="M110 84L300 58" class="tente"/><path d="M288 62V204" class="tente"/><g transform="translate(80 40) scale(.8)">${couche()}</g>` },
     { bref: 'Mouille et évente sans arrêt', svg: `${sol()}${couche()}<path d="M88 172H172V198H88z" class="eau"/><path d="M108 122c7 9 9 12 9 16a9 9 0 0 1-18 0c0-4 2-7 9-16zM138 108c7 9 9 12 9 16a9 9 0 0 1-18 0c0-4 2-7 9-16zM164 124c7 9 9 12 9 16a9 9 0 0 1-18 0c0-4 2-7 9-16z" class="eau"/><rect x="224" y="58" width="64" height="44" rx="5" class="tissu" transform="rotate(18 256 80)"/><path d="M206 92c-14 6-14 14-26 18M212 112c-12 6-12 14-22 20" class="air"/>` },
     { bref: 'Froid aux aisselles et poitrine', svg: `${sol()}${couche()}<rect x="84" y="156" width="26" height="22" rx="6" class="eau"/><rect x="116" y="150" width="42" height="24" rx="6" class="eau"/>${fleche([[98, 104], [98, 146]])}${fleche([[138, 98], [138, 140]])}${mot(118, 84, 'linge froid, glace enveloppée', 20, 'petit')}` },
-    { bref: 'Bien éveillée? Petites gorgées', svg: `<circle cx="80" cy="92" r="46" class="plein vic"/><path d="M80 136V230" class="vic" stroke-width="58"/><path d="M118 108h8" class="trait2"/><g transform="rotate(-24 160 100)"><path d="M132 74H182L176 134H138z" class="tissu"/><path d="M135 94H180L176 132H139z" class="eau"/></g><path d="M96 190L196 206L178 134" class="bord" stroke-width="28"/><path d="M96 190L196 206L178 134" class="vic" stroke-width="22"/>${mot(256, 84, 'confuse :', 24, 'petit')}${mot(256, 114, 'rien à boire', 24, 'petit')}` },
+    { bref: 'Bien éveillée? Petites gorgées', svg: `${boire}${mot(256, 84, 'confuse :', 24, 'petit')}${mot(256, 114, 'rien à boire', 24, 'petit')}` },
     { bref: 'Refroidis jusqu’aux secours', svg: `${sol()}${couche()}<path d="M88 172H172V198H88z" class="eau"/><rect x="216" y="52" width="70" height="70" rx="12" class="plein rouge"/><text x="251" y="98" font-size="34" class="mot" style="fill:#fff">911</text>${fleche([], 'M60 118C76 70 140 58 190 82')}` },
   ],
   crevaison: [

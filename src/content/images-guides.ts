@@ -1,6 +1,6 @@
 const DP = 'domaine public, tirées des livres Kiwix et retouchées (textes en français).';
 const SOINS = `Images : armée américaine, manuel FM 4-25.11, ${DP}`;
-const NOEUDS = `Images : armée américaine, manuel FM 5-125, ${DP}`;
+const NOEUDS = `Brelage : armée américaine, manuel FM 5-125, ${DP}`;
 const SURVIE = `Images : armée et Marines américains, manuels de survie, ${DP}`;
 const SERVIER = 'Image : Servier Medical Art (https://smart.servier.com), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)';
 
@@ -134,15 +134,7 @@ export const IMAGES: Record<string, { avant?: ImageLibre; etapes: Record<number,
     credit: SURVIE,
   },
   noeuds: {
-    etapes: {
-      0: { src: 'guides/noeud-plat.webp', alt: 'Trois temps du nœud plat.' },
-      1: { src: 'guides/noeud-ecoute.webp', alt: 'Trois temps du nœud d’écoute.' },
-      2: { src: 'guides/noeud-chaise.webp', alt: 'Trois temps du nœud de chaise.' },
-      3: { src: 'guides/noeud-tour-mort.webp', alt: 'Un tour mort sur un poteau, puis deux demi-clés sur la corde.' },
-      4: { src: 'guides/noeud-cabestan.webp', alt: 'Nœud de cabestan fait au milieu d’une corde, puis au bout d’une corde.' },
-      5: { src: 'guides/noeud-roulant.webp', alt: 'Deux tours et une demi-clé autour d’une perche : le nœud tient dans un sens.' },
-      6: { src: 'guides/brelage.webp', alt: 'Quatre temps du brelage de deux perches en croix.' },
-    },
+    etapes: {},
     credit: NOEUDS,
   },
   fabriquer: {

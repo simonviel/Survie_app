@@ -186,11 +186,18 @@ details[open] > summary::before { transform: rotate(45deg); }
 .maj { padding: .85rem 1rem; border: 2px solid var(--accent); border-radius: 10px; }
 .maj > * + * { margin-top: .75rem; }
 
-.etapes-dessin { counter-reset: e; list-style: none; display: grid; gap: 1.75rem !important; }
-.guide .etapes-dessin li { display: block; font-size: 1.0625rem; }
-.guide .etapes-dessin li::before { content: none; }
-.etapes-dessin h3 { display: flex; gap: .7rem; font: 600 1.75rem/1.1 var(--condense); margin: .7rem 0 .3rem; }
-.etapes-dessin h3::before { content: counter(e); color: var(--accent); }
+.planche { display: grid; gap: .6rem; } .planche.col-2 { grid-template-columns: 1fr 1fr; } .planche.col-3 { grid-template-columns: repeat(3, 1fr); gap: .4rem; } #vue .planche > * { margin-top: 0; }
+.guide .etapes-dessin { counter-reset: e; list-style: none; gap: .6rem; }
+.planche figure, .guide .etapes-dessin li { display: flex; flex-direction: column; margin: 0; overflow: hidden; position: relative; border: 2px solid var(--trait); border-radius: 12px; background: var(--surface); font-size: 1rem; line-height: 1.25; }
+.planche img.photo-guide, .planche .dessin { border-radius: 0; margin: 0; border: 0; width: 100%; } .etapes-dessin img.photo-guide { background: #fff; } .etapes-dessin .plein > .dessin { max-height: 15rem; }
+.planche figcaption, .etapes-dessin li > div { padding: .55rem .6rem .7rem; flex: 1; border-top: 2px solid var(--trait); display: grid; gap: .3rem; align-content: start; } .planche figcaption { display: block; color: var(--texte); font-size: 1.0625rem; } .planche.col-3 figcaption { font: 500 1rem/1.2 var(--condense); padding: .4rem .45rem .5rem; }
+.planche h3 { font: 600 1.35rem/1.08 var(--condense); } .planche b, .bloc-planche p b { color: var(--accent); }
+.guide .etapes-dessin li::before { content: none; } .guide .etapes-dessin li.plein { grid-column: 1 / -1; }
+.etapes-dessin h3 { display: flex; gap: .45rem; } .etapes-dessin h3::before { content: counter(e); flex: none; width: 1.7rem; height: 1.7rem; margin-top: -.1rem; border-radius: 50%; background: var(--accent); color: var(--sur-accent); font: 600 1.25rem/1.7rem var(--condense); text-align: center; }
+.etapes-dessin .ou-prendre { font-size: .95rem; }
+.guide .bloc-planche { padding-top: 1rem; border-top: 3px solid var(--trait); } .guide .bloc-planche h2 { font-size: 1.75rem; margin: 0; } .bloc-planche > * + * { margin-top: .55rem; }
+.alerte-planche { padding: .6rem .8rem; border-radius: 10px; background: var(--urgent); color: var(--sur-urgent); font-weight: 600; } .pied-planche { padding: .9rem 1rem; border-radius: 12px; background: #16352a; color: #fdf3d8; } .pied-planche b { color: #ffd166; }
+.tout-lire ol { margin-top: .5rem; } .guide .tout-lire ol li { font-size: 1.0625rem; }
 .dessin { --aide: #3f8fbf; --aide2: #2c6c93; --vic: #f0ddc4; --vic2: #cdb497; --bord: #26424d; display: block; width: 100%; height: auto; border-radius: 12px; background: #26424d; }
 :root[data-mode='bugout'] .dessin { --aide: #1d6a9a; --aide2: #154e72; --vic: #e3b98c; --vic2: #c0946a; --bord: #dfe8e4; background: #dfe8e4; }
 .dessin * { stroke-linecap: round; stroke-linejoin: round; }
@@ -241,6 +248,11 @@ details[open] > summary::before { transform: rotate(45deg); }
 .dessin .repere { stroke: var(--vic2); stroke-width: 3; stroke-dasharray: 5 7; }
 .dessin path.oeil { fill: #fff; stroke: var(--aide2); stroke-width: 3; } .dessin .trait { fill: #222; } .dessin .trait2 { stroke: #111; stroke-width: 5; }
 .dessin .horloge { fill: none; stroke: var(--texte); stroke-width: 5; }
+.dessin .interdit { fill: none; stroke: #e0362a; stroke-width: 9; } .dessin .coche { fill: none; stroke: #2f9e58; stroke-width: 9; }
+.dessin path.tetine { fill: #e9b27c; stroke: #a8743c; stroke-width: 2; } .dessin path.lait { fill: #fbf1da; } .dessin path.sirop { fill: #c9476e; } .dessin path.pyjama { stroke: #7fb7a4; } .dessin path.masque { fill: #a9d5ea; stroke: #4d8fae; stroke-width: 3; }
+.dessin .savon { fill: #f0a6bd; stroke: #b25c79; stroke-width: 2; } .dessin .bulle-savon { fill: #fff; stroke: #8ab6cc; stroke-width: 2; } .dessin path.gel-alcool { fill: #a7d9e8; stroke: #4d8fae; stroke-width: 2; } .dessin path.couche-int { fill: #eef6f8; stroke: #b9c9cf; stroke-width: 2; } .dessin .vomi { stroke: #a9b545; stroke-width: 9; }
+.dessin path.brulee { fill: #d9563f; } .dessin .rougeur { fill: #e0705c; } .dessin .bague { fill: none; stroke: #d9a520; stroke-width: 6; } .dessin .gaze { stroke: #c4ced2; stroke-width: 1.5; } .dessin .fumee { stroke: #98a3a6; stroke-width: 8; } .dessin path.chambre { fill: #d8f1fb; stroke: #4d8fae; stroke-width: 3; } .dessin .dessous { stroke: #b8483a; stroke-width: 9; } .dessin .poudre { stroke: #f4c92e; stroke-width: 8; }
+.dessin path.metal { fill: #c9d0d4; } .dessin path.tissu { fill: #fff; } .dessin path.capuchon { fill: #2b63b5; } .dessin path.embout { fill: #e8752a; } .dessin path.jaune { fill: #f4c92e; } .dessin path.sang { fill: #d92d20; } .dessin path.feu { fill: #f2701d; } .dessin path.feu2 { fill: #ffd24a; } .dessin path.fonte { fill: #39444a; }
 .bord2 { stroke: var(--bord) !important; stroke-width: 3; }
 
 /* Inventaire */
