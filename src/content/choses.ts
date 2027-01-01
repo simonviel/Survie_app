@@ -1,4 +1,6 @@
 /** Choses utiles à noter, sans jamais les compter comme un manque (demandé par Simon : pansements, garrot, Polysporin, antibiotiques, Advil...). `mots` : marques et autres noms cherchés. */
+import { PETITES } from './petites';
+
 export interface Chose { id: string; nom: string; mots: string; /** Compté en pilules, avec leur force. */ pilules?: true; /** Se périme. */ date?: true; note?: string }
 export const CHOSES: Chose[] = [
   { id: 'x-gaze', nom: 'Gazes et compresses stériles', mots: 'tampon pad rouleau coussinet abdominal abdo absorbant abd', date: true },
@@ -24,12 +26,12 @@ export const CHOSES: Chose[] = [
   { id: 'x-rhume', nom: 'Rhume et toux', mots: 'sirop pastilles gorge halls buckleys neocitran sudafed decongestionnant grippe', date: true },
   { id: 'x-antibio', nom: 'Antibiotiques prescrits', mots: 'antibio amoxicilline doxycycline azithromycine cipro infection penicilline', pilules: true, date: true, note: 'Seulement ce qui a été prescrit, pour la personne à qui ça a été prescrit. L’app ne donne ni dose ni conseil. Cette liste se lit sans le coffre : n’y écris pas à qui c’est.' },
   { id: 'x-pompe', nom: 'Pompe pour l’asthme', mots: 'ventolin inhalateur salbutamol flovent bronchodilatateur', date: true },
-  { id: 'x-papier-toilette', nom: 'Papier de toilette', mots: 'papier hygienique rouleau mouchoirs kleenex' },
+  { id: 'x-papier-toilette', nom: 'Papier de toilette', mots: 'papier hygienique rouleau' },
   { id: 'x-menstruel', nom: 'Serviettes, tampons ou coupe menstruelle', mots: 'regles menstruation always tampax diva' },
   { id: 'x-mains', nom: 'Désinfectant pour les mains', mots: 'purell gel alcool', date: true },
-  { id: 'x-dents', nom: 'Brosse à dents et dentifrice', mots: 'soie dentaire colgate crest' },
+  { id: 'x-dents', nom: 'Brosse à dents', mots: 'toothbrush oral b' },
   { id: 'x-latrine', nom: 'Sacs et litière pour la toilette', mots: 'latrine toilette seche chaudiere bran de scie chaux' },
-  { id: 'x-lingettes', nom: 'Lingettes humides', mots: 'wet ones debarbouillette serviette laver' },
+  { id: 'x-lingettes', nom: 'Lingettes humides', mots: 'wet ones laver' },
   { id: 'x-insectes', nom: 'Insectifuge', mots: 'off deet icaridine chasse moustique mouche noire maringouin tique', date: true },
   { id: 'x-bottes', nom: 'Bottes et bas de rechange', mots: 'soulier chaussure marche chaussettes' },
   { id: 'x-gants-chauds', nom: 'Gants, tuque et foulard', mots: 'mitaine cache cou chapeau hiver' },
@@ -53,4 +55,5 @@ export const CHOSES: Chose[] = [
   { id: 'x-protection', nom: 'Gants et lunettes de travail', mots: 'casque securite bouchons oreilles' },
   { id: 'x-biberon', nom: 'Biberon et suce', mots: 'tetine bouteille bebe' },
 ];
+CHOSES.push(...PETITES.map(({ groupe: _, p: _p, ...c }) => c));
 export const chose = (id: string) => CHOSES.find((c) => c.id === id);

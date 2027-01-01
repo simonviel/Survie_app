@@ -52,7 +52,7 @@ import { plan, RDV, type Plan } from './lib/plan';
 import { pref, setPref } from './lib/prefs';
 import { proches } from './lib/proches';
 import { octets, Radio, type Contact, type EtatMsg, type Message } from './lib/radio';
-import { chercher, normaliser } from './lib/recherche';
+import { chercher, motsDe, normaliser } from './lib/recherche';
 import { longueur, retourVers, trace } from './lib/trace';
 import { manqueA, raisonDe, type Ajout, couvre, detail, planifier, supprimerZone, telecharger, zones, type Avancement, type Bbox, type Zone } from './lib/tuiles';
 import { bluetooth, horsLigne, installee, iphone, surWeb } from './lib/web';
@@ -470,7 +470,9 @@ function previsions(b: Bilan): Brut {
 const enRoute = (t: { enRoute: number; joursCrus: number; nourriture: number }) => { const f = inventaire.foyer(), j = Math.floor(t.enRoute / (f.personnes * EAU_A_BOIRE + f.eauEnPlus)); return `${j ? ` En chemin, tu peux traiter ${nb(t.enRoute)} L de plus : ${enJours(j)} d’eau si tu en trouves.` : ''}${t.joursCrus ? ` ${enJours(t.joursCrus)} de nourriture à cuire ne ${t.joursCrus > 1 ? 'comptent' : 'compte'} pas, faute de gaz.` : ''}`; };
 const jaugesSacs = () => { const t = inventaire.tenirAvecSacs(); return html`<ul class="jauges">${jaugeJours('Eau à boire', t.eau, JOURS_SAC)}${jaugeJours('Nourriture', t.nourriture, JOURS_SAC)}</ul>${t.sansCuisson < t.nourriture ? html`<p class="note">Sans eau ni feu pour cuisiner, la nourriture dure ${enJours(t.sansCuisson)}.</p>` : ''}${enRoute(t) ? html`<p class="note">${enRoute(t).trim()}</p>` : ''}`; };
 let cherche = '';
-const trouvailles = () => { const q = normaliser(cherche).split(' ').filter(Boolean), l = inventaire.articles.filter((a) => { const t = normaliser(a.nom + ' ' + (inventaire.essentiel(a.type)?.nom ?? '')); return q.every((m) => t.includes(m)); }); return !q.length ? html`` : l.length ? html`<ul class="liste">${l.map((a) => rangArticle(a, true))}</ul>` : html`<p class="vide">Rien de noté sous ce nom.</p>`; };
+/** Ce qui est noté, puis de quoi l'ajouter : Simon cherchait « savon » ici et ne trouvait rien. */
+const trouvailles = () => { const q = motsDe(cherche), l = inventaire.articles.filter((a) => { const t = normaliser(a.nom + ' ' + `${inventaire.essentiel(a.type)?.nom ?? ''} ${chose(a.type)?.mots ?? ''}`); return q.every((m) => t.includes(m)); }); if (!q.length) return html``; ajout = { dans: MAISON };
+  return html`${l.length ? html`<ul class="liste">${l.map((a) => rangArticle(a, true))}</ul>` : html`<p class="vide">Tu n’as rien noté sous ce nom.</p>`}<h2>Ajouter</h2>${trouverAjout(cherche, MAISON, bilanDe(MAISON))}`; };
 function vueSacs(): Brut {
   const l = inventaire.grandsSacs();
   return html`${entete('Mes sacs', true)}${l.length ? html`<ul class="liste">${l.map(ligneSac)}</ul><h2>Tous les sacs ensemble</h2>${jaugesSacs()}<p class="note">Pour ${inventaire.foyer().personnes > 1 ? `${inventaire.foyer().personnes} personnes` : '1 personne'}, à ${EAU_A_BOIRE} L d’eau à boire par jour chacun.</p>` : html`<p class="vide">Aucun sac noté. Crées-en un pour chaque personne, avec ce qu’il contient et où il est rangé.</p>`}
@@ -1597,7 +1599,7 @@ const ACTIONS: Record<string, Action> = {
   'ajout-rayon': (v, e) => { const d = e.closest<HTMLElement>('[data-dans]')?.dataset.dans; if (d) ajout = { dans: d }; feuilleAjout(v); },
   'ajout-retour': (v) => feuilleAjout(v),
   'ajout-type': (v) => choisirType(v),
-  'ajout-libre': (v) => choisirType(v, $<HTMLInputElement>('#cherche-ajout')?.value.trim() || undefined),
+  'ajout-libre': (v) => choisirType(v, ($<HTMLInputElement>('#cherche-ajout') ?? $<HTMLInputElement>('#cherche'))?.value.trim() || undefined),
   'ajout-aliment': (v) => { feuilleAliment({}, ajout.dans); choisirAliment(+v); },
   'ajout-changer': () => { const f = $<HTMLFormElement>('#article'), a = inventaire.articles.find((x) => x.id === f.dataset.id), d = Object.fromEntries(new FormData(f)) as Record<string, string>; ajout = { dans: f.dataset.dans!, a: { ...a, type: d.type, nom: d.nom.trim() || undefined, qte: lireQuantite(d.qte ?? '') ?? a?.qte, expire: d.expire || undefined, duree: d.expire ? lireDuree(d.duree) : undefined } }; feuilleAjout(); },
   notice: (v) => { const a = inventaire.articles.find((x) => x.id === v); if (a) feuilleNotice(a); },

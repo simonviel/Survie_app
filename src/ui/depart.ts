@@ -1,6 +1,6 @@
 import type { Picto } from '../content/pictos';
 import type { Ton } from '../content/menu';
-import { CATEGORIES, categorieDe, rayonDe } from '../content/rayons';
+import { CATEGORIES, categorieDe, imageDe, rayonDe } from '../content/rayons';
 import { aChoisir, aPrendre, CASES, choisi, dansCase, depart, estCase, idDe, part, trouver, type Case, type Moyen, type Objet } from '../lib/depart';
 import { endroit, inventaire, type Article, type Contenant } from '../lib/inventaire';
 import { entete, html, nb, type Brut } from './html';
@@ -42,7 +42,7 @@ function feuilleOu(id: string) {
 const estMoyen = (m?: string): m is Moyen => m === 'pied' || m === 'auto';
 const image = (o: Objet): { p: Picto; ton: Ton; n: string } => {
   if (o.sac) return { p: 'sacs', ton: 'route', n: o.sac.nom };
-  const r = rayonDe(o.a.type); return { p: r.l.find((x) => x[0] === o.a.type)?.[2] ?? r.p, ton: r.ton, n: o.a.nom };
+  const r = rayonDe(o.a.type); return { p: imageDe(o.a.type), ton: r.ton, n: o.a.nom };
 };
 const ou = (o: Objet) => (o.sac ? l.ouEst(o.sac) || 'Endroit à noter' : inventaire.chemin(endroit(o.a)));
 /** Par endroit, pour ne pas descendre deux fois au sous-sol. */

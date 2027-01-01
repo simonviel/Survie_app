@@ -1,6 +1,7 @@
 import { CHOSES } from '../content/choses';
 import type { Posologie } from './posologie';
 import { RAYONS } from '../content/rayons';
+import { PETITES } from '../content/petites';
 import { normaliser } from './recherche';
 import { ageDe, EAU_PAR_JOUR, famille, part, REPAS_PAR_JOUR, type Personne, type Special } from './famille';
 import { COUSSINET, SERINGUE, STERI, SURVIE, MATERIEL } from '../content/materiel';
@@ -272,9 +273,13 @@ export function lireQuantite(t: string): number | null {
 /** Le nom dit mieux que la case où ranger : du plus précis au plus général. Seul le classement change, jamais le nom ni la quantité. */
 const SOINS: [RegExp, string][] = [[/hemostat|quick ?clot|quikclot|celox/, 'x-hemostatique'], [STERI, 'x-steri'], [/compressif|israelien/, 'x-pression'], [/tensor|bandages? elastique/, 'x-tensor'], [/compeed|moleskin|pour ampoule/, 'x-ampoule'], [/burnshield|pour brulure/, 'x-brulure'], [/^(gazes?|compresses?)\b(?! (froide|chaude))/, 'x-gaze'], [COUSSINET, 'x-gaze']];
 const LIBRES: [RegExp, string][] = [[SERINGUE, 'x-seringue'], [/garrot|tourniquet/, 'mat-garrot'], [/polysporin/, 'x-onguent'], [/band ?aid|^pansements?$/, 'mat-pansement'], [/^(advil|motrin|ibuprofene)/, 'x-ibuprofene'], [/^(tylenol|acetaminophene|tempra)/, 'x-acetaminophene'], [/^(benadryl|reactine|claritin|aerius)/, 'x-allergie'], [/^gravol/, 'x-nausee'], [/^imodium/, 'x-diarrhee'], [/^(tums|gaviscon)/, 'x-estomac'], [/^epi ?pen/, 'mat-epinephrine'], [/^(naloxone|narcan)/, 'mat-naloxone']];
+/** Noté sous « Autre chose » avant que la chose ait sa case : seulement si le nom est exactement le sien. */
+const EXACTS = new Map(PETITES.flatMap((c) => [c.nom, ...c.nom.split(','), ...c.mots.split(',')].map((m) => [normaliser(m), c.id] as const)));
 export const reclasser = (a: Article): Article => {
   const libre = !a.type || a.type.startsWith('autre-'), n = normaliser(a.nom);
   if ((libre || a.type === 'couverture') && SURVIE.test(n)) return { ...a, type: 'x-survie' };
+  if (a.type === 'x-dents' && /pate a dents?|dentifrice/.test(n) && !/brosse/.test(n)) return { ...a, type: 'x-dentifrice' };
+  const exact = libre && (EXACTS.get(n) ?? EXACTS.get(n.replace(/s\b/g, ''))); if (exact) return { ...a, type: exact };
   if ((!libre && !['mat-pansement', 'mat-bandage', 'x-brulure', 'x-gaze'].includes(a.type)) || /trousse/.test(n) || n === 'pansements pour brulures et ampoules') return a;
   const vers = (SOINS.find(([r]) => r.test(n)) ?? (libre ? LIBRES.find(([r]) => r.test(n)) : undefined))?.[1];
   return vers && vers !== a.type ? { ...a, type: vers } : a;

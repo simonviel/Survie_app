@@ -11,6 +11,8 @@ export function presque(m: string, w: string): boolean {
 }
 
 const VIDES = new Set('de du des la le les un une et a au aux en sur dans pour par avec mon ma mes je j l d qui que'.split(' '));
+/** Ce qu'on tape pour trouver une chose : « pate a dent » cherche « pate » et « dent », et le pluriel trouve le singulier. */
+export const motsDe = (q: string) => { const l = normaliser(q).split(' ').filter(Boolean), m = l.filter((x) => !VIDES.has(x)); return (m.length ? m : l).map((x) => (x.length > 4 ? x.replace(/[sx]$/, '') : x)); };
 const racine = (m: string) => (m.length > 4 ? m.replace(/(s|x|er|ee|es)$/, '') : m);
 
 /** Tous les mots doivent se trouver quelque part; le titre compte plus que le texte. */

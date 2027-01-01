@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { RAYONS, rayonDe } from '../src/content/rayons';
 import { GUIDES } from '../src/content/guides';
 import { materielDe } from '../src/lib/materiel';
+import { PETITES } from '../src/content/petites';
 import { CHOSES } from '../src/content/choses';
 import { inventaire, reclasser } from '../src/lib/inventaire';
 import { mesureDe } from '../src/lib/mesures';
@@ -9,7 +10,7 @@ import { presque } from '../src/lib/recherche';
 import { grilleRayons, trouverAjout, vueAjout } from '../src/ui/rayons';
 
 test('chaque chose à ajouter est dans un seul groupe', () => {
-  const l = RAYONS.flatMap((r) => r.l.map((x) => x[0]));
+  const l = [...RAYONS.flatMap((r) => r.l.map((x) => x[0])), ...PETITES.map((c) => c.id)];
   expect(new Set(l).size).toBe(l.length);
   const tous = [...inventaire.types(), ...inventaire.desGuides, ...CHOSES].map((e) => e.id);
   expect(tous.filter((t) => !l.includes(t))).toEqual([]);

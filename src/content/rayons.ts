@@ -1,5 +1,6 @@
 import type { Ton } from './menu';
 import type { Picto } from './pictos';
+import { PETITES } from './petites';
 
 /** Les groupes de l'inventaire, en images (demandé par Simon : la liste de 60 choses était ingérable). Chaque chose : son type, un nom court, son image. */
 export interface Rayon { id: string; nom: string; p: Picto; ton: Ton; l: [type: string, nom: string, p: Picto][]; /** Seulement si la famille en a besoin. */ si?: string[]; /** Rangé dans une grande case. */ dans?: string; mots?: string }
@@ -42,4 +43,6 @@ export const CATEGORIES: { id: string; nom: string; p: Picto; ton: Ton; r: strin
 export const caseDuType = (type: string) => { const r = rayonDe(type); return r.dans ?? r.id; };
 export const categorieDe = (type: string) => CATEGORIES.find((c) => c.r.includes(caseDuType(type)))!;
 /** Le groupe d'un type. Les besoins particuliers de la famille n'ont pas d'image à eux; « autre-plaies » est une chose à soi, rangée dans ce groupe. */
-export const rayonDe = (type: string): Rayon => RAYONS.find((r) => r.l.some((x) => x[0] === type)) ?? RAYONS.find((r) => type === 'autre-' + r.id) ?? RAYONS.find((r) => r.id === ANCIENS[type]) ?? RAYONS.find((r) => r.id === (type.startsWith('repas-') ? 'manger' : type.startsWith('med') ? 'medicaments' : 'soins'))!;
+export const rayonDe = (type: string): Rayon => RAYONS.find((r) => r.l.some((x) => x[0] === type)) ?? RAYONS.find((r) => r.id === PETITES.find((c) => c.id === type)?.groupe) ?? RAYONS.find((r) => type === 'autre-' + r.id) ?? RAYONS.find((r) => r.id === ANCIENS[type]) ?? RAYONS.find((r) => r.id === (type.startsWith('repas-') ? 'manger' : type.startsWith('med') ? 'medicaments' : 'soins'))!;
+/** L'image d'une chose : la sienne, sinon celle de son groupe. */
+export const imageDe = (type: string): Picto => { const r = rayonDe(type); return r.l.find((x) => x[0] === type)?.[2] ?? PETITES.find((c) => c.id === type)?.p ?? r.p; };
