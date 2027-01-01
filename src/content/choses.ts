@@ -33,6 +33,7 @@ export const CHOSES: Chose[] = [
   { id: 'x-insectes', nom: 'Insectifuge', mots: 'off deet icaridine chasse moustique mouche noire maringouin tique', date: true },
   { id: 'x-bottes', nom: 'Bottes et bas de rechange', mots: 'soulier chaussure marche chaussettes' },
   { id: 'x-gants-chauds', nom: 'Gants, tuque et foulard', mots: 'mitaine cache cou chapeau hiver' },
+  { id: 'x-survie', nom: 'Couverture de survie', mots: 'aluminium alu mylar urgence secours thermique space emergency blanket', note: 'Coupe le vent, mais n’isole presque pas : mets-la par-dessus une vraie couverture. Jamais sur un bébé laissé seul, elle peut l’étouffer.' },
   { id: 'x-solaire', nom: 'Crème solaire', mots: 'ecran solaire coppertone ombrelle baume', date: true },
   { id: 'x-chauffe-mains', nom: 'Chauffe-mains', mots: 'hothands sachet chauffant pieds', date: true },
   { id: 'x-cles', nom: 'Clés de rechange', mots: 'cle maison auto cabanon double' },

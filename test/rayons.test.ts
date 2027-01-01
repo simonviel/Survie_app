@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest';
 import { RAYONS, rayonDe } from '../src/content/rayons';
+import { GUIDES } from '../src/content/guides';
+import { materielDe } from '../src/lib/materiel';
 import { CHOSES } from '../src/content/choses';
 import { inventaire, reclasser } from '../src/lib/inventaire';
 import { mesureDe } from '../src/lib/mesures';
@@ -49,4 +51,12 @@ test('seringue pour rincer : trouvée, et celle notée sous « Autre chose » es
   const a = (nom: string, type: string) => reclasser({ id: '1', nom, type, qte: 2, dans: 's' });
   expect(a('Seringue pour rincer', 'autre-plaies')).toEqual({ id: '1', nom: 'Seringue pour rincer', type: 'x-seringue', qte: 2, dans: 's' });
   expect(['Seringue', 'Seringues 60 ml sans aiguille', 'Seringue à insuline', 'Seringue de dosage pour sirop', 'Seringue à graisse'].map((n) => a(n, 'autre-soins').type)).toEqual(['x-seringue', 'x-seringue', 'autre-soins', 'autre-soins', 'autre-soins']);
+});
+test('couverture de survie : sa case, et jamais comptée comme une couverture chaude', () => {
+  for (const q of ['couverture de survie', 'couverture aluminium', 'mylar']) expect(trouverAjout(q, 'maison').s, q).toContain('data-v="x-survie"');
+  const a = (nom: string, type: string) => reclasser({ id: '1', nom, type, qte: 2, dans: 'auto', depart: ['auto'] });
+  expect(a('Couverture de survie', 'autre-abri')).toEqual({ id: '1', nom: 'Couverture de survie', type: 'x-survie', qte: 2, dans: 'auto', depart: ['auto'] });
+  expect(['Couvertures d’urgence en aluminium', 'Couverture alu', 'Couverture de laine', 'Couverture d’urgence en laine', 'Sac de couchage'].map((n) => a(n, 'couverture').type)).toEqual(['x-survie', 'x-survie', 'couverture', 'couverture', 'couverture']);
+  const hypo = GUIDES.find((g) => g.id === 'hypothermie')!, t = materielDe(hypo, [a('Couverture de survie', 'x-survie')]);
+  expect(t.filter((x) => x.places.length).map((x) => [x.m.id, x.etape])).toEqual([['survie', 2]]);
 });

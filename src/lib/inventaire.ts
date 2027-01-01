@@ -3,7 +3,7 @@ import type { Posologie } from './posologie';
 import { RAYONS } from '../content/rayons';
 import { normaliser } from './recherche';
 import { ageDe, EAU_PAR_JOUR, famille, part, REPAS_PAR_JOUR, type Personne, type Special } from './famille';
-import { COUSSINET, SERINGUE, STERI, MATERIEL } from '../content/materiel';
+import { COUSSINET, SERINGUE, STERI, SURVIE, MATERIEL } from '../content/materiel';
 import type { Pos } from './geo';
 import { meteo } from './meteo';
 import { pref, setPref } from './prefs';
@@ -274,6 +274,7 @@ const SOINS: [RegExp, string][] = [[/hemostat|quick ?clot|quikclot|celox/, 'x-he
 const LIBRES: [RegExp, string][] = [[SERINGUE, 'x-seringue'], [/garrot|tourniquet/, 'mat-garrot'], [/polysporin/, 'x-onguent'], [/band ?aid|^pansements?$/, 'mat-pansement'], [/^(advil|motrin|ibuprofene)/, 'x-ibuprofene'], [/^(tylenol|acetaminophene|tempra)/, 'x-acetaminophene'], [/^(benadryl|reactine|claritin|aerius)/, 'x-allergie'], [/^gravol/, 'x-nausee'], [/^imodium/, 'x-diarrhee'], [/^(tums|gaviscon)/, 'x-estomac'], [/^epi ?pen/, 'mat-epinephrine'], [/^(naloxone|narcan)/, 'mat-naloxone']];
 export const reclasser = (a: Article): Article => {
   const libre = !a.type || a.type.startsWith('autre-'), n = normaliser(a.nom);
+  if ((libre || a.type === 'couverture') && SURVIE.test(n)) return { ...a, type: 'x-survie' };
   if ((!libre && !['mat-pansement', 'mat-bandage', 'x-brulure', 'x-gaze'].includes(a.type)) || /trousse/.test(n) || n === 'pansements pour brulures et ampoules') return a;
   const vers = (SOINS.find(([r]) => r.test(n)) ?? (libre ? LIBRES.find(([r]) => r.test(n)) : undefined))?.[1];
   return vers && vers !== a.type ? { ...a, type: vers } : a;

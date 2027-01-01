@@ -215,6 +215,7 @@ i-bois = g:wood-pile
 i-co = m:smoke-detector-variant
 i-extincteur = m:fire-extinguisher
 i-couverture = g:sleeping-bag
+i-survie = g:blanket+m:star-four-points
 i-vetements = g:moncler-jacket
 i-pluie = g:poncho
 i-sacs-ordures = m:trash-can

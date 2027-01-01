@@ -13,6 +13,8 @@ export interface Materiel {
 /** Pour rincer une plaie, sans aiguille. Pas celle d'un médicament : insuline, sirop, auto-injecteur. */
 export const SERINGUE = /^seringues?\b(?!.*(insuline|avec aiguille|dos(e|age)|medicament|sirop|inject|epi|adrenaline|glucagon|naloxone|graisse))/;
 export const COUSSINET = /(cous+inet|pansement|tampon|compresse)s? (sterile?s? )?(abdo|absorbant)|\babd pads?\b|cous+inets? steriles?/;
+/** En aluminium : coupe le vent, mais n'est pas une couverture chaude. */
+export const SURVIE = /^(?!.*(laine|polar|duvet|couchage)).*(couvertures?.*(survie|urgence|sauvetage|secours|\balu|mylar|spatiale)|(space|emergency|foil|thermal) blanket|\bmylar\b)/;
 export const STERI = /steri ?strip|bandelettes? (de|adhesive)/;
 export const MATERIEL: Materiel[] = [
   { id: 'garrot', nom: 'Garrot', inv: /garrot|tourniquet/, geste: /garrot/ },
@@ -43,7 +45,8 @@ export const MATERIEL: Materiel[] = [
   { id: 'attelle', nom: 'Attelle', inv: /attelle|\bsam\b/, geste: /attelle/, trousse: true },
   { id: 'masque', nom: 'Masques N95', inv: /masque|\bn95\b|\bkn95\b/, geste: /masque/ },
   { id: 'savon', nom: 'Savon', inv: /\bsavon/, geste: /savon/ },
-  { id: 'couverture', nom: 'Couverture', inv: /couverture|sac de couchage/, types: ['couverture'], geste: /couverture|^couvre la et|au chaud/, connu: 'couverture' },
+  { id: 'couverture', nom: 'Couverture', inv: new RegExp(`(?!${SURVIE.source})^.*(couverture|sac de couchage)`), types: ['couverture'], geste: /couverture|^couvre la et|au chaud/, connu: 'couverture' },
+  { id: 'survie', nom: 'Couverture de survie', inv: SURVIE, types: ['x-survie'], geste: /couverture de survie/, connu: 'x-survie' },
   { id: 'bache', nom: 'Bâche ou tente', inv: /^(?!.*impermeable).*(\bbache|\btente|\btarp\b)/, types: ['abri'], geste: /bache|tente/, connu: 'abri' },
   { id: 'corde', nom: 'Corde', inv: /\bcorde(?!s? de bois)|paracorde|cordelette/, geste: /corde/ },
   { id: 'lampe', nom: 'Lampe', inv: /lampe|frontale|flashlight/, types: ['lampe'], geste: /lampe|lumiere/, connu: 'lampe' },
@@ -79,7 +82,7 @@ export const materiel = (id: string) => MATERIEL.find((m) => m.id === id)!;
 /** Choisi à la main : un mot présent dans le texte ne suffit pas pour dire que l'objet sert. */
 export const MATERIEL_GUIDES: Partial<Record<IdGuide, string[]>> = {
   rcr: ['dea'], hemorragie: ['hemostatique', 'compresse', 'pression', 'garrot', 'couverture'], inconscient: ['couverture'], 'crise-cardiaque': ['aspirine'], allergie: ['epinephrine'], plaie: ['gants', 'seringue', 'serum', 'steri', 'onguent', 'pansement'], bandages: ['ciseaux', 'bandage', 'compresse'],
-  brulure: ['compresse'], hypothermie: ['couverture', 'bache', 'sacs-ordures'], engelure: ['compresse'], 'eau-froide': ['corde'], deshydratation: ['rehydratation'], fracture: ['attelle', 'bandage', 'froid', 'tensor'], 'tete-dos': ['couverture'],
+  brulure: ['compresse'], hypothermie: ['couverture', 'survie', 'bache', 'sacs-ordures'], engelure: ['compresse'], 'eau-froide': ['corde'], deshydratation: ['rehydratation'], fracture: ['attelle', 'bandage', 'froid', 'tensor'], 'tete-dos': ['couverture'],
   diabete: ['glucose'], surdose: ['naloxone'], asthme: ['pompe'], choc: ['couverture'], 'poitrine-ventre': ['compresse'], 'membre-coupe': ['garrot', 'compresse'], dent: ['compresse'], tique: ['pince', 'savon'], fievre: ['thermometre', 'fievre', 'masque'], gastro: ['rehydratation', 'savon'],
   'eau-traiter': ['rechaud', 'traitement'], frigo: ['thermometre'], collet: ['gants'], cuisiner: ['rechaud', 'couverture'],
   feu: ['briquet', 'scie'], abri: ['corde', 'bache'], 'abri-neige': ['pelle', 'bache'],

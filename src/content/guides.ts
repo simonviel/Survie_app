@@ -197,7 +197,7 @@ export const GUIDES: Guide[] = [
     etapes: [
       'Mets la personne à l’abri du vent et isole-la du sol.',
       'Remplace les vêtements mouillés par des secs. Couvre la tête et le cou.',
-      'Enveloppe-la : couvertures, sac de couchage, puis une couche coupe-vent (bâche, sac à ordures).',
+      'Enveloppe-la : couvertures, sac de couchage, puis une couche coupe-vent (couverture de survie, bâche, sac à ordures).',
       'Mets de la chaleur sur le haut de la poitrine : bouteilles d’eau chaude enveloppées, ou ton propre corps.',
       'Seulement si elle est bien éveillée et peut avaler : boisson chaude et sucrée, nourriture.',
       'Cas grave : couchée à plat, gestes doux. Vérifie la respiration pendant 60 secondes. Absente : commence la RCR.',
