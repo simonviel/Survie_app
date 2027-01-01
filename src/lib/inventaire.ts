@@ -25,6 +25,7 @@ export interface Article { id: string; type: string; nom: string; qte: number; /
   /** Combien on peut en emporter en auto. Absent : tout. 0 : reste à la maison (chauffe-eau, baril). */ emporte?: number;
   /** Traitement de l'eau : litres traités par boîte, filtre ou bouteille, et ce qui a été saisi. */ traite?: number; traitement?: { genre: 'pastilles' | 'filtre' | 'javel'; contenu: number; litres?: number };
   /** Propane, butane : grammes de gaz par bonbonne. */ gaz?: number;
+  /** Réchaud : ce qu'il brûle, dit par Simon. Absent : d'après le modèle, et à préciser. */ brule?: Carburant[];
   /** Génératrice : litres d'essence à l'heure. */ conso?: number;
   /** Argent comptant : dollars en tout. */ montant?: number;
   /** Format, pour les piles. */ sorte?: string;
@@ -61,9 +62,19 @@ export const estNourriture = (type: string) => type === 'nourriture' || type.sta
 /** Ce qu'un article apporte, dans l'unité de son besoin : des calories pour la nourriture. */
 export const apport = (a: Article) => (estNourriture(a.type) ? a.qte * (a.kcal ?? KCAL_REPAS) : a.qte * (a.format ?? 1));
 /** Ce qui se compte en contenants de tant de litres. */
-export const enVolume = (type: string) => type === 'eau' || type === 'essence';
+export const enVolume = (type: string) => type === 'eau' || type === 'essence' || type === 'x-naphta';
+/** Le nom par défaut est « Essence ou diesel » : ce n'est du diesel que si c'est écrit seul. */
+export const estDiesel = (a: Pick<Article, 'nom'>) => /diesel/i.test(a.nom) && !/essence/i.test(a.nom);
+export type Carburant = 'gaz' | 'naphta' | 'essence';
+export const CARBURANTS: [Carburant, string][] = [['gaz', 'Propane, cartouche'], ['naphta', 'Naphta'], ['essence', 'Essence d’auto']];
+/** D'après les fiches de MSR : le WhisperLite ordinaire ne brûle que le naphta, l'International et l'Universal prennent aussi l'essence. */
+export function carburantsDe(nom: string): Carburant[] | undefined {
+  const n = normaliser(nom);
+  if (/whisper ?lite/.test(n)) return /univers/.test(n) ? ['gaz', 'naphta', 'essence'] : /inter/.test(n) ? ['naphta', 'essence'] : ['naphta'];
+  return /\bxgk|dragon ?fly|dual fuel/.test(n) ? ['naphta', 'essence'] : /jet ?boil|pocket ?rocket|wind ?burner|butane|propane|\bbbq|barbecue/.test(n) ? ['gaz'] : undefined;
+}
 /** Poids en kilos, quand on le connaît. L'eau pèse 1 kg par litre, l'essence environ 0,75. */
-export const poids = (a: Article): number | null => (a.type === 'eau' ? apport(a) : a.type === 'essence' ? apport(a) * 0.75 : a.gaz ? (a.qte * a.gaz) / 1000 : a.etiquette?.poids ? (a.qte * a.etiquette.poids) / 1000 : null);
+export const poids = (a: Article): number | null => (a.type === 'eau' ? apport(a) : a.type === 'essence' || a.type === 'x-naphta' ? apport(a) * 0.75 : a.gaz ? (a.qte * a.gaz) / 1000 : a.etiquette?.poids ? (a.qte * a.etiquette.poids) / 1000 : null);
 /** Un seul contenant trop lourd pour être porté : proposé comme fixe. */
 export const TROP_LOURD_KG = 25;
 /** Un congélateur plein garde le froid environ 48 h (Santé Canada). */

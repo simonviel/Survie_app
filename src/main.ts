@@ -23,8 +23,8 @@ import { ageDe, BESOINS, famille, groupe, resumer, type Personne } from './lib/f
 import { combien, depasse, dire24, direMax, oublier, prendre, prochaine, prochainesPermises, total24, type Dose } from './lib/doses';
 import { aPosologie, avecPosologie, direPosologie, direPrise, enUnites, lirePosologie, UNITES, uniteDe, type Posologie, type Unite } from './lib/posologie';
 import { ALIMENTS } from './content/aliments';
-import { CONSO, GAZ_PETITE, HEURES_JOUR, traiteParUnite, type Genre as GenreTraitement } from './lib/systeme';
-import { apport, bientotPerime, enLitres, enVolume, JOURS_CONGELE, poids as poidsArticle, TROP_LOURD_KG, type UniteVolume, type UsageEau, EAU_A_BOIRE, eauParJour, endroit, estNourriture, inventaire, kcalEmballage, kcalParJour, JOURS_SAC, joursAvant, lireQuantite, MAISON, perime, prochaineVerif, type Article, type Bilan, type Contenant, type Ligne } from './lib/inventaire';
+import { CONSO, GAZ_LITRE, GAZ_PAR_LITRE, GAZ_PETITE, HEURES_JOUR, type Systeme, traiteParUnite, type Genre as GenreTraitement } from './lib/systeme';
+import { apport, bientotPerime, CARBURANTS, carburantsDe, type Carburant, enLitres, enVolume, JOURS_CONGELE, poids as poidsArticle, TROP_LOURD_KG, type UniteVolume, type UsageEau, EAU_A_BOIRE, eauParJour, endroit, estNourriture, inventaire, kcalEmballage, kcalParJour, JOURS_SAC, joursAvant, lireQuantite, MAISON, perime, prochaineVerif, type Article, type Bilan, type Contenant, type Ligne } from './lib/inventaire';
 import { rappel } from './lib/rappel';
 import { argent, reperesPile, enMah, enWh, mesureDe, unitePiles } from './lib/mesures';
 import { casesDe, choisi, grilleRayons, trouverAjout, vueAjout } from './ui/rayons';
@@ -404,6 +404,7 @@ const detailArticle = (a: Article) => [
   a.eau && a.eau !== 'boire' ? USAGES.find((u) => u[0] === a.eau)![1].toLocaleLowerCase('fr') : '',
   a.traite ? `traite ${nb(a.traite * a.qte)} L` : a.type === 'traitement' ? 'touche pour dire combien il traite' : '',
   a.gaz ? `${kilos(a.gaz * a.qte)} de gaz` : a.type === 'propane' ? 'touche pour dire la grosseur' : '',
+  a.type === 'rechaud' ? (a.brule ? a.brule.map((c) => CARBURANTS.find((x) => x[0] === c)![1].toLocaleLowerCase('fr')).join(' ou ') : 'touche pour dire ce qu’il brûle') : '',
   a.conso ? `${nb(a.conso)} L à l’heure` : '',
   a.type === 'argent' && a.montant === undefined ? 'touche pour dire le montant' : '',
   a.sorte && a.sorte !== 'Autre' ? a.sorte : a.type === 'piles' && !a.sorte ? 'touche pour dire le format' : '',
@@ -437,6 +438,10 @@ function besoinsDuSac(c: Contenant) {
   const p = inventaire.proprietaire(c);
   return resumer({ ...coffre.besoins, personnes: p ? [p] : famille.personnes });
 }
+const litresDe = (f: { naphta: number; essence: number }) => [f.naphta ? `${nb(Math.round(f.naphta * 10) / 10)} L de naphta` : '', f.essence ? `${nb(Math.round(f.essence * 10) / 10)} L d’essence` : ''].filter(Boolean).join(' et ');
+/** Ce qu'il faut brûler, dans ce que le réchaud accepte vraiment. */
+const combustible = (besoin: number, f: { gaz: number; naphta: number; essence: number }) => { const froid = inventaire.froid() ? ', doublé pour le froid' : '', l = litresDe(f);
+  return l ? ` et environ ${nb(Math.ceil((besoin / GAZ_PAR_LITRE) * 10) / 10)} L dans ton réchaud${froid}. Tu as ${l}${f.gaz ? `, plus ${kilos(f.gaz)} de gaz` : ''}` : ` et ${kilos(Math.ceil(besoin / 50) * 50)} de gaz${froid}. Tu en as ${kilos(f.gaz)}`; };
 /** Ce qui dépend d'autre chose : eau et traitement, nourriture sèche et feu, congelé et génératrice. */
 function vueLiens(): Brut {
   const s = inventaire.systeme(), c = inventaire.cuisson(), e = s.eau, r = inventaire.reglages, l: Brut[] = [], conseils = inventaire.conseils();
@@ -445,13 +450,13 @@ function vueLiens(): Brut {
   else if (e.capacite) lien('Pastilles, filtre et Javel', false, html`De quoi traiter ${nb(Math.round(e.capacite))} L. Aucune eau à traiter n’est notée : ça servira si tu en trouves.`, 'traitement', '');
   if (c) {
     const besoin = c.gaz * (inventaire.froid() ? 2 : 1), reste = s.nourriture.crues > 0, crus = reste && s.nourriture.jours < r.jours;
-    lien('Nourriture à cuire', crus, html`Pour ${enJours(Math.max(1, Math.round(c.jours)))} : ${nb(Math.max(1, Math.round(c.eau)))} L d’eau${s.feu.bois ? ', et ton bois pour le feu' : ` et ${kilos(Math.ceil(besoin / 50) * 50)} de gaz${inventaire.froid() ? ', doublé pour le froid' : ''}. Tu en as ${kilos(s.feu.gaz)}`}.${c.eauParPersonne > 2 ? ` Cette eau dépasse les 2 L par personne par jour prévus pour cuisiner et te laver.` : ''}${reste && !crus ? ` ${s.nourriture.joursCrus ? enJours(s.nourriture.joursCrus) : 'Un peu'} de nourriture de plus demanderait encore du gaz.` : ''}`, 'propane',
+    lien('Nourriture à cuire', crus, html`Pour ${enJours(Math.max(1, Math.round(c.jours)))} : ${nb(Math.max(1, Math.round(c.eau)))} L d’eau${s.feu.bois ? ', et ton bois pour le feu' : combustible(besoin, s.feu)}.${c.eauParPersonne > 2 ? ` Cette eau dépasse les 2 L par personne par jour prévus pour cuisiner et te laver.` : ''}${reste && !crus ? ` ${s.nourriture.joursCrus ? enJours(s.nourriture.joursCrus) : 'Un peu'} de nourriture de plus demanderait encore du combustible.` : ''}`, s.feu.naphta || s.feu.essence ? 'x-naphta' : 'propane',
       `${s.nourriture.joursCrus ? enJours(s.nourriture.joursCrus) : 'Une partie'} de nourriture sèche ${s.nourriture.joursCrus > 1 ? 'ne comptent pas' : 'ne compte pas'} : pas assez de feu pour la cuire.`);
   }
   const g = s.courant, gel = inventaire.articles.some((a) => a.gel);
   if (g.generatrice) lien('Génératrice et essence', !g.litres, html`${g.litres ? `${nb(Math.round(g.litres))} L : ${nb(Math.round(g.heures))} heures, soit ${enJours(Math.floor(g.jours))} à ${HEURES_JOUR} heures par jour.${gel ? ` Ton congelé tient ${enJours(Math.floor(g.jours + JOURS_CONGELE))}.` : ''}` : 'Aucune essence notée.'}`, 'essence', 'Sans essence, elle ne sert à rien.');
   else if (gel) lien('Congélateur', false, html`Sans génératrice, il compte pour ${enJours(JOURS_CONGELE)}.`, 'generatrice', '');
-  return html`${l.length || s.flous.length ? html`<section class="phase"><h2>Ce qui dépend d’autre chose</h2><ul class="liste manque">${l}${s.flous.map((a) => html`<li><button class="ligne" data-a="article" data-v="${a.id}"><span><b>${a.nom}</b><small class="alerte">${a.type === 'traitement' ? 'Combien de litres peut-il traiter? Pas compté pour l’instant.' : a.type === 'propane' ? `Quelle grosseur? Comptée comme une petite de ${GAZ_PETITE} g.` : `Combien d’essence à l’heure? Comptée à ${CONSO} L.`}</small></span><span class="etat partiel">À préciser</span></button></li>`)}</ul></section>` : ''}
+  return html`${l.length || s.flous.length ? html`<section class="phase"><h2>Ce qui dépend d’autre chose</h2><ul class="liste manque">${l}${s.flous.map((a) => html`<li><button class="ligne" data-a="article" data-v="${a.id}"><span><b>${a.nom}</b><small class="alerte">${a.type === 'traitement' ? 'Combien de litres peut-il traiter? Pas compté pour l’instant.' : a.type === 'rechaud' ? 'Il brûle quoi? Dis-le pour que ton combustible compte.' : a.type === 'propane' ? `Quelle grosseur? Comptée comme une petite de ${GAZ_PETITE} g.` : `Combien d’essence à l’heure? Comptée à ${CONSO} L.`}</small></span><span class="etat partiel">À préciser</span></button></li>`)}</ul></section>` : ''}
     ${conseils.length && inventaire.articles.length ? html`<section class="phase"><h2>Ce qui t’aiderait le plus</h2><ul class="liste manque">${conseils.map((x) => html`<li><button class="ligne" data-a="combler" data-v="${x.type}"><span><b>${x.nom}</b><small>${[['Eau', x.eau] as const, ['Nourriture', x.nourriture] as const].filter((g) => g[1] >= 0.25).map(([t, g]) => `${t} : ${enPlus(g)}`).join('. ')}</small></span>${ico('suite')}</button></li>`)}</ul><p class="note">Essayé dans ton inventaire réel, jusqu’à ton objectif de ${enJours(r.jours)}.</p></section>` : ''}`;
 }
 const enPlus = (n: number) => { const x = Math.round(n * 10) / 10; return `${nb(x)} ${x >= 2 ? 'jours' : 'jour'} de plus`; };
@@ -940,6 +945,7 @@ function champsMesure(a: Partial<Article>, type: string): Brut {
           : html`<div class="trois">${q('Combien de bouteilles', '1')}${n('contenu', 'Litres par bouteille', t?.contenu ?? 1)}</div><p class="note">Non parfumée, environ 5 %. Compté à 4 gouttes par litre, la dose pour l’eau trouble ou froide. Elle faiblit avec le temps : note une date, un an au plus.</p>`}${total}`;
   }
   if (type === 'propane') return html`<div class="trois">${q('Combien de bonbonnes', '1')}${n('gaz', 'Gaz dans chacune (g)', a.gaz ?? (a.qte === undefined ? GAZ_PETITE : undefined))}</div>${puces('grosseur-gaz', [['230', 'Cartouche 230 g'], ['465', 'Verte 465 g'], ['9000', 'BBQ 9 kg']])}${total}`;
+  if (type === 'rechaud') { const b = a.brule ?? carburantsDe(a.nom ?? '') ?? []; return html`${q('Combien', '1')}<fieldset id="brule"><legend>Il brûle</legend>${CARBURANTS.map(([c, t]) => html`<label class="puce"><input type="checkbox" name="brule-${c}" value="1" ${b.includes(c) ? 'checked' : ''} ${a.brule ? 'data-touche="1"' : ''}><span>${t}</span></label>`)}</fieldset><div id="litres" class="total" aria-live="polite"></div>`; }
   if (type === 'generatrice') return html`<div class="trois">${q('Quantité', '1')}${n('conso', 'Essence à l’heure (L)', a.conso)}</div>${puces('conso', [['0,5', 'À onduleur, 2 000 W'], ['2', 'Ordinaire, 5 000 W']])}<p class="note">À charge légère. Le manuel donne la durée d’un réservoir : divise ses litres par ces heures.</p>${total}`;
   if (type === 'batterie') return html`<div class="trois">${q('Combien', '1')}<label>Capacité en Wh<input name="wh" inputmode="decimal" autocomplete="off" value="${a.taille ? nb(enWh(a.taille)) : ''}"></label><label>ou en mAh<input name="taille" inputmode="decimal" autocomplete="off" value="${a.taille ? nb(a.taille) : ''}"></label></div><p class="note">L’un remplit l’autre, à 3,7 V. Si l’étiquette donne les deux, écris les Wh.</p><div id="litres" class="total" aria-live="polite"></div>`;
   const m = mesureDe(type);
@@ -964,12 +970,20 @@ const lireParticulier = (d: Record<string, string>): Partial<Article> | null => 
   const n = (c: string) => lireQuantite(d[c] ?? '') || 0;
   if (d.type === 'traitement') { const genre = d.genre as GenreTraitement, contenu = n('contenu'), litres = genre === 'pastilles' ? n('litres') : undefined; return contenu && litres !== 0 ? { traitement: { genre, contenu, litres }, traite: traiteParUnite(genre, contenu, litres) } : null; }
   if (d.type === 'propane') return n('gaz') ? { gaz: n('gaz') } : null;
+  if (d.type === 'rechaud') { const l = CARBURANTS.map(([c]) => c).filter((c) => d['brule-' + c]); return { brule: l.length ? l : undefined }; }
   if (d.type === 'generatrice') return n('conso') ? { conso: n('conso') } : null;
   const m = mesureDe(d.type);
   if (m.montant) return n('montant') ? { montant: n('montant') } : null;
   if (m.parJour) return n('parJour') ? { parJour: n('parJour') } : null;
   return { ...(m.sortes ? { sorte: d.sorte || undefined } : {}), ...(m.taille ? { taille: n('taille') || undefined } : {}) };
 };
+/** Ce que le réchaud change, avec ce qui est déjà noté. */
+function totalRechaud(b: Carburant[], s: Systeme, nom: string): Brut {
+  const ordinaire = /whisper ?lite/i.test(nom) && !/inter|univers/i.test(nom), l = litresDe(s.feu), jours = s.feu.joursCuisson;
+  return html`${l ? html`<b>${l} pour cuire</b>${s.nourriture.crues > 0 ? `Il manquera du feu pour ${s.nourriture.joursCrus ? enJours(s.nourriture.joursCrus) : 'une partie'} de nourriture sèche. ` : jours ? 'Assez pour cuire toute ta nourriture sèche. ' : ''}1 L fait bouillir environ ${Math.round(GAZ_PAR_LITRE / GAZ_LITRE / (inventaire.froid() ? 2 : 1))} L d’eau.`
+    : b.some((c) => c !== 'gaz') ? html`<b>Aucun ${b.includes('naphta') ? 'naphta' : 'litre d’essence'}${b.includes('naphta') && b.includes('essence') ? ' ni essence' : ''} noté</b>` : ''}
+    ${ordinaire ? html`<p class="note">MSR : le WhisperLite ordinaire brûle seulement du naphta. L’International et l’Universal prennent aussi l’essence d’auto sans plomb. Le modèle est écrit sur la boîte ou le sac.</p>` : ''}${b.length ? html`<p class="alerte">Dehors seulement : il produit du monoxyde, qui ne sent rien.</p>` : ''}`;
+}
 function totalLitres() {
   const f = $<HTMLFormElement>('#article'); if (!f) return;
   const d = Object.fromEntries(new FormData(f)) as Record<string, string>, v = lireVolume(d), q = lireNombre(d) ?? 0;
@@ -980,6 +994,7 @@ function totalLitres() {
     if (x.parJour) { z.innerHTML = html`<b>${q < 1 ? 'Moins d’un jour' : enJours(Math.floor(q))}</b>`.s; return; }
     if (d.type === 'batterie') { const l = reperesPile(x.taille ?? 0, q); z.innerHTML = l.length ? html`<p>À peu près, pleine et en bon état :</p><ul class="couvre">${l.map((r) => html`<li>${picto(r.p)}<b>${r.v}</b><small>${r.n}</small></li>`)}</ul>${l.length > 2 ? html`<p class="note">Un seul appareil à la fois. La prise 120 V use la pile même à vide : éteins-la.</p>` : ''}`.s : ''; return; }
     const s = inventaire.systeme({ id: f.dataset.id || '+', type: d.type, nom: '', qte: q, ...x });
+    if (d.type === 'rechaud') { z.innerHTML = totalRechaud(x.brule ?? [], s, d.nom ?? '').s; return; }
     z.innerHTML = (x.traite ? html`<b>De quoi traiter ${nb(Math.round(x.traite * q))} L</b>${!s.eau.aTraiter ? 'Aucune eau à traiter n’est notée à la maison.' : s.eau.perdus >= 1 ? `Il restera ${nb(Math.round(s.eau.perdus))} L sans traitement, sur ${nb(Math.round(s.eau.aTraiter))}.` : `Assez pour tes ${nb(Math.round(s.eau.aTraiter))} L à traiter.`}`
       : x.gaz ? html`<b>${kilos(x.gaz * q)} de gaz</b>${s.nourriture.crues > 0 ? `Il manquera encore du feu pour ${s.nourriture.joursCrus ? enJours(s.nourriture.joursCrus) : 'une partie'} de nourriture sèche.` : s.feu.joursCuisson ? 'Assez pour cuire toute ta nourriture sèche.' : 'Aucune nourriture à cuire n’est notée.'}`
         : html`<b>${s.courant.litres ? `${nb(Math.round(s.courant.heures))} heures avec tes ${nb(Math.round(s.courant.litres))} L d’essence` : 'Aucune essence notée'}</b>${s.courant.litres ? `Soit ${enJours(Math.floor(s.courant.jours))} à ${HEURES_JOUR} heures par jour.` : ''}`).s;
@@ -1715,6 +1730,9 @@ document.addEventListener('input', (ev) => {
   saisieOutils(e);
   if (e.form && ['article', 'aliment', 'renouveler'].includes(e.form.id) && lierExpire(e)) return;
   if (e.name === 'nom' && e.form?.id === 'article' && $('#modeles-appareil')) $('#modeles-appareil').innerHTML = pucesAppareil(e.value, (e.form.elements.namedItem('type') as HTMLInputElement).value).s;
+  if (e.name.startsWith('brule-')) for (const x of e.form!.querySelectorAll<HTMLElement>('#brule input')) x.dataset.touche = '1';
+  // Le modèle dit ce qu'il brûle, tant que rien n'est coché à la main.
+  if (e.name === 'nom' && $('#brule') && !$('#brule [data-touche]')) { const l = carburantsDe(e.value) ?? []; for (const [c] of CARBURANTS) $<HTMLInputElement>(`#brule [name=brule-${c}]`).checked = l.includes(c); }
   if (e.name === 'case') { choisirCase(e); return; }
   if (e.name === 'emporte') { e.dataset.touche = '1'; proposerFixe(0); return; }
   if (e.id === 'cherche-ajout') { $('#rayons').innerHTML = trouverAjout(e.value, ajout.dans, bilanDe(ajout.dans), !!ajout.a).s; return; }

@@ -133,7 +133,7 @@ export const AUSSI: Record<string, string> = {
   'x-chandelles': 'candles',
   'x-panneau': 'solar panel',
   'feu': 'lighter matches bic zippo',
-  'rechaud': 'stove camping poele coleman jetboil',
+  'rechaud': 'stove camping poele coleman jetboil msr whisperlite pocketrocket primus',
   'propane': 'butane bbq gaz cylindre bonbonne',
   'bois': 'wood buches granules',
   'co': 'detecteur monoxyde carbone alarm',

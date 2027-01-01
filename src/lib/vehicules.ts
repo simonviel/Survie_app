@@ -1,4 +1,4 @@
-import { emportables, perime, type Article } from './inventaire';
+import { estDiesel, emportables, perime, type Article } from './inventaire';
 import { pref, setPref } from './prefs';
 import { normaliser } from './recherche';
 
@@ -49,7 +49,7 @@ export function chercherAuto(b: Banque, q: string, max = 12): { an: number | nul
 export const moteur = (l: LigneAuto) => (l[2] === 'B' ? `Électrique, ${l[8]} km` : `${String(l[3]).replace('.', ',')} L, ${l[4]} cylindres${l[2].endsWith('D') ? ', diesel' : ''}${l[2][0] === 'H' ? ', rechargeable' : ''}`);
 
 /** Les bidons qui vont dans cette auto, périmés et diesel à part. */
-export const bidons = (l: Article[], e: Energie): number => (e === 'electrique' ? 0 : emportables(l).filter((a) => a.type === 'essence' && !perime(a) && /diesel/i.test(a.nom) === (e === 'diesel')).reduce((s, a) => s + a.qte * (a.format ?? 1), 0));
+export const bidons = (l: Article[], e: Energie): number => (e === 'electrique' ? 0 : emportables(l).filter((a) => a.type === 'essence' && !perime(a) && estDiesel(a) === (e === 'diesel')).reduce((s, a) => s + a.qte * (a.format ?? 1), 0));
 export const conso = (v: Vehicule, froid: boolean) => (froid ? v.hiver : v.ete);
 /** Au froid, la batterie d'une rechargeable perd autant qu'une électrique. */
 const km0 = (v: Vehicule, froid: boolean) => (v.branche ?? 0) / (froid ? HIVER.electrique : 1);

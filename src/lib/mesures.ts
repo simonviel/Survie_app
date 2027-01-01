@@ -1,5 +1,5 @@
 import { chose } from '../content/choses';
-import { apport, estNourriture, inventaire, perime, type Article } from './inventaire';
+import { apport, enVolume, estNourriture, inventaire, perime, type Article } from './inventaire';
 
 /** Chaque sorte de chose se compte à sa façon (demandé par Simon) : des dollars, des piles AA, des doses par jour. Absent : un nombre, avec une date. */
 export interface Mesure {
@@ -24,7 +24,7 @@ const MESURES: Record<string, Mesure> = {
   bois: { combien: 'Combien de cordes', sansDate: true },
   vetements: { combien: 'Pour combien de personnes', sansDate: true },
   batterie: objet({ taille: { nom: 'Capacité (mAh)', unite: 'mAh' }, leger: true }), lampe: objet({ leger: true }), radio: objet({ leger: true }), feu: objet({ leger: true }), sifflet: objet({ leger: true }), couteau: objet({ leger: true }), 'ouvre-boite': objet({ leger: true }),
-  couverture: objet(), abri: objet(), pluie: objet(), outils: objet(), generatrice: { sansDate: true }, rechaud: objet(),
+  couverture: objet(), abri: objet(), pluie: objet(), outils: objet(), generatrice: { sansDate: true }, 'x-naphta': {}, rechaud: objet(),
   'mat-corde': objet({ taille: { nom: 'Longueur (m)', unite: 'm' } }), 'mat-rallonge': objet({ taille: { nom: 'Longueur (m)', unite: 'm' } }), 'mat-chaudiere': objet({ taille: { nom: 'Volume (L)', unite: 'L' } }),
   ...Object.fromEntries(['mat-autoclave', 'mat-attelle', 'mat-pince', 'mat-thermometre', 'mat-cables', 'mat-cric', 'mat-pelle', 'mat-scie', 'mat-ruban', 'mat-pierre', 'mat-boussole', 'mat-miroir', 'mat-sacs-ordures', 'mat-bandage'].map((t) => [t, objet()])),
 };
@@ -66,7 +66,7 @@ export function totalDe(type: string, articles: Article[]): string | null {
   const l = articles.filter((a) => a.type === type && a.qte > 0 && !perime(a)); if (!l.length) return null;
   const s = (f: (a: Article) => number) => l.reduce((t, a) => t + f(a), 0), n = s((a) => a.qte), m = mesureDe(type);
   if (type === 'argent') return l.some((a) => a.montant === undefined) && !argent.total(l) ? 'Montant à noter' : argent.dire(argent.total(l));
-  if (type === 'eau' || type === 'essence') return `${nb(s(apport))} L`;
+  if (enVolume(type)) return `${nb(s(apport))} L`;
   if (estNourriture(type)) return `${nb(Math.round(s(apport)))} kcal`;
   if (type === 'traitement') return s((a) => a.traite ?? 0) ? `${nb(s((a) => a.qte * (a.traite ?? 0)))} L` : 'Déjà noté';
   if (type === 'propane') return l.every((a) => a.gaz) ? `${nb(s((a) => a.qte * a.gaz!) / 1000)} kg` : `${nb(n)} notées`;

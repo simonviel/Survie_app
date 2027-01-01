@@ -418,6 +418,7 @@ try {
   verifier('liens : eau sans traitement et riz sans feu', /200 L de plus attendent un traitement/.test(await liens()) && /pas assez de feu pour la cuire/.test(await liens()));
   verifier('ce qui aiderait le plus', /Ce qui t’aiderait le plus/.test(await liens()));
   await ajouter('traitement', { qte: '3', contenu: '50' }); verifier('pastilles reliées à l’eau, en direct', /De quoi traiter 150 L\s*Il restera 50 L sans traitement, sur 200/.test(await texte())); await photo('26-pastilles'); await clic('#article button.principal');
+  await ajouter('rechaud', {}); await p.type('#article [name=nom]', 'WhisperLite International'); verifier('réchaud : le modèle dit ce qu’il brûle', (await p.$$eval('#brule input', (l) => l.filter((e) => e.checked).map((e) => e.name).join())) === 'brule-naphta,brule-essence' && /monoxyde/.test(await texte())); await photo('55-rechaud'); await clic('[data-a="fermer"]');
   await ajouter('propane', {}, '[data-a="grosseur-gaz"][data-v="9000"]'); verifier('bonbonne reliée à la cuisson', /9 kg de gaz/.test(await texte())); await photo('26-gaz'); await clic('#article button.principal');
   await ajouter('generatrice', {}, '[data-a="conso"][data-v="0,5"]'); await clic('#article button.principal');
   await ajouter('essence', { volume: '20' }); await clic('#article button.principal');

@@ -210,6 +210,7 @@ pile-chauffage = m:radiator
 i-rallonge = m:power-plug
 i-feu = g:lighter
 i-rechaud = m:gas-burner
+i-naphta = m:bottle-tonic+m:fire
 i-propane = m:propane-tank
 i-bois = g:wood-pile
 i-co = m:smoke-detector-variant

@@ -38,6 +38,7 @@ export const CHOSES: Chose[] = [
   { id: 'x-survie', nom: 'Couverture de survie', mots: 'aluminium alu mylar urgence secours thermique space emergency blanket', note: 'Coupe le vent, mais n’isole presque pas : mets-la par-dessus une vraie couverture. Jamais sur un bébé laissé seul, elle peut l’étouffer.' },
   { id: 'x-solaire', nom: 'Crème solaire', mots: 'ecran solaire coppertone ombrelle baume', date: true },
   { id: 'x-chauffe-mains', nom: 'Chauffe-mains', mots: 'hothands sachet chauffant pieds', date: true },
+  { id: 'x-naphta', nom: 'Naphta', mots: 'coleman fuel white gas camp fuel essence blanche superfuel combustible liquide rechaud fanal', note: 'Vendu comme « Coleman Fuel », « white gas » ou combustible à réchaud.' },
   { id: 'x-cles', nom: 'Clés de rechange', mots: 'cle maison auto cabanon double' },
   { id: 'x-lunettes', nom: 'Lunettes de rechange', mots: 'verres de contact lentilles vue' },
   { id: 'x-cadenas', nom: 'Cadenas', mots: 'serrure chaine barrer' },

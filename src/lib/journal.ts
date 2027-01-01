@@ -36,7 +36,7 @@ export const congeleBon = (debut: number, courant: number, maintenant: number) =
 /** Quoi prendre pour tant de jours. */
 export function proposer(articles: Article[], f: Foyer, jours: number, debut: number, maintenant = Date.now(), sac: (a: Article) => Contenant | undefined = () => undefined) {
   const d = new Date(maintenant), bons = articles.filter((a) => a.qte > 0 && !perime(a, d)), s = systeme(articles, f, d);
-  const gelOk = congeleBon(debut, s.courant.jours, maintenant), peutCuire = s.feu.bois || s.feu.gaz > 0;
+  const gelOk = congeleBon(debut, s.courant.jours, maintenant), peutCuire = s.feu.bois || s.feu.gaz + s.feu.naphta + s.feu.essence > 0;
   const trier = (l: Article[]) => l.map((a) => ({ a, raison: rang(a, d, sac(a)) })).sort((x, y) => ORDRE.indexOf(x.raison) - ORDRE.indexOf(y.raison) || (x.a.expire ?? '9').localeCompare(y.a.expire ?? '9'));
   const prendre = (l: Article[], besoin: number, entier: boolean): Proposition[] => {
     const r: Proposition[] = [];
@@ -58,7 +58,7 @@ export function proposer(articles: Article[], f: Foyer, jours: number, debut: nu
     /** Congelé qui a dépassé son temps : à trier, pas à manger d'office. */
     aTrier: gelOk ? [] : bons.filter((a) => a.gel),
     /** Réserves qu'on ne sait pas deviner : à noter si on s'en est servi. */
-    autres: bons.filter((a) => a.type === 'propane' || a.type === 'essence' || (a.type === 'traitement' && a.traite)),
+    autres: bons.filter((a) => a.type === 'propane' || a.type === 'essence' || a.type === 'x-naphta' || (a.type === 'traitement' && a.traite)),
     essence: s.courant.generatrice ? HEURES_JOUR : 0,
   };
 }

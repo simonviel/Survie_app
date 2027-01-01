@@ -1,7 +1,7 @@
 import { clePhrase, desceller, ITER, sceller } from './coffre-chiffre';
 import { ecrire, effacer } from './db';
 import { famille, type Personne, type Special } from './famille';
-import { redresser, inventaire, MAISON, type Article, type Contenant, type Reglages } from './inventaire';
+import { CARBURANTS, redresser, inventaire, MAISON, type Article, type Contenant, type Reglages } from './inventaire';
 import { UNITES, type Posologie } from './posologie';
 import { VIDE, plan, type Plan } from './plan';
 import { chargerPoints, GENRES, points, surPoints, type Point } from './points';
@@ -160,7 +160,7 @@ function article(o: Objet): Article | undefined {
   const id = ident(o.id), type = txt(o.type), nom = txt(o.nom), qte = nbr(o.qte, 1e6);
   if (!id || !type || nom === undefined || qte === undefined || qte < 0) return;
   const e = obj(o.etiquette), v = obj(o.volume), r = obj(o.traitement), unite = parmi(v.unite, ['L', 'gal', 'galUS'] as const), genre = parmi(r.genre, ['pastilles', 'filtre', 'javel'] as const);
-  return sans<Article>({ id, type, nom, qte, expire: typeof o.expire === 'string' && /^\d{4}-\d\d-\d\d$/.test(o.expire) ? o.expire : undefined, duree: nbr(o.duree, 36500), dans: ident(o.dans), depart: departs(o.depart), kcal: nbr(o.kcal), cuire: vrai(o.cuire), format: nbr(o.format), emporte: nbr(o.emporte), traite: nbr(o.traite), gaz: nbr(o.gaz), conso: nbr(o.conso), montant: nbr(o.montant), sorte: txt(o.sorte, 20), taille: nbr(o.taille), parJour: nbr(o.parJour), gel: vrai(o.gel), posologie: posologie(obj(o.posologie)),
+  return sans<Article>({ id, type, nom, qte, expire: typeof o.expire === 'string' && /^\d{4}-\d\d-\d\d$/.test(o.expire) ? o.expire : undefined, duree: nbr(o.duree, 36500), dans: ident(o.dans), depart: departs(o.depart), kcal: nbr(o.kcal), cuire: vrai(o.cuire), format: nbr(o.format), emporte: nbr(o.emporte), traite: nbr(o.traite), gaz: nbr(o.gaz), brule: Array.isArray(o.brule) ? CARBURANTS.map(([c]) => c).filter((c) => (o.brule as unknown[]).includes(c)) : undefined, conso: nbr(o.conso), montant: nbr(o.montant), sorte: txt(o.sorte, 20), taille: nbr(o.taille), parJour: nbr(o.parJour), gel: vrai(o.gel), posologie: posologie(obj(o.posologie)),
     eau: parmi(o.eau, ['boire', 'traiter', 'laver'] as const), etiquette: nbr(e.kcal) === undefined ? undefined : sans({ kcal: nbr(e.kcal)!, pour: nbr(e.pour), poids: nbr(e.poids) }), volume: unite && nbr(v.n) !== undefined ? { n: nbr(v.n)!, unite } : undefined,
     traitement: genre && nbr(r.contenu) !== undefined ? sans({ genre, contenu: nbr(r.contenu)!, litres: nbr(r.litres) }) : undefined });
 }
