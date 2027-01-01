@@ -16,6 +16,7 @@ import { retourVers, trace } from '../lib/trace';
 import { surWeb } from '../lib/web';
 import { actives, heure, lesIntentions, LIVRE, moment, nomFil, partir, quoi, symbole } from './intentions';
 import { attente, clesAttente } from './appel';
+import { attenteAlertes, clesAlerte } from './alerte';
 import { Brut, html, ico } from './html';
 import { picto } from './menu';
 
@@ -89,7 +90,7 @@ const loin = (v: Vue) => (gps.fix ? distance(gps.fix, v.pos) : null);
 export const enAttente = () => actives().flatMap((v) => aRepondre(v).map((x) => ({ v, ...x })));
 const boutonsEta = (v: Vue, fil: string) => { const d = loin(v), m = d === null ? null : minutes(d), long = m !== null && m > ETAS.at(-1)! ? Math.ceil(m / 5) * 5 : 0, bon = m === null || d! < SUR_PLACE || long ? null : choixEta(m, ETAS); return html`<div class="etas">${ETAS.map((x) => html`<button class="${x === bon ? 'principal' : ''}" data-a="eta-dire" data-v="${x}>${v.cle}>${fil}"><b>${x}</b>min</button>`)}${long ? html`<button class="principal" data-a="eta-dire" data-v="${long}>${v.cle}>${fil}">${duree(long)}, ${MOYENS[moyen()].mot}</button>` : html`<button class="${d !== null && d < SUR_PLACE ? 'principal' : ''}" data-a="eta-dire" data-v="0>${v.cle}>${fil}">Sur place</button>`}${v.moi ? '' : html`<button data-a="eta-plus" data-v="${v.cle}">Je ne viens plus</button>`}</div>${bon !== null ? html`<p class="note">${MOYENS[moyen()].mot[0].toUpperCase()}${MOYENS[moyen()].mot.slice(1)}, il te reste environ ${duree(m!)}.</p>` : ''}`; };
 const question = (x: { v: Vue; fil: string; pas: { metres: number | null; quand: number } }) => html`<section class="demande"><h2>${nomFil(x.fil)} demande ton ETA</h2><p>${quoi(x.v)}${x.pas.metres === null ? '' : `. À ${fmtDistance(x.pas.metres)} du but à ${heure(x.pas.quand)}`}</p>${boutonsEta(x.v, x.fil)}</section>`;
-export const questions = () => html`${attente()}${enAttente().map(question)}`;
+export const questions = () => html`${attenteAlertes()}${attente()}${enAttente().map(question)}`;
 const rate = (e: EtatMsg) => e === 'echec' || e === 'sans-reponse';
 function uneETA(v: Vue, fil: string): Brut {
   const e = v.route[fil], s = e?.sienne, q = e?.demandee, attend = q && (!s || s.le < q.le), r = v.moi ? v.envois.find((x) => x.fil === fil)?.reponse?.quand : null;
@@ -263,7 +264,7 @@ document.addEventListener('change', (e) => {
 });
 document.addEventListener('change', (e) => { const s = e.target as HTMLSelectElement; if (s.id !== 'controle') return; setPref(`controle-${moyen()}`, +s.value); changer({ metres: +s.value, passe: false }); majMission(); });
 /** Quelqu'un demande mon ETA : la réponse est à un toucher, où que je sois dans l'app. */
-const cles = () => [...clesAttente(), ...enAttente().map((x) => `eta|${x.pas.msg}`)], montrees = new Set<string>();
+const cles = () => [...clesAlerte(), ...clesAttente(), ...enAttente().map((x) => `eta|${x.pas.msg}`)], montrees = new Set<string>();
 export function surQuestion() {
   // Fermée sans répondre, elle ne revient pas d'elle-même : elle reste en tête de l'accueil.
   const f = document.querySelector<HTMLElement>('#feuille'), l0 = cles(), neuve = l0.some((c) => !montrees.has(c));

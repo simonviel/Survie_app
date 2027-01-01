@@ -48,6 +48,8 @@ const A_PIED: Choix = { p: 'tranquille', n: 'Trajet à pied', h: '#/route/pied',
 const VISEE: Choix = { p: 'visee', n: 'Situer un point', h: '#/outils/visee', mots: 'trianguler fumée tour' };
 const JE_SUIS: Choix = { p: 'envoyer-position', n: 'Envoyer où je suis', a: 'envoyer-position', mots: 'position gps coordonnées' };
 
+const DETRESSE: Choix = { p: 'detresse', n: 'Détresse', h: '#/proches/detresse', mots: 'sos secours aide urgence blessé coincé meshcore radio' };
+
 const vers = (t: Theme): Choix => ({ p: t.p, n: t.nom, t });
 
 // ------------------------------------------------------------------ Les grandes roues
@@ -73,7 +75,7 @@ export const GROUPES: Theme[] = [ABRITER, NOURRIR, SOIGNER, REPARER, REPERER, MA
 const MARCHER: Theme = { id: 'marcher', nom: 'Marcher', p: 'marcher', ton: 'reserve', choix: [
   { p: 'marche', n: 'Combien de temps', h: '#/outils/marche', mots: 'durée à pied' }, { p: 'demi-tour', n: 'Avant la noirceur', h: '#/outils/demi-tour', mots: 'demi-tour coucher soleil' }, { p: 'pente', n: 'Pente', h: '#/outils/pente', mots: 'avalanche inclinaison' }, A_PIED, TRAJET] };
 const SIGNALER: Theme = { id: 'signaler', nom: 'À l’aide', p: 'sirene', ton: 'soins', choix: [
-  { p: 'lampe-sos', n: 'Lampe SOS', a: 'lampe', v: 'sos' }, { p: 'sifflet', n: 'Sifflet', a: 'sifflet' }, { p: 'lumiere', n: 'Lampe', a: 'lampe', v: 'fixe' }, JE_SUIS, ...g('signaux')] };
+  { p: 'lampe-sos', n: 'Lampe SOS', a: 'lampe', v: 'sos' }, { p: 'sifflet', n: 'Sifflet', a: 'sifflet' }, { p: 'lumiere', n: 'Lampe', a: 'lampe', v: 'fixe' }, { ...DETRESSE, n: 'Par radio' }, JE_SUIS, ...g('signaux')] };
 const RESERVES: Theme = { id: 'inventaire', nom: 'Inventaire', p: 'reserve', ton: 'reserve', h: '#/inventaire', mots: 'réserves nourriture eau calories' };
 
 /** Manger, Soigner et Entretenir restent au même endroit, sur le dernier rang. */
@@ -89,7 +91,7 @@ export const THEMES: Record<Mode, Theme[]> = {
   ],
   panne: [RESERVES, { id: 'journal', nom: 'Repas du jour', p: 'journal', ton: 'hygiene', h: '#/journal', mots: 'journal de panne quoi manger' }, { id: 'nouvelles', nom: 'Météo, radio', p: 'radio', ton: 'lien', h: '#/radio' }, { id: 'sinistres', nom: 'Sinistres', p: 'sinistres', ton: 'soins', h: '#/sinistres' }, MAISON, ABRITER, NOURRIR, SOIGNER, REPARER],
   bugout: [
-    { id: 'partir', nom: 'Partir', p: 'bugout', ton: 'route', choix: [{ p: 'liste', n: 'Quoi emporter', h: '#/depart', mots: 'liste départ checklist à pied en voiture je pars' }, SACS, ...g('couper-services'), PLAN, { p: 'papiers', n: 'Mes papiers', h: '#/coffre', mots: 'coffre' }, LIEUX] },
+    { id: 'partir', nom: 'Partir', p: 'bugout', ton: 'route', choix: [{ p: 'liste', n: 'Quoi emporter', h: '#/depart', mots: 'liste départ checklist à pied en voiture je pars' }, SACS, ...g('couper-services'), { p: 'on-part', n: 'On part', h: '#/proches/partir', mots: 'avertir point de rencontre b plan familial conjointe meshcore' }, PLAN, { p: 'papiers', n: 'Mes papiers', h: '#/coffre', mots: 'coffre' }, LIEUX] },
     MARCHER, SIGNALER,
     { id: 'auto', nom: 'Auto', p: 'auto-theme', ton: 'outil', choix: [ROUTE, VEHICULES, ...g('auto-panne'), { ...LIEUX, n: 'Essence, garage' }] },
     REPERER, ABRITER, NOURRIR, SOIGNER, REPARER,
@@ -102,7 +104,7 @@ const dedans = (l: Theme[]): Theme[] => l.flatMap((t) => [t, ...dedans((t.choix 
 /** Dans la barre du bas, donc à portée dans les trois situations. */
 export const CONTACT: Theme = { id: 'contact', nom: 'Contact', p: 'communication', ton: 'lien', choix: [
   { p: 'meshcore', n: 'Au loin, MeshCore', h: '#/messages', mots: 'messages radio' }, { p: 'bluetooth', n: 'Tout près, bitchat', h: '#/messages/proches', mots: 'messages bluetooth' },
-  JE_SUIS, PROCHES, { p: 'etat-ok', n: 'Mon état', h: '#/proches/etat', mots: 'statut malade blessé besoin d’aide nouvelles' }, { p: 'radio', n: 'Radio, météo', h: '#/radio' }] };
+  DETRESSE, JE_SUIS, PROCHES, { p: 'etat-ok', n: 'Mon état', h: '#/proches/etat', mots: 'statut malade blessé besoin d’aide nouvelles' }, { p: 'radio', n: 'Radio, météo', h: '#/radio' }] };
 export const leTheme = (m: Mode, id?: string) => (id === 'contact' ? CONTACT : [...dedans(THEMES[m]), ...dedans(GROUPES)].find((t) => t.id === id && !t.h));
 /** Ce qu'une bulle ouvre : une page, ou la roue du dessous dans la même situation. */
 export const lien = (c: Choix, m: Mode) => c.h ?? (c.t ? c.t.h ?? `#/${m}/${c.t.id}` : undefined);
@@ -119,5 +121,5 @@ export function rangsDe(t: Theme): [string, Choix[]][] {
   return ([['', guides(t)], ...(t.choix ?? []).flatMap((c) => (c.t ? [[c.t.nom, guides(c.t)] as [string, Choix[]]] : []))] as [string, Choix[]][]).filter((x) => x[1].length);
 }
 /** Pages de l'app que la recherche doit trouver, sans doublon. */
-export const PAGES: Choix[] = [...new Map((([...dedans([...Object.values(THEMES).flat(), ...GROUPES]), CONTACT].flatMap((t) => [...(t.h ? [{ p: t.p, n: t.nom, h: t.h, mots: t.mots }] : []), ...(t.choix ?? [])]).concat(OUTILS, { p: 'signal', n: 'Signal secret', h: '#/proches/signal', mots: 'compromis contrainte forcé mots convenus code' }, { p: 'mission', n: 'En mission', h: '#/mission', mots: 'eta point de contrôle demi-tour danger rentrer' }, { p: 'annoncer', n: 'Annoncer où je vais', h: '#/intention', mots: 'intention mission carte symbole fouiller occuper retour meshcore' })
+export const PAGES: Choix[] = [...new Map((([...dedans([...Object.values(THEMES).flat(), ...GROUPES]), CONTACT].flatMap((t) => [...(t.h ? [{ p: t.p, n: t.nom, h: t.h, mots: t.mots }] : []), ...(t.choix ?? [])]).concat(OUTILS, { p: 'attendre', n: 'Attendre un signe', h: '#/proches/silence', mots: 'silence pas de nouvelles alerte retard' }, { p: 'relais', n: 'Où ma radio passe', h: '#/relais', mots: 'relais répéteur couverture portée meshcore carte signal' }, { p: 'signal', n: 'Signal secret', h: '#/proches/signal', mots: 'compromis contrainte forcé mots convenus code' }, { p: 'mission', n: 'En mission', h: '#/mission', mots: 'eta point de contrôle demi-tour danger rentrer' }, { p: 'annoncer', n: 'Annoncer où je vais', h: '#/intention', mots: 'intention mission carte symbole fouiller occuper retour meshcore' })
   .filter((c) => c.h && !c.h.startsWith('#/guide'))) as Choix[]).reverse().map((c) => [c.h!, c])).values()];

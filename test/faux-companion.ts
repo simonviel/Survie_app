@@ -8,6 +8,9 @@ const w = (f: (b: any) => void): Uint8Array => { const b = new BufferWriter(); f
 export class FauxCompanion {
   enAttente: Uint8Array[] = [];
   repond = true;
+  /** Relais qui répondent : [clé, ce qu'ils entendent, ce qu'on entend], en dB. « null » : vieux logiciel. */
+  relais: [number, number, number][] | null = [];
+  textes: string[] = [];
   enVol = 0; maxEnVol = 0;
   private actuel: any = null;
 
@@ -41,7 +44,13 @@ export class FauxCompanion {
         : t[1] < 4 ? [w((b) => { b.writeByte(18); b.writeByte(t[1]); b.writeCString('', 32); b.writeBytes(new Uint8Array(16)); })] : [Uint8Array.from([1, 2])];
       case 20: return [w((b) => { b.writeByte(12); b.writeUInt16LE(4012); })];
       case 10: return [this.enAttente.shift() ?? Uint8Array.from([10])];
+      case 55: {
+        if (!this.relais) return [Uint8Array.from([1, 1])];
+        const q = [...t.slice(3, 7)];
+        return [Uint8Array.from([0]), ...this.relais.map(([n, va, vient]) => Uint8Array.from([0x8e, (vient * 4) & 255, 200, 0, 0x92, (va * 4) & 255, ...q, ...cle(n)])), Uint8Array.from([0x8e, 20, 200, 0, 0x92, 20, 9, 9, 9, 9, ...cle(8)])];
+      }
       case 2: {
+        this.textes.push(new TextDecoder().decode(t.slice(13)));
         const sent = w((b) => { b.writeByte(6); b.writeByte(0); b.writeUInt32LE(777); b.writeUInt32LE(500); });
         const ack = w((b) => { b.writeByte(0x82); b.writeUInt32LE(777); b.writeUInt32LE(900); });
         return this.repond ? [sent, ack] : [sent];

@@ -24,12 +24,13 @@ import java.util.Locale
 class AvisOutils : BroadcastReceiver() {
     companion object {
         private const val CANAL = "outils"
+        private const val CANAL_DETRESSE = "detresse"
         private fun attente(c: Context, id: Int, i: Intent) = PendingIntent.getBroadcast(c, id, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        fun programmer(c: Context, id: Int, quand: Long, titre: String, texte: String) {
+        fun programmer(c: Context, id: Int, quand: Long, titre: String, texte: String, alarme: Boolean = false) {
             // Une nouvelle qui arrive n'attend pas l'alarme, qu'Android peut retarder.
-            if (quand > 0 && quand <= System.currentTimeMillis()) { c.sendBroadcast(Intent(c, AvisOutils::class.java).putExtra("id", id).putExtra("titre", titre).putExtra("texte", texte)); return }
+            if (quand > 0 && quand <= System.currentTimeMillis()) { c.sendBroadcast(Intent(c, AvisOutils::class.java).putExtra("id", id).putExtra("titre", titre).putExtra("texte", texte).putExtra("alarme", alarme)); return }
             val am = c.getSystemService(AlarmManager::class.java)
-            val p = attente(c, id, Intent(c, AvisOutils::class.java).putExtra("id", id).putExtra("titre", titre).putExtra("texte", texte))
+            val p = attente(c, id, Intent(c, AvisOutils::class.java).putExtra("id", id).putExtra("titre", titre).putExtra("texte", texte).putExtra("alarme", alarme))
             if (quand > 0) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, quand, p) else am.cancel(p)
         }
     }
@@ -37,8 +38,14 @@ class AvisOutils : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         val n = c.getSystemService(NotificationManager::class.java)
         n.createNotificationChannel(NotificationChannel(CANAL, "Avis des outils", NotificationManager.IMPORTANCE_HIGH).apply { enableVibration(true); vibrationPattern = longArrayOf(0, 600, 300, 600, 300, 600) })
+        val alarme = i.getBooleanExtra("alarme", false)
+        // Le son d'un réveille-matin passe même quand la sonnerie est coupée.
+        if (alarme) n.createNotificationChannel(NotificationChannel(CANAL_DETRESSE, "Détresse d’un proche", NotificationManager.IMPORTANCE_HIGH).apply {
+            enableVibration(true); vibrationPattern = longArrayOf(0, 800, 200, 800, 200, 800, 200, 800)
+            setSound(android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+        })
         val ouvrir = PendingIntent.getActivity(c, 6, Intent(c, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        n.notify(i.getIntExtra("id", 6), NotificationCompat.Builder(c, CANAL).setSmallIcon(R.drawable.ic_notification).setContentTitle(titreAvis(i.getStringExtra("titre"))).setContentText(i.getStringExtra("texte"))
+        n.notify(i.getIntExtra("id", 6), NotificationCompat.Builder(c, if (alarme) CANAL_DETRESSE else CANAL).setSmallIcon(R.drawable.ic_notification).setContentTitle(titreAvis(i.getStringExtra("titre"))).setContentText(i.getStringExtra("texte"))
             .setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_ALARM).setAutoCancel(true).setContentIntent(ouvrir).build())
     }
 }
@@ -74,7 +81,7 @@ class OutilsPlugin : Plugin() {
 
     @PluginMethod
     fun avis(call: PluginCall) {
-        AvisOutils.programmer(context, call.getInt("id") ?: 6, call.getLong("quand") ?: 0, call.getString("titre").orEmpty(), call.getString("texte").orEmpty())
+        AvisOutils.programmer(context, call.getInt("id") ?: 6, call.getLong("quand") ?: 0, call.getString("titre").orEmpty(), call.getString("texte").orEmpty(), call.getBoolean("alarme") == true)
         call.resolve()
     }
 

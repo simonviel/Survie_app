@@ -12,7 +12,7 @@ import { contours, ligneRoutes, ligneTrace, styleCarte, traitsTrous } from './st
 import { fmtDistance } from '../lib/geo';
 import type { Trou } from '../lib/trous';
 import type { Point } from '../lib/points';
-import type { RouteTracee } from './style-carte';
+import { pointsRelais, type RelaisNote, type RouteTracee } from './style-carte';
 
 setWorkerUrl(workerUrl);
 addProtocol('maisons', async (p, a) => ({ data: await chargerMaisons(p.url, a.signal) }));
@@ -45,13 +45,13 @@ const el = (classe: string, texte = '') => { const d = document.createElement('d
 /** Un toucher simple sur la carte, pour qui le demande. */
 export const surToucher = { f: null as ((p: Pos) => void) | null };
 export async function creerCarte(cont: HTMLElement, nuit: boolean, surAppui: (p: Pos) => void, surBouge: () => void): Promise<Carte> {
-  if (carte) { if (sombre !== nuit) { sombre = nuit; carte.setStyle(styleCarte(nuit, sources, gardees, lesTrous, chemin, routes)); } carte.resize(); return carte; }
+  if (carte) { if (sombre !== nuit) { sombre = nuit; carte.setStyle(styleCarte(nuit, sources, gardees, lesTrous, chemin, routes, lesRelais)); } carte.resize(); return carte; }
   // Sans adresse de polices, MapLibre dessine le texte avec celles de l'app : il faut les charger avant.
   await Promise.all([document.fonts.load('400 24px Barlow'), document.fonts.load('600 24px Barlow')]);
   sombre = nuit;
   const f = gps.fix;
   const vue = pref<{ c: [number, number]; z: number }>('vueCarte', f ? { c: [f.lon, f.lat], z: 12 } : { c: [-72.5, 46.8], z: 5 });
-  carte = new Carte({ container: cont, style: styleCarte(nuit, sources, gardees, lesTrous, chemin, routes), center: vue.c, zoom: vue.z, maxZoom: 18, attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false });
+  carte = new Carte({ container: cont, style: styleCarte(nuit, sources, gardees, lesTrous, chemin, routes, lesRelais), center: vue.c, zoom: vue.z, maxZoom: 18, attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false });
   carte.touchZoomRotate.disableRotation();
   carte.on('error', () => { /* tuile absente hors ligne : la carte garde le niveau inférieur */ });
   carte.on('rotate', orienter);
@@ -64,9 +64,11 @@ export async function creerCarte(cont: HTMLElement, nuit: boolean, surAppui: (p:
   const annuler = () => clearTimeout(t);
   const viser = (e: MapMouseEvent) => surAppui({ lat: e.lngLat.lat, lon: e.lngLat.lng });
   carte.on('contextmenu', viser);
-  carte.on('click', (e) => surToucher.f?.({ lat: e.lngLat.lat, lon: e.lngLat.lng }));
+  carte.on('click', (e) => { surToucher.f?.({ lat: e.lngLat.lat, lon: e.lngLat.lng }); if (lesRelais.length) { const q = carte!.queryRenderedFeatures([[e.point.x - 12, e.point.y - 12], [e.point.x + 12, e.point.y + 12]], { layers: ['relais'] })[0]; if (q) toucheRelais?.(q.properties.i as number); } });
   carte.on('touchstart', (e) => { annuler(); if (e.points.length === 1) t = setTimeout(() => surAppui({ lat: e.lngLat.lat, lon: e.lngLat.lng }), 600); });
   for (const n of ['touchmove', 'touchend', 'touchcancel'] as const) carte.on(n, annuler);
+  // Posés avant que le style soit prêt, les relais n'avaient pas encore de source.
+  carte.on('load', () => { if (toucheRelais) poserRelais(lesRelais, toucheRelais); });
   surGps(placerMoi); placerMoi();
   return carte;
 }
@@ -162,6 +164,10 @@ export function poserZones(zones: Zone[], l: Trou[], combler: (i: number) => voi
 }
 
 export function poserChemin(l: PointTrace[]) { chemin = l; carte?.getSource<GeoJSONSource>('chemin')?.setData(ligneTrace(l)); }
+
+let lesRelais: RelaisNote[] = [], toucheRelais: ((i: number) => void) | null = null;
+/** Où les relais répondent : plein et vert, petit et orange, ou un anneau rouge. */
+export function poserRelais(l: RelaisNote[], f: (i: number) => void) { lesRelais = l; toucheRelais = f; carte?.getSource<GeoJSONSource>('relais')?.setData(pointsRelais(l)); }
 
 export interface MarqueIntention { cle: string; pos: Pos; svg: string; nom: string; quand: string; avec: string[]; retard: boolean }
 export function poserMarques(points: Point[], contacts: Contact[], prevues: MarqueIntention[], ouvrir: (t: 'point' | 'contact' | 'intention' | 'danger', id: string) => void, dangers: { cle: string; pos: Pos; quoi: string; de: string }[] = []) {

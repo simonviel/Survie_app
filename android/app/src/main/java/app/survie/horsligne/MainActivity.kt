@@ -15,6 +15,7 @@ class MainActivity : BridgeActivity() {
         registerPlugin(PositionPlugin::class.java)
         registerPlugin(OutilsPlugin::class.java)
         registerPlugin(NoticesPlugin::class.java)
+        registerPlugin(VeillePlugin::class.java)
         super.onCreate(savedInstanceState)
     }
 }

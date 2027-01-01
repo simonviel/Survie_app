@@ -82,6 +82,10 @@
             android:name=".PositionService"
             android:exported="false"
             android:foregroundServiceType="location|connectedDevice" />
+        <service
+            android:name=".VeilleService"
+            android:exported="false"
+            android:foregroundServiceType="location|connectedDevice" />
         <receiver android:name=".PositionAlarme" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

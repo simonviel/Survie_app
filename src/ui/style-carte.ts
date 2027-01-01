@@ -26,8 +26,11 @@ export const ligneTrace = (l: PointTrace[]): any => ({ type: 'Feature', properti
 export interface RouteTracee { ligne: [number, number][]; choisie: boolean }
 export const ligneRoutes = (l: RouteTracee[]): any => ({ type: 'FeatureCollection', features: [...l].sort((a, b) => +a.choisie - +b.choisie).map((r) => ({ type: 'Feature', properties: { choisie: r.choisie }, geometry: { type: 'LineString', coordinates: r.ligne.length > 1 ? r.ligne : [] } })) });
 
+export interface RelaisNote { lat: number; lon: number; force: 'bon' | 'faible' | 'rien' }
+export const pointsRelais = (l: RelaisNote[]): any => ({ type: 'FeatureCollection', features: l.map((m, i) => ({ type: 'Feature', properties: { force: m.force, i }, geometry: { type: 'Point', coordinates: [m.lon, m.lat] } })) });
+
 /** Carte de terrain : l'eau, le bois et les chemins ressortent plus que les commerces. */
-export function styleCarte(sombre: boolean, relief: { ombre: string; courbes: string }, zones: Zone[], lesTrous: Trou[], chemin: PointTrace[] = [], routes: RouteTracee[] = []): StyleSpecification {
+export function styleCarte(sombre: boolean, relief: { ombre: string; courbes: string }, zones: Zone[], lesTrous: Trou[], chemin: PointTrace[] = [], routes: RouteTracee[] = [], relaisNotes: RelaisNote[] = []): StyleSpecification {
   const c = sombre
     ? { mer: '#1f4d6b', terre: '#18282c', bois: '#1d4034', bati: '#4d4a43', batiBord: '#8f8672', route: '#5a7178', route2: '#b99a4b', sentier: '#e0a45a', texte: '#dce8e4', halo: '#10201f', eau: '#7fb8d6', limite: '#54707a', secours: '#ff8a75', courbe: '#a98b66', ombre: '#04090a', clair: '#48656b' }
     : { mer: '#a9d0e3', terre: '#f1f4ee', bois: '#cfe3c6', bati: '#ddcfbd', batiBord: '#a08c72', route: '#ffffff', route2: '#f3c04c', sentier: '#a1480c', texte: '#13231f', halo: '#ffffff', eau: '#1d5f8a', limite: '#7d8b8a', secours: '#b3261e', courbe: '#a9805a', ombre: '#5c6b5f', clair: '#ffffff' };
@@ -44,6 +47,7 @@ export function styleCarte(sombre: boolean, relief: { ombre: string; courbes: st
       trous: { type: 'geojson', data: traitsTrous(lesTrous) },
       chemin: { type: 'geojson', data: ligneTrace(chemin) },
       routes: { type: 'geojson', data: ligneRoutes(routes), attribution: 'Routes : Overture Maps' },
+      relais: { type: 'geojson', data: pointsRelais(relaisNotes) },
       tuiles: { type: 'vector', tiles: ['hors://{z}/{x}/{y}'], minzoom: 0, maxzoom: 14, sparse: true, attribution: '© OpenMapTiles © OpenStreetMap, OpenFreeMap' },
       maisons: { type: 'vector', tiles: ['maisons://{z}/{x}/{y}'], minzoom: 14, maxzoom: 14, sparse: true, attribution: 'Maisons : Microsoft, Adresses Québec' },
       ombre: { type: 'raster-dem', tiles: [relief.ombre], encoding: 'terrarium', tileSize: 256, minzoom: 7, maxzoom: 12, attribution: 'Relief : Mapzen, USGS, Ressources naturelles Canada' },
@@ -70,6 +74,7 @@ export function styleCarte(sombre: boolean, relief: { ombre: string; courbes: st
       { id: 'zone', type: 'line', source: 'zones', filter: ['get', 'complet'], paint: { 'line-color': c.sentier, 'line-width': 3 } },
       { id: 'zone-partielle', type: 'line', source: 'zones', filter: ['!', ['get', 'complet']], paint: { 'line-color': c.sentier, 'line-width': 2, 'line-dasharray': [3, 3] } },
       ...([[false, sombre ? '#8fa6ad' : '#6d7f86', 4], [true, '#2f7bff', 7]] as const).map(([v, col, w]) => ({ id: v ? 'route-choisie' : 'route-autre', type: 'line', source: 'routes', filter: ['==', ['get', 'choisie'], v], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': col, 'line-width': w, 'line-opacity': 0.9 } }) as LayerSpecification),
+      { id: 'relais', type: 'circle', source: 'relais', paint: { 'circle-radius': ['match', ['get', 'force'], 'bon', 9, 'faible', 6, 7], 'circle-color': ['match', ['get', 'force'], 'bon', '#1f9d55', 'faible', '#f08a24', 'rgba(0,0,0,0)'], 'circle-stroke-width': ['match', ['get', 'force'], 'rien', 3, 1.5], 'circle-stroke-color': ['match', ['get', 'force'], 'rien', sombre ? '#ff7a66' : '#c42b1c', '#ffffff'] } },
       { id: 'chemin', type: 'line', source: 'chemin', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#2f7bff', 'line-width': 5, 'line-opacity': 0.85 } },
       texte('nom-rue', 'transportation_name', null, 12, c.texte, { 'symbol-placement': 'line' }, 13),
       texte('numero', 'adresse', null, ['interpolate', ['linear'], ['zoom'], 16.5, 11, 18, 14], c.texte, { 'text-field': ['get', 'n'], 'text-padding': 3 }, 16.5, 'maisons'),
